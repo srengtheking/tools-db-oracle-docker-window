@@ -267,6 +267,35 @@ class OracleDBToolGUI:
         ttk.Entry(row3, textvariable=self.backup_prefix_var, width=25).pack(side="left", padx=5)
         ttk.Label(row3, text="Generated format: <PREFIX>_YYYYMMDD_HHMMSS.DMP", style="SubHeader.TLabel").pack(side="left", padx=5)
 
+        # Row 4: Compression
+        row4 = ttk.Frame(opt_frame)
+        row4.pack(fill="x", pady=4)
+        ttk.Label(row4, text="Compression:", width=16, font=("Segoe UI", 9, "bold")).pack(side="left")
+        self.chk_backup_compress = tk.BooleanVar(value=True)
+        self.chk_comp_btn = ttk.Checkbutton(
+            row4,
+            text="🗜️ Enable Compression (Reduces large backup size by ~85%)",
+            variable=self.chk_backup_compress,
+            command=self._on_backup_compress_toggle
+        )
+        self.chk_comp_btn.pack(side="left", padx=5)
+
+        self.backup_compress_type_var = tk.StringVar(value="GZIP (.dmp.gz) - High Compression (Recommended)")
+        self.cb_backup_compress = ttk.Combobox(
+            row4,
+            textvariable=self.backup_compress_type_var,
+            values=[
+                "GZIP (.dmp.gz) - High Compression (Recommended)",
+                "ZIP (.zip Archive)",
+                "Oracle Native (COMPRESSION=METADATA_ONLY - SE/EE)",
+                "Oracle Native (COMPRESSION=ALL - Enterprise Edition Only)"
+            ],
+            state="readonly",
+            width=52
+        )
+        self.cb_backup_compress.pack(side="left", padx=5)
+
+
         # Trigger Bar
         exec_bar = ttk.Frame(self.tab_backup, padding="0 5 0 5")
         exec_bar.pack(fill="x")
@@ -309,6 +338,12 @@ class OracleDBToolGUI:
             self.entry_backup_target.config(state="disabled")
         else:
             self.entry_backup_target.config(state="normal")
+
+    def _on_backup_compress_toggle(self):
+        if self.chk_backup_compress.get():
+            self.cb_backup_compress.config(state="readonly")
+        else:
+            self.cb_backup_compress.config(state="disabled")
 
     # =========================================================================
     # TAB 3: RESTORE DATABASE
@@ -1132,11 +1167,25 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
             messagebox.showwarning("Validation", f"Please specify target name(s) for {mode} backup mode.", parent=self.root)
             return
 
+        is_comp = self.chk_backup_compress.get()
+        raw_comp_choice = self.backup_compress_type_var.get()
+        if "GZIP" in raw_comp_choice:
+            comp_fmt = "GZIP"
+        elif "COMPRESSION=ALL" in raw_comp_choice:
+            comp_fmt = "ORACLE_NATIVE"
+        elif "METADATA_ONLY" in raw_comp_choice:
+            comp_fmt = "METADATA_ONLY"
+        elif "ZIP" in raw_comp_choice:
+            comp_fmt = "ZIP"
+        else:
+            comp_fmt = "GZIP"
+
         if not messagebox.askyesno(
             "Confirm Database Backup",
             f"Start Oracle Data Pump Export for profile '{self.profile_mgr.get_active_profile_name()}'?\n\n"
-            f"Mode: {mode}\n"
-            f"Destination: {prof.get('windows_dump_path')}",
+            f"• Mode: {mode}\n"
+            f"• Compression: {'Enabled (' + comp_fmt + ')' if is_comp else 'Disabled'}\n"
+            f"• Destination: {prof.get('windows_dump_path')}",
             parent=self.root
         ):
             return
@@ -1153,7 +1202,9 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
                 progress_callback=_progress,
                 backup_type=mode,
                 custom_target=target,
-                custom_prefix=prefix
+                custom_prefix=prefix,
+                compress=is_comp,
+                compress_format=comp_fmt
             )
             self.task_queue.put(("BACKUP_COMPLETE", success, msg))
 

@@ -9,7 +9,7 @@
             "port": 1521,
             "windows_dump_path": "D:\\Oracle12cData\\dpdump",
             "container_dump_path": "/opt/oracle/oradata/dpdump",
-            "last_backup": "",
+            "last_backup": "2026-08-19 17:47:30",
             "last_restore": "2026-08-19 16:49:43",
             "docker_path": "docker"
         }

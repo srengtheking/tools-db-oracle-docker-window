@@ -1,11 +1,14 @@
 """
 Oracle Data Pump Import (Restore) Manager.
-Handles DMP file discovery, parameter building, pre-flight checks, impdp streaming execution,
+Handles DMP file discovery (including .dmp.gz and .zip archives), parameter building,
+pre-flight checks, automatic decompression, impdp streaming execution,
 and confirmation workflows.
 """
 
 import os
 import re
+import gzip
+import zipfile
 import datetime
 import threading
 from pathlib import Path
@@ -34,7 +37,7 @@ class RestoreManager:
 
     def list_available_dump_files(self, windows_dump_path: str) -> List[Dict[str, Any]]:
         """
-        Scan the Windows dump folder for .DMP files.
+        Scan the Windows dump folder for .DMP, .DMP.GZ, .GZ, and .ZIP backup files.
         Returns a list of dicts with file metadata sorted newest first.
         """
         results = []
@@ -46,29 +49,85 @@ class RestoreManager:
         if not folder.exists() or not folder.is_dir():
             return results
 
-        # Search for .dmp and .DMP files
+        # Search for .dmp, .dmp.gz, .gz, and .zip files
         try:
             for file in folder.iterdir():
-                if file.is_file() and file.suffix.lower() == ".dmp":
-                    try:
-                        stat = file.stat()
-                        results.append({
-                            "filename": file.name,
-                            "path": str(file.resolve()),
-                            "size_bytes": stat.st_size,
-                            "size_formatted": format_bytes(stat.st_size),
-                            "modified_timestamp": stat.st_mtime,
-                            "modified_formatted": format_timestamp(stat.st_mtime),
-                            "created_formatted": format_timestamp(stat.st_ctime)
-                        })
-                    except Exception:
-                        continue
+                if file.is_file():
+                    lower_name = file.name.lower()
+                    if (
+                        lower_name.endswith(".dmp")
+                        or lower_name.endswith(".dmp.gz")
+                        or lower_name.endswith(".gz")
+                        or lower_name.endswith(".zip")
+                    ):
+                        try:
+                            stat = file.stat()
+                            results.append({
+                                "filename": file.name,
+                                "path": str(file.resolve()),
+                                "size_bytes": stat.st_size,
+                                "size_formatted": format_bytes(stat.st_size),
+                                "modified_timestamp": stat.st_mtime,
+                                "modified_formatted": format_timestamp(stat.st_mtime),
+                                "created_formatted": format_timestamp(stat.st_ctime)
+                            })
+                        except Exception:
+                            continue
         except Exception as e:
             logger.error(f"Error scanning dump folder '{windows_dump_path}': {e}")
 
         # Sort by modified timestamp descending (newest first)
         results.sort(key=lambda x: x["modified_timestamp"], reverse=True)
         return results
+
+    @staticmethod
+    def decompress_if_needed(
+        win_folder: Path,
+        filename: str,
+        progress_callback: Optional[Callable[[str, float], None]] = None
+    ) -> Tuple[str, bool]:
+        """
+        If the file is .gz or .zip, decompress it to .DMP in win_folder.
+        Returns (effective_dmp_filename, was_decompressed).
+        """
+        src_path = win_folder / filename
+        lower_name = filename.lower()
+
+        if lower_name.endswith(".gz"):
+            # Target extracted DMP name
+            extracted_name = filename[:-3] if lower_name.endswith(".dmp.gz") or lower_name.endswith(".gz") else f"{filename}.dmp"
+            if not extracted_name.lower().endswith(".dmp"):
+                extracted_name += ".dmp"
+            dest_path = win_folder / extracted_name
+            if progress_callback:
+                progress_callback(f"Decompressing {filename} (GZIP)...", 15)
+            logger.info(f"Decompressing GZIP dump: {filename} -> {extracted_name}...")
+            with gzip.open(src_path, "rb") as f_in:
+                with open(dest_path, "wb") as f_out:
+                    chunk_size = 4 * 1024 * 1024
+                    while True:
+                        chunk = f_in.read(chunk_size)
+                        if not chunk:
+                            break
+                        f_out.write(chunk)
+            logger.success(f"Decompressed to: {extracted_name} ({format_bytes(dest_path.stat().st_size)})")
+            return extracted_name, True
+
+        elif lower_name.endswith(".zip"):
+            if progress_callback:
+                progress_callback(f"Extracting {filename} (ZIP)...", 15)
+            logger.info(f"Extracting ZIP archive: {filename}...")
+            with zipfile.ZipFile(src_path, "r") as zf:
+                dmp_members = [m for m in zf.namelist() if m.lower().endswith(".dmp")]
+                if not dmp_members:
+                    raise ValueError(f"No .DMP file found inside ZIP archive '{filename}'.")
+                extracted_name = Path(dmp_members[0]).name
+                zf.extract(dmp_members[0], path=win_folder)
+            dest_path = win_folder / extracted_name
+            logger.success(f"Extracted to: {extracted_name} ({format_bytes(dest_path.stat().st_size)})")
+            return extracted_name, True
+
+        return filename, False
 
     def build_impdp_command(
         self,
@@ -133,7 +192,7 @@ class RestoreManager:
     ) -> Tuple[bool, str]:
         """
         Execute impdp restore inside Docker container.
-        Returns (success: bool, summary_message: str).
+        Automatically handles decompressing .dmp.gz and .zip archives.
         """
         container = profile.get("container", "").strip()
         pwd = profile.get("password", "").strip()
@@ -144,12 +203,28 @@ class RestoreManager:
                 progress_callback(status_text, percent)
             logger.info(status_text)
 
-        # 1. Verify DMP file exists on Windows
+        # 1. Verify DMP file exists on Windows & Decompress if archive (.gz / .zip)
         _update_progress("1/6 Verifying DMP file...", 10)
         win_folder = Path(sanitize_windows_path(win_folder_str))
-        target_dmp = win_folder / dmp_filename
-        if not target_dmp.exists():
+        target_src = win_folder / dmp_filename
+        if not target_src.exists():
             err = f"Selected dump file '{dmp_filename}' not found in '{win_folder}'."
+            logger.error(err)
+            return False, err
+
+        # Auto-decompress if archive
+        effective_dmp_name = dmp_filename
+        was_extracted = False
+        try:
+            effective_dmp_name, was_extracted = self.decompress_if_needed(win_folder, dmp_filename, progress_callback)
+        except Exception as e:
+            err = f"Failed to decompress '{dmp_filename}': {e}"
+            logger.error(err)
+            return False, err
+
+        target_dmp = win_folder / effective_dmp_name
+        if not target_dmp.exists():
+            err = f"Effective dump file '{effective_dmp_name}' not found after extraction."
             logger.error(err)
             return False, err
 
@@ -191,7 +266,7 @@ class RestoreManager:
         
         # If no specific schema given, extract from DMP filename prefix if applicable
         if not schemas_to_check:
-            dmp_base = Path(dmp_filename).stem
+            dmp_base = Path(effective_dmp_name).stem
             match = re.match(r"^([a-zA-Z0-9_]+?)(?:_\d+.*|\d+.*)?$", dmp_base)
             if match and len(match.group(1)) > 2:
                 schemas_to_check.append(match.group(1))
@@ -205,11 +280,11 @@ class RestoreManager:
             self.oracle_mgr.ensure_user_exists(profile, usr)
 
         # 6. Execute impdp
-        log_filename = generate_restore_log_filename(dmp_filename)
-        impdp_cmd = self.build_impdp_command(profile, dmp_filename, log_filename, restore_options)
+        log_filename = generate_restore_log_filename(effective_dmp_name)
+        impdp_cmd = self.build_impdp_command(profile, effective_dmp_name, log_filename, restore_options)
         
-        _update_progress(f"6/6 Running impdp from {dmp_filename}...", 80)
-        logger.info(f"Starting Data Pump Import: {dmp_filename}")
+        _update_progress(f"6/6 Running impdp from {effective_dmp_name}...", 80)
+        logger.info(f"Starting Data Pump Import: {effective_dmp_name}")
 
         exit_code, full_output = self.docker_mgr.execute_in_container_stream(
             container_name=container,
@@ -219,8 +294,15 @@ class RestoreManager:
             password_to_mask=pwd
         )
 
+        # Clean up temporary decompressed DMP if we extracted it from archive
+        if was_extracted:
+            try:
+                target_dmp.unlink()
+                logger.info(f"Cleaned up temporary extracted file: {target_dmp.name}")
+            except Exception:
+                pass
+
         # Check outcome
-        # impdp exit codes: 0 = success, 5 = completed with non-fatal warnings (e.g. object already exists)
         has_fatal = bool(re.search(r"Job \".*\" stopped due to fatal error", full_output, re.IGNORECASE))
         has_completed = bool(re.search(r"Job \".*\" completed", full_output, re.IGNORECASE))
 
@@ -232,7 +314,7 @@ class RestoreManager:
             _update_progress("Restore completed successfully!", 100)
             msg = (
                 f"Database restore finished successfully!\n"
-                f"Source DMP: {dmp_filename}\n"
+                f"Source File: {dmp_filename}\n"
                 f"Log File: {log_filename}\n"
                 f"Exit Code: {exit_code}"
             )
@@ -257,7 +339,7 @@ class RestoreManager:
     ) -> Tuple[bool, Dict[str, Any], str]:
         """
         Validate a DMP dump file using Data Pump SQLFILE mode without altering database objects.
-        Returns (success: bool, details_dict: Dict[str, Any], summary_message: str).
+        Automatically handles .dmp.gz and .zip archives.
         """
         container = profile.get("container", "").strip()
         user = profile.get("username", "system").strip()
@@ -270,15 +352,25 @@ class RestoreManager:
                 progress_callback(status_text, percent)
             logger.info(status_text)
 
-        # 1. Verify DMP file exists on Windows
+        # 1. Verify DMP file exists on Windows & Decompress if archive
         _update_progress("1/5 Verifying DMP file on host...", 15)
         win_folder = Path(sanitize_windows_path(win_folder_str))
-        target_dmp = win_folder / dmp_filename
-        if not target_dmp.exists():
+        target_src = win_folder / dmp_filename
+        if not target_src.exists():
             err = f"Dump file '{dmp_filename}' not found in '{win_folder}'."
             logger.error(err)
             return False, {}, err
 
+        effective_dmp_name = dmp_filename
+        was_extracted = False
+        try:
+            effective_dmp_name, was_extracted = self.decompress_if_needed(win_folder, dmp_filename, progress_callback)
+        except Exception as e:
+            err = f"Failed to decompress '{dmp_filename}': {e}"
+            logger.error(err)
+            return False, {}, err
+
+        target_dmp = win_folder / effective_dmp_name
         file_size_formatted = format_bytes(target_dmp.stat().st_size)
 
         # 2. Check Docker engine
@@ -300,19 +392,19 @@ class RestoreManager:
             return False, {}, f"Oracle DIRECTORY setup failed: {dir_msg}"
 
         # 5. Execute impdp in SQLFILE mode (safe metadata inspection)
-        _update_progress(f"5/5 Validating dump structure ({dmp_filename})...", 75)
-        sql_out_file = f"VALIDATE_{Path(dmp_filename).stem}.SQL"
-        log_out_file = f"VALIDATE_{Path(dmp_filename).stem}.LOG"
+        _update_progress(f"5/5 Validating dump structure ({effective_dmp_name})...", 75)
+        sql_out_file = f"VALIDATE_{Path(effective_dmp_name).stem}.SQL"
+        log_out_file = f"VALIDATE_{Path(effective_dmp_name).stem}.LOG"
 
         impdp_cmd = (
             f"impdp {user}/{pwd}@{svc} "
             f"DIRECTORY=DPDUMP "
-            f"DUMPFILE={dmp_filename} "
+            f"DUMPFILE={effective_dmp_name} "
             f"SQLFILE={sql_out_file} "
             f"LOGFILE={log_out_file}"
         )
 
-        logger.info(f"Validating Data Pump file with SQLFILE extraction: {dmp_filename}")
+        logger.info(f"Validating Data Pump file with SQLFILE extraction: {effective_dmp_name}")
         exit_code, full_output = self.docker_mgr.execute_in_container_stream(
             container_name=container,
             command_str=impdp_cmd,
@@ -320,6 +412,13 @@ class RestoreManager:
             stop_event=stop_event,
             password_to_mask=pwd
         )
+
+        # Clean up temporary decompressed DMP
+        if was_extracted:
+            try:
+                target_dmp.unlink()
+            except Exception:
+                pass
 
         # Parse extracted objects and schemas
         object_types = re.findall(r"Processing object type ([^\n\r]+)", full_output)
@@ -331,7 +430,7 @@ class RestoreManager:
         details = {
             "filename": dmp_filename,
             "size": file_size_formatted,
-            "path": str(target_dmp),
+            "path": str(target_src),
             "object_count": len(unique_objects),
             "object_types": unique_objects[:10],
             "sqlfile": sql_out_file,
@@ -361,4 +460,3 @@ class RestoreManager:
             )
             logger.error(f"DMP Validation failed for {dmp_filename}")
             return False, details, err_msg
-
