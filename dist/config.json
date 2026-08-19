@@ -1,0 +1,17 @@
+{
+    "active_profile": "Oracle 12c Local",
+    "profiles": {
+        "Oracle 12c Local": {
+            "container": "oracle12c",
+            "service": "ORCL",
+            "username": "system",
+            "password": "123",
+            "port": 1521,
+            "windows_dump_path": "D:\\Oracle12cData\\dpdump",
+            "container_dump_path": "/opt/oracle/oradata/dpdump",
+            "last_backup": "2026-08-19 16:40:46",
+            "last_restore": "2026-08-19 17:27:48",
+            "docker_path": "docker"
+        }
+    }
+}

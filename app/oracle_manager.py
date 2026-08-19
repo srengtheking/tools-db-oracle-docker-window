@@ -1,0 +1,231 @@
+"""
+Oracle Database interaction manager for Oracle Docker DB Tool.
+Executes SQL*Plus inside the Docker container to test connectivity, query database state,
+and manage Oracle DIRECTORY objects for Data Pump.
+"""
+
+import re
+from typing import Dict, Any, Tuple, Optional
+from app.docker_manager import DockerManager
+from app.logger import logger
+
+
+class OracleManager:
+    """
+    Manages Oracle operations executed through sqlplus inside the container.
+    """
+
+    def __init__(self, docker_manager: DockerManager):
+        self.docker_mgr = docker_manager
+
+    def _build_conn_string(self, profile: Dict[str, Any]) -> str:
+        """Construct username/password@service connection string."""
+        user = profile.get("username", "system").strip()
+        pwd = profile.get("password", "").strip()
+        svc = profile.get("service", "ORCL").strip()
+        return f"{user}/{pwd}@{svc}"
+
+    def run_sqlplus_command(
+        self,
+        profile: Dict[str, Any],
+        sql_statement: str,
+        as_sysdba: bool = False
+    ) -> Tuple[int, str, str]:
+        """
+        Execute a SQL statement inside the container via sqlplus using direct stdin piping.
+        Returns (exit_code, output_text, error_message).
+        """
+        container = profile.get("container", "").strip()
+        if not container:
+            return -1, "", "Container name is empty."
+
+        conn_str = self._build_conn_string(profile)
+        if as_sysdba:
+            conn_str += " as sysdba"
+
+        formatted_sql = f"""
+SET PAGESIZE 500
+SET LINESIZE 500
+SET FEEDBACK OFF
+{sql_statement.strip()}
+EXIT;
+"""
+        code, stdout, stderr = self.docker_mgr.execute_in_container_pipe(
+            container_name=container,
+            command_args=["sqlplus", "-s", conn_str],
+            stdin_text=formatted_sql,
+            timeout=45,
+            password_to_mask=profile.get("password")
+        )
+
+        output = stdout or stderr
+
+        # Check for common Oracle error prefixes in output
+        ora_errors = re.findall(r"(ORA-\d{5}:[^\n\r]+)", output, flags=re.IGNORECASE)
+        sp2_errors = re.findall(r"(SP2-\d{4}:[^\n\r]+)", output, flags=re.IGNORECASE)
+
+        if ora_errors or sp2_errors:
+            err_summary = "\n".join(ora_errors + sp2_errors)
+            return 1, output, err_summary
+
+        return code, output, ""
+
+
+    def test_oracle_connection(self, profile: Dict[str, Any]) -> Tuple[bool, Dict[str, str], str]:
+        """
+        Test Oracle database connection and check open mode.
+        Executes: SELECT name, open_mode FROM v$database;
+        Returns (success, db_info_dict {'name': ..., 'open_mode': ...}, message).
+        """
+        container = profile.get("container", "").strip()
+        status, msg = self.docker_mgr.check_container_status(container)
+        if status != "running":
+            return False, {}, f"Container '{container}' is not running ({status})."
+
+        sql = "SELECT name || '|' || open_mode FROM v$database;"
+        code, output, err = self.run_sqlplus_command(profile, sql)
+
+        if code != 0 or err:
+            err_msg = f"Oracle Connection Failed:\n{err or output}"
+            return False, {}, err_msg
+
+        # Parse output for DB Name | Open Mode
+        db_name = "UNKNOWN"
+        open_mode = "UNKNOWN"
+        for line in output.splitlines():
+            line = line.strip()
+            if "|" in line and not line.startswith("-") and not line.startswith("SQL>") and "NAME" not in line.upper():
+                parts = line.split("|")
+                if len(parts) >= 2:
+                    db_name = parts[0].strip()
+                    open_mode = parts[1].strip()
+                    break
+
+        if db_name != "UNKNOWN":
+            info = {
+                "name": db_name,
+                "open_mode": open_mode,
+                "service": profile.get("service", ""),
+                "port": str(profile.get("port", 1521)),
+                "username": profile.get("username", "")
+            }
+            return True, info, f"Connected to Oracle DB '{db_name}' (Status: {open_mode})"
+
+        # If SELECT v$database failed, test standard SELECT 1 FROM DUAL
+        fallback_sql = "SELECT 'CONNECTED_OK' FROM dual;"
+        fb_code, fb_out, fb_err = self.run_sqlplus_command(profile, fallback_sql)
+        if fb_code == 0 and "CONNECTED_OK" in fb_out:
+            info = {
+                "name": profile.get("service", "ORCL"),
+                "open_mode": "CONNECTED",
+                "service": profile.get("service", ""),
+                "port": str(profile.get("port", 1521)),
+                "username": profile.get("username", "")
+            }
+            return True, info, "Connected to Oracle Database successfully."
+
+        return False, {}, f"Unable to parse database status:\n{output}"
+
+    def ensure_oracle_directory(
+        self,
+        profile: Dict[str, Any],
+        directory_name: str = "DPDUMP"
+    ) -> Tuple[bool, str]:
+        """
+        Verify and create the Oracle DIRECTORY object pointing to container dump path.
+        CREATE OR REPLACE DIRECTORY DPDUMP AS '<container_dump_path>';
+        """
+        container_dump_path = profile.get("container_dump_path", "/opt/oracle/oradata/dpdump").strip()
+        username = profile.get("username", "system").strip()
+
+        # Create directory object. If user is not SYS/SYSTEM, grant privileges.
+        # If user is SYS or SYSTEM, they are the owner and already have full privileges.
+        if username.upper() in ["SYSTEM", "SYS"]:
+            create_sql = f"CREATE OR REPLACE DIRECTORY {directory_name} AS '{container_dump_path}';"
+        else:
+            create_sql = f"""
+CREATE OR REPLACE DIRECTORY {directory_name} AS '{container_dump_path}';
+GRANT READ, WRITE ON DIRECTORY {directory_name} TO {username};
+"""
+        logger.info(f"Ensuring Oracle DIRECTORY {directory_name} -> '{container_dump_path}'...")
+        code, out, err = self.run_sqlplus_command(profile, create_sql)
+
+        if code != 0 or (err and "ORA-01749" not in err):
+            err_msg = f"Failed to create Oracle DIRECTORY {directory_name}: {err or out}"
+            logger.error(err_msg)
+            return False, err_msg
+
+        logger.success(f"Oracle DIRECTORY {directory_name} configured successfully.")
+        return True, f"Oracle DIRECTORY {directory_name} set to '{container_dump_path}'."
+
+    def ensure_user_exists(self, profile: Dict[str, Any], username: str) -> Tuple[bool, str]:
+        """
+        Verify and pre-create schema user in Oracle if it doesn't already exist.
+        Handles multitenant CDB$ROOT container local users via _ORACLE_SCRIPT=true.
+        """
+        if not username or username.upper() in ["SYSTEM", "SYS"]:
+            return True, "Default administrative user exists."
+
+        clean_user = username.strip().upper()
+        sql = f"""
+ALTER SESSION SET "_ORACLE_SCRIPT"=true;
+DECLARE
+  v_cnt NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO v_cnt FROM all_users WHERE username = '{clean_user}';
+  IF v_cnt = 0 THEN
+    EXECUTE IMMEDIATE 'CREATE USER {clean_user} IDENTIFIED BY 123 DEFAULT TABLESPACE USERS TEMPORARY TABLESPACE TEMP';
+    EXECUTE IMMEDIATE 'GRANT CONNECT, RESOURCE, DBA, UNLIMITED TABLESPACE TO {clean_user}';
+  END IF;
+END;
+/
+"""
+        logger.info(f"Ensuring target schema user '{clean_user}' exists in Oracle...")
+        code, out, err = self.run_sqlplus_command(profile, sql)
+        if code != 0 and "ORA-" in err and "already exists" not in err.lower():
+            logger.warning(f"User check warning for {clean_user}: {err or out}")
+            return False, err or out
+
+        logger.success(f"Schema user '{clean_user}' is ready.")
+        return True, f"Schema user '{clean_user}' verified."
+
+    def drop_schema_cascade(self, profile: Dict[str, Any], username: str) -> Tuple[bool, str]:
+        """
+        Drop an Oracle schema completely (CASCADE), terminating active sessions first.
+        """
+        if not username or username.upper() in ["SYSTEM", "SYS", "PUBLIC", "OUTLN", "CTXSYS", "MDSYS", "DVSYS"]:
+            return False, f"Cannot drop critical system schema '{username}'."
+
+        clean_user = username.strip().upper()
+        sql = f"""
+ALTER SESSION SET "_ORACLE_SCRIPT"=true;
+DECLARE
+  v_cnt NUMBER;
+BEGIN
+  SELECT COUNT(*) INTO v_cnt FROM all_users WHERE username = '{clean_user}';
+  IF v_cnt > 0 THEN
+    -- Kill any active sessions connected to the schema
+    FOR s IN (SELECT sid, serial# FROM v$session WHERE username = '{clean_user}') LOOP
+      BEGIN
+        EXECUTE IMMEDIATE 'ALTER SYSTEM KILL SESSION ''' || s.sid || ',' || s.serial# || ''' IMMEDIATE';
+      EXCEPTION WHEN OTHERS THEN NULL;
+      END;
+    END LOOP;
+    -- Drop user cascade
+    EXECUTE IMMEDIATE 'DROP USER {clean_user} CASCADE';
+  END IF;
+END;
+/
+"""
+        logger.info(f"Dropping schema '{clean_user}' CASCADE in Oracle...")
+        code, out, err = self.run_sqlplus_command(profile, sql)
+        if code != 0 and err and "ORA-" in err:
+            err_msg = f"Failed to drop schema '{clean_user}': {err or out}"
+            logger.error(err_msg)
+            return False, err_msg
+
+        logger.success(f"Schema '{clean_user}' dropped successfully (CASCADE).")
+        return True, f"Schema '{clean_user}' has been dropped successfully."
+
+
+

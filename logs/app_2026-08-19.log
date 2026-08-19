@@ -1,0 +1,758 @@
+[16:07:05] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpbuze43dm\test_config.json
+[16:07:05] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpbuze43dm\test_config.json
+[16:07:05] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpvkiun76d\test_config.json
+[16:07:05] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpvkiun76d\test_config.json
+[16:07:05] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpwmpz00tv\test_config.json
+[16:07:05] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpwmpz00tv\test_config.json
+[16:07:05] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpzmes_2rp\test_config.json
+[16:07:05] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpzmes_2rp\test_config.json
+[16:07:05] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp5p5nq6fk\test_config.json
+[16:07:05] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp5p5nq6fk\test_config.json
+[16:07:05] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp7dc5xpkl\test_config.json
+[16:07:05] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp7dc5xpkl\test_config.json
+[16:07:05] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp9r2_sywo\test_config.json
+[16:07:05] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp9r2_sywo\test_config.json
+[16:07:05] [INFO] Switched to profile: 'Oracle 19c Prod'
+[16:07:05] [SUCCESS] Created new profile 'Oracle 19c Prod'.
+[16:07:05] [SUCCESS] Saved profile 'Oracle 19c Prod'.
+[16:07:05] [INFO] Switched to profile: 'Oracle 19c Staging'
+[16:07:05] [SUCCESS] Created new profile 'Oracle 19c Staging'.
+[16:07:05] [INFO] Switched to profile: 'Oracle 12c Local'
+[16:07:05] [INFO] Deleted profile 'Oracle 19c Staging'.
+[16:07:05] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpzfmwnks1\test_config.json
+[16:07:05] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpzfmwnks1\test_config.json
+[16:18:23] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp55dq6dtq\test_config.json
+[16:18:23] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp55dq6dtq\test_config.json
+[16:18:23] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpzffkkr_j\test_config.json
+[16:18:23] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpzffkkr_j\test_config.json
+[16:18:23] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpif7xx3hl\test_config.json
+[16:18:23] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpif7xx3hl\test_config.json
+[16:18:23] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpp0gk5ihd\test_config.json
+[16:18:23] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpp0gk5ihd\test_config.json
+[16:18:23] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpvludt1jv\test_config.json
+[16:18:23] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpvludt1jv\test_config.json
+[16:18:23] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp3uekd9fw\test_config.json
+[16:18:23] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp3uekd9fw\test_config.json
+[16:18:23] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpvmeia2sw\test_config.json
+[16:18:23] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpvmeia2sw\test_config.json
+[16:18:23] [INFO] Switched to profile: 'Oracle 19c Prod'
+[16:18:23] [SUCCESS] Created new profile 'Oracle 19c Prod'.
+[16:18:23] [SUCCESS] Saved profile 'Oracle 19c Prod'.
+[16:18:23] [INFO] Switched to profile: 'Oracle 19c Staging'
+[16:18:23] [SUCCESS] Created new profile 'Oracle 19c Staging'.
+[16:18:23] [INFO] Switched to profile: 'Oracle 12c Local'
+[16:18:23] [INFO] Deleted profile 'Oracle 19c Staging'.
+[16:18:23] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp0pdmg0zl\test_config.json
+[16:18:23] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp0pdmg0zl\test_config.json
+[16:19:44] [INFO] Loaded configuration from D:\tools\tools-db\config.json
+[16:19:44] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[16:19:44] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:19:44] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:19:44] [INFO] Container Exec: docker exec oracle12c bash -lc echo "
+SET PAGESIZE 500;
+SET LINESIZE 500;
+SET FEEDBACK OFF;
+SELECT name || '|' || open_mode FROM v\$database;
+EXIT;
+" | sqlplus -s system/********@ORCL
+[16:19:45] [INFO] NAME||'|'||OPEN_MODE
+[16:19:45] [INFO] ------------------------------
+[16:19:45] [INFO] ORCL|READ WRITE
+[16:19:45] [INFO] Ensuring Oracle DIRECTORY DPDUMP -> '/opt/********'...
+[16:19:45] [INFO] Container Exec: docker exec oracle12c bash -lc echo "
+SET PAGESIZE 500;
+SET LINESIZE 500;
+SET FEEDBACK OFF;
+CREATE OR REPLACE DIRECTORY DPDUMP AS '/opt/********';
+EXIT;
+" | sqlplus -s system/********@ORCL
+[16:19:45] [SUCCESS] Oracle DIRECTORY DPDUMP configured successfully.
+[16:19:45] [INFO] 1/******** Verifying DMP file on host...
+[16:19:45] [INFO] 2/******** Checking Docker engine...
+[16:19:45] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[16:19:45] [INFO] 3/******** Checking container 'oracle12c'...
+[16:19:45] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:19:45] [INFO] 4/******** Configuring Oracle DIRECTORY DPDUMP...
+[16:19:45] [INFO] Ensuring Oracle DIRECTORY DPDUMP -> '/opt/********'...
+[16:19:45] [INFO] Container Exec: docker exec oracle12c bash -lc echo "
+SET PAGESIZE 500;
+SET LINESIZE 500;
+SET FEEDBACK OFF;
+CREATE OR REPLACE DIRECTORY DPDUMP AS '/opt/********';
+EXIT;
+" | sqlplus -s system/********@ORCL
+[16:19:45] [SUCCESS] Oracle DIRECTORY DPDUMP configured successfully.
+[16:19:45] [INFO] 5/******** Validating dump structure (VBANX_DB_SHK8-6-26.DMP)...
+[16:19:45] [INFO] Validating Data Pump file with SQLFILE extraction: VBANX_DB_SHK8-6-26.DMP
+[16:19:45] [INFO] Container Exec: docker exec oracle12c bash -lc impdp system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX_DB_SHK8-6-26.DMP SQLFILE=VALIDATE_VBANX_DB_SHK8-6-26.SQL LOGFILE=VALIDATE_VBANX_DB_SHK8-6-26.LOG
+[16:19:45] [INFO] Import: Release 12.2.0.1.0 - Production on Wed Aug 19 09:19:45 2026
+[16:19:45] [INFO] Copyright (c) 1982, 2017, Oracle and/******** its affiliates.  All rights reserved.
+[16:19:45] [INFO] Connected to: Oracle Database 12c Standard Edition Release 12.2.0.1.0 - 64bit Production
+[16:19:48] [INFO] Warning: Oracle Data Pump operations are not typically needed when connected to the root or seed of a container database.
+[16:19:48] [INFO] Master table "SYSTEM"."SYS_SQL_FILE_FULL_01" successfully loaded/********
+[16:19:48] [INFO] Starting "SYSTEM"."SYS_SQL_FILE_FULL_01":  system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX_DB_SHK8-6-26.DMP SQLFILE=VALIDATE_VBANX_DB_SHK8-6-26.SQL LOGFILE=VALIDATE_VBANX_DB_SHK8-6-26.LOG 
+[16:19:48] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:19:48] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:19:48] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:19:48] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:19:48] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:19:48] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:19:49] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:19:49] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:03] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:03] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:03] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:17] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:17] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:17] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:17] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:17] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:18] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:18] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:18] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:19] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:19] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:43] [INFO] Loaded configuration from D:\tools\tools-db\config.json
+[16:20:43] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[16:20:43] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:20:43] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:20:43] [INFO] Container Exec: docker exec oracle12c bash -lc echo "
+SET PAGESIZE 500;
+SET LINESIZE 500;
+SET FEEDBACK OFF;
+SELECT name || '|' || open_mode FROM v\$database;
+EXIT;
+" | sqlplus -s system/********@ORCL
+[16:20:44] [INFO] NAME||'|'||OPEN_MODE
+[16:20:44] [INFO] ------------------------------
+[16:20:44] [INFO] ORCL|READ WRITE
+[16:20:44] [DEBUG] Executing: docker inspect oracle12c
+[16:20:44] [INFO] Ensuring Oracle DIRECTORY DPDUMP -> '/opt/********'...
+[16:20:44] [INFO] Container Exec: docker exec oracle12c bash -lc echo "
+SET PAGESIZE 500;
+SET LINESIZE 500;
+SET FEEDBACK OFF;
+CREATE OR REPLACE DIRECTORY DPDUMP AS '/opt/********';
+EXIT;
+" | sqlplus -s system/********@ORCL
+[16:20:44] [SUCCESS] Oracle DIRECTORY DPDUMP configured successfully.
+[16:20:44] [INFO] 1/******** Verifying DMP file on host...
+[16:20:44] [INFO] 2/******** Checking Docker engine...
+[16:20:44] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[16:20:44] [INFO] 3/******** Checking container 'oracle12c'...
+[16:20:44] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:20:44] [INFO] 4/******** Configuring Oracle DIRECTORY DPDUMP...
+[16:20:44] [INFO] Ensuring Oracle DIRECTORY DPDUMP -> '/opt/********'...
+[16:20:44] [INFO] Container Exec: docker exec oracle12c bash -lc echo "
+SET PAGESIZE 500;
+SET LINESIZE 500;
+SET FEEDBACK OFF;
+CREATE OR REPLACE DIRECTORY DPDUMP AS '/opt/********';
+EXIT;
+" | sqlplus -s system/********@ORCL
+[16:20:44] [SUCCESS] Oracle DIRECTORY DPDUMP configured successfully.
+[16:20:44] [INFO] 5/******** Validating dump structure (VBANX_DB_SHK8-6-26.DMP)...
+[16:20:44] [INFO] Validating Data Pump file with SQLFILE extraction: VBANX_DB_SHK8-6-26.DMP
+[16:20:44] [INFO] Container Exec: docker exec oracle12c bash -lc impdp system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX_DB_SHK8-6-26.DMP SQLFILE=VALIDATE_VBANX_DB_SHK8-6-26.SQL LOGFILE=VALIDATE_VBANX_DB_SHK8-6-26.LOG
+[16:20:44] [INFO] Import: Release 12.2.0.1.0 - Production on Wed Aug 19 09:20:44 2026
+[16:20:44] [INFO] Copyright (c) 1982, 2017, Oracle and/******** its affiliates.  All rights reserved.
+[16:20:44] [INFO] Connected to: Oracle Database 12c Standard Edition Release 12.2.0.1.0 - 64bit Production
+[16:20:47] [INFO] Warning: Oracle Data Pump operations are not typically needed when connected to the root or seed of a container database.
+[16:20:47] [INFO] Master table "SYSTEM"."SYS_SQL_FILE_FULL_02" successfully loaded/********
+[16:20:47] [INFO] Starting "SYSTEM"."SYS_SQL_FILE_FULL_02":  system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX_DB_SHK8-6-26.DMP SQLFILE=VALIDATE_VBANX_DB_SHK8-6-26.SQL LOGFILE=VALIDATE_VBANX_DB_SHK8-6-26.LOG 
+[16:20:47] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:47] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:47] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:47] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:47] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:47] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:47] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:47] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:56] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:56] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:20:56] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:08] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:08] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:08] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:08] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:08] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:09] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:09] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:09] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:10] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:10] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:42] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:42] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:21:43] [INFO] Job "SYSTEM"."SYS_SQL_FILE_FULL_02" successfully completed at Wed Aug 19 09:21:42 2026 elapsed 0 00:00:57
+[16:21:43] [INFO] Validation successful!
+[16:21:43] [SUCCESS] DMP Validation passed for VBANX_DB_SHK8-6-26.DMP
+[16:22:00] [INFO] Loaded configuration from D:\tools\tools-db\config.json
+[16:22:00] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[16:22:01] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:22:01] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:22:01] [INFO] Container Exec: docker exec oracle12c bash -lc echo "
+SET PAGESIZE 500;
+SET LINESIZE 500;
+SET FEEDBACK OFF;
+SELECT name || '|' || open_mode FROM v\$database;
+EXIT;
+" | sqlplus -s system/********@ORCL
+[16:22:01] [INFO] NAME||'|'||OPEN_MODE
+[16:22:01] [INFO] ------------------------------
+[16:22:01] [INFO] ORCL|READ WRITE
+[16:22:01] [DEBUG] Executing: docker inspect oracle12c
+[16:22:01] [INFO] Ensuring Oracle DIRECTORY DPDUMP -> '/opt/********'...
+[16:22:01] [INFO] Container Exec: docker exec oracle12c bash -lc echo "
+SET PAGESIZE 500;
+SET LINESIZE 500;
+SET FEEDBACK OFF;
+CREATE OR REPLACE DIRECTORY DPDUMP AS '/opt/********';
+EXIT;
+" | sqlplus -s system/********@ORCL
+[16:22:01] [SUCCESS] Oracle DIRECTORY DPDUMP configured successfully.
+[16:22:01] [INFO] 1/******** Verifying DMP file on host...
+[16:22:01] [INFO] 2/******** Checking Docker engine...
+[16:22:01] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[16:22:01] [INFO] 3/******** Checking container 'oracle12c'...
+[16:22:01] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:22:01] [INFO] 4/******** Configuring Oracle DIRECTORY DPDUMP...
+[16:22:01] [INFO] Ensuring Oracle DIRECTORY DPDUMP -> '/opt/********'...
+[16:22:01] [INFO] Container Exec: docker exec oracle12c bash -lc echo "
+SET PAGESIZE 500;
+SET LINESIZE 500;
+SET FEEDBACK OFF;
+CREATE OR REPLACE DIRECTORY DPDUMP AS '/opt/********';
+EXIT;
+" | sqlplus -s system/********@ORCL
+[16:22:01] [SUCCESS] Oracle DIRECTORY DPDUMP configured successfully.
+[16:22:01] [INFO] 5/******** Validating dump structure (VBANX_DB_SHK8-6-26.DMP)...
+[16:22:01] [INFO] Validating Data Pump file with SQLFILE extraction: VBANX_DB_SHK8-6-26.DMP
+[16:22:01] [INFO] Container Exec: docker exec oracle12c bash -lc impdp system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX_DB_SHK8-6-26.DMP SQLFILE=VALIDATE_VBANX_DB_SHK8-6-26.SQL LOGFILE=VALIDATE_VBANX_DB_SHK8-6-26.LOG
+[16:22:02] [INFO] Import: Release 12.2.0.1.0 - Production on Wed Aug 19 09:22:02 2026
+[16:22:02] [INFO] Copyright (c) 1982, 2017, Oracle and/******** its affiliates.  All rights reserved.
+[16:22:02] [INFO] Connected to: Oracle Database 12c Standard Edition Release 12.2.0.1.0 - 64bit Production
+[16:22:04] [INFO] Warning: Oracle Data Pump operations are not typically needed when connected to the root or seed of a container database.
+[16:22:04] [INFO] Master table "SYSTEM"."SYS_SQL_FILE_FULL_01" successfully loaded/********
+[16:22:04] [INFO] Starting "SYSTEM"."SYS_SQL_FILE_FULL_01":  system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX_DB_SHK8-6-26.DMP SQLFILE=VALIDATE_VBANX_DB_SHK8-6-26.SQL LOGFILE=VALIDATE_VBANX_DB_SHK8-6-26.LOG 
+[16:22:04] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:04] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:04] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:04] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:04] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:04] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:04] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:05] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:18] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:18] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:18] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:30] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:30] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:30] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:31] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:31] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:31] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:31] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:31] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:32] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:22:32] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:23:09] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:23:09] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:23:10] [INFO] Job "SYSTEM"."SYS_SQL_FILE_FULL_01" successfully completed at Wed Aug 19 09:23:09 2026 elapsed 0 00:01:07
+[16:23:10] [INFO] Validation successful!
+[16:23:10] [SUCCESS] DMP Validation passed for VBANX_DB_SHK8-6-26.DMP
+[16:33:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp52vjsei1\test_config.json
+[16:33:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp52vjsei1\test_config.json
+[16:33:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpou4z0l98\test_config.json
+[16:33:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpou4z0l98\test_config.json
+[16:33:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmphcnnmw_m\test_config.json
+[16:33:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmphcnnmw_m\test_config.json
+[16:33:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpblzxhgl2\test_config.json
+[16:33:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpblzxhgl2\test_config.json
+[16:33:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp66oklgnr\test_config.json
+[16:33:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp66oklgnr\test_config.json
+[16:33:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpjmuop9vb\test_config.json
+[16:33:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpjmuop9vb\test_config.json
+[16:33:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp35ikrcqy\test_config.json
+[16:33:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp35ikrcqy\test_config.json
+[16:33:15] [INFO] Switched to profile: 'Oracle 19c Prod'
+[16:33:15] [SUCCESS] Created new profile 'Oracle 19c Prod'.
+[16:33:15] [SUCCESS] Saved profile 'Oracle 19c Prod'.
+[16:33:15] [INFO] Switched to profile: 'Oracle 19c Staging'
+[16:33:15] [SUCCESS] Created new profile 'Oracle 19c Staging'.
+[16:33:15] [INFO] Switched to profile: 'Oracle 12c Local'
+[16:33:15] [INFO] Deleted profile 'Oracle 19c Staging'.
+[16:33:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpomj5k78n\test_config.json
+[16:33:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpomj5k78n\test_config.json
+[16:47:46] [INFO] Loaded configuration from D:\tools\tools-db\config.json
+[16:47:46] [INFO] Dropping schema 'VBANX_DB_SHK' CASCADE in Oracle...
+[16:47:46] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[16:48:08] [SUCCESS] Schema 'VBANX_DB_SHK' dropped successfully (CASCADE).
+[16:48:25] [INFO] Loaded configuration from D:\tools\tools-db\config.json
+[16:48:25] [INFO] 1/******** Verifying DMP file...
+[16:48:25] [INFO] 2/******** Checking Docker engine...
+[16:48:25] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[16:48:25] [INFO] 3/******** Checking container 'oracle12c'...
+[16:48:25] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:48:25] [INFO] 4/******** Testing Oracle connection...
+[16:48:25] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:48:26] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[16:48:26] [INFO] 5/******** Configuring Oracle DIRECTORY DPDUMP...
+[16:48:26] [INFO] Ensuring Oracle DIRECTORY DPDUMP -> '/opt/********'...
+[16:48:26] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[16:48:26] [SUCCESS] Oracle DIRECTORY DPDUMP configured successfully.
+[16:48:26] [INFO] Dropping schema 'VBANX_DB_SHK' CASCADE...
+[16:48:26] [INFO] Dropping schema 'VBANX_DB_SHK' CASCADE in Oracle...
+[16:48:26] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[16:48:26] [SUCCESS] Schema 'VBANX_DB_SHK' dropped successfully (CASCADE).
+[16:48:26] [INFO] Ensuring target schema user 'VBANX_DB_SHK' exists in Oracle...
+[16:48:26] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[16:48:26] [SUCCESS] Schema user 'VBANX_DB_SHK' is ready.
+[16:48:26] [INFO] 6/******** Running impdp from VBANX_DB_SHK8-6-26.DMP...
+[16:48:26] [INFO] Starting Data Pump Import: VBANX_DB_SHK8-6-26.DMP
+[16:48:26] [INFO] Container Exec: docker exec oracle12c bash -lc impdp system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX_DB_SHK8-6-26.DMP LOGFILE=RESTORE_VBANX_DB_SHK8_6_26_20260819_164826.LOG SCHEMAS=VBANX_DB_SHK TABLE_EXISTS_ACTION=REPLACE EXCLUDE=STATISTICS
+[16:48:26] [INFO] Import: Release 12.2.0.1.0 - Production on Wed Aug 19 09:48:26 2026
+[16:48:26] [INFO] Copyright (c) 1982, 2017, Oracle and/******** its affiliates.  All rights reserved.
+[16:48:27] [INFO] Connected to: Oracle Database 12c Standard Edition Release 12.2.0.1.0 - 64bit Production
+[16:48:29] [INFO] Warning: Oracle Data Pump operations are not typically needed when connected to the root or seed of a container database.
+[16:48:29] [INFO] Master table "SYSTEM"."SYS_IMPORT_SCHEMA_01" successfully loaded/********
+[16:48:29] [INFO] Starting "SYSTEM"."SYS_IMPORT_SCHEMA_01":  system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX_DB_SHK8-6-26.DMP LOGFILE=RESTORE_VBANX_DB_SHK8_6_26_20260819_164826.LOG SCHEMAS=VBANX_DB_SHK TABLE_EXISTS_ACTION=REPLACE EXCLUDE=STATISTICS 
+[16:48:29] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:48:29] [INFO] ORA-39083: Object type USER:"VBANX_DB_SHK" failed to create with error:
+[16:48:29] [INFO] ORA-65096: invalid common user or role name
+[16:48:29] [INFO] Failing sql is:
+[16:48:29] [INFO]  CREATE USER "VBANX_DB_SHK" IDENTIFIED BY ******** 'S:2ED0D9BA0B3CDAA9791892FB12A4DEEA098605AD57C17728D08214DFF59A;T:125C6B884AED3E1BB2041E61F1D5FFDDF8D9E697BA790FF76F323FFEF69FC7B153CB9648FA9F153199479FFC88A5740BFFEAC2F9129BEB7B2D899509BEEB5C47AD9881167728965C7E8EAFB0965A4D26' DEFAULT TABLESPACE "USERS" TEMPORARY TABLESPACE "TEMP"
+[16:48:29] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:48:29] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:48:29] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:48:29] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:48:29] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:48:30] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:48:31] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:48:39] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:48:39] [INFO] . . imported "VBANX_DB_SHK"."M_COLLECTIVEGROUP"          6.468 KB      64 rows
+[16:48:39] [INFO] . . imported "VBANX_DB_SHK"."TBL_DISTRICT"               8.382 KB     210 rows
+[16:48:39] [INFO] . . imported "VBANX_DB_SHK"."C_CACHE"                    4.828 KB       1 rows
+[16:48:39] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_PRODUCT_CHARGE"       0 KB       0 rows
+[16:48:39] [INFO] . . imported "VBANX_DB_SHK"."V_NEW_SCHEDULE_HISTORY"     122.6 KB    4955 rows
+[16:48:39] [INFO] . . imported "VBANX_DB_SHK"."M_SHARE_PRODUCT_DIVIDEND_PAY_OUT"      0 KB       0 rows
+[16:48:40] [INFO] . . imported "VBANX_DB_SHK"."M_TEMPLATEMAPPERS"          5.203 KB       5 rows
+[16:48:40] [INFO] . . imported "VBANX_DB_SHK"."M_INTEREST_INCENTIVES"          0 KB       0 rows
+[16:48:40] [INFO] . . imported "VBANX_DB_SHK"."ASSET_NEW_CATEGORIES"       5.117 KB       7 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_DAILY_LEDGER_AUDIT"       6.309 MB  793932 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_DEPOSIT_PRODUCT_RECURRING_DETAIL"      0 KB       0 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_IMPAIRMENT"          5.218 KB       2 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_DEPOSIT_ACCOUNT_ON_HOLD_TRANSACTION"      0 KB       0 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_TAX_COMPONENT_HISTORY"        0 KB       0 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."DEBITOR_NAME"                   0 KB       0 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_CLIENT_CHARGE"                0 KB       0 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."C_EXTERNAL_SERVICE"         4.898 KB       4 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."SCHEMA_VERSION"             21.63 KB     358 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_SHARE_ACCOUNT_TRANSACTIONS"      0 KB       0 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."SCHEDULED_EMAIL_CAMPAIGN"       0 KB       0 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_REPORT_MAILING_JOB_CONFIGURATION"  5.070 KB       4 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_IMAGE"                     5.25 KB       4 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."SPOTRATE"                       0 KB       0 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."UNUSED_BALANCE_OR_OVERDRAFT_TRANSACTION"  6.445 KB     290 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."ACC_GL_ACCOUNT"             57.70 KB    2672 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_HOOK_TEMPLATES"           4.851 KB       2 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_INTEREST_RATE_CHART"          0 KB       0 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_DOCUMENT"                 77.96 KB    3266 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."NOTIFICATION_GENERATOR"     12.55 KB     638 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_SPOTRATE"                 17.11 KB    3840 rows
+[16:48:41] [INFO] . . imported "VBANX_DB_SHK"."M_ROLE"                     5.554 KB      15 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."OFFICE_ID"                  10.96 KB     154 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_HOOK_SCHEMA"              5.375 KB       7 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."V_FEE_CHARGE"               30.09 KB    3130 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_CODE"                     5.921 KB      63 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."V_FEE"                      5.148 KB       2 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_ACCOUNT_TRANSFER_STANDING_INSTRUCTIONS"  41.72 KB    2233 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_MANUAL_PROVISION"        0 KB       0 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_SHARE_PRODUCT"            6.773 KB       1 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_ACCOUNT_FOR_LOAN"             0 KB       0 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_STAFF_ASSIGNMENT_HISTORY"  5.492 KB       1 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_COLLECTIVEPD"             32.71 KB    2897 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_PROVISIONING_CRITERIA"        0 KB       0 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_FAMILY_MEMBERSA"          9.328 KB     193 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_MIGRATION"           181.7 KB    2516 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."ACC_RULE_TAGS"              5.117 KB       8 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_REVERSED_GAINLOSS"        8.703 KB     549 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."NEW_FIX_ASSET"              12.43 KB     110 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_ACCOUNT_TRANSFER_DETAILS"  447.0 KB   50578 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."ACC_YEARLY_CLOSE"           30.10 KB    3840 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_SHARE_ACCOUNT_CHARGE_PAID_BY"      0 KB       0 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."STRETCHY_REPORT_PARAMETER"  7.148 KB     421 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."SMS_MESSAGES_OUTBOUND"          0 KB       0 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_CLIENT_CHARGE_PAID_BY"        0 KB       0 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_PRODUCT_LOAN_CHARGE"      5.031 KB      68 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_TRANCHE_DISBURSEMENT_CHARGE"      0 KB       0 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_OFFICE_GL_MAPPING"        5.054 KB      14 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_TAX_GROUP"                 5.25 KB       1 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."FIXED_ASSET_ITEM"           9.007 KB     116 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_PAID_IN_ADVANCE"         0 KB       0 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_PASSWORD_VALIDATION_POLICY"  5.429 KB       2 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_PRODUCT_LOANDONEIMPORT"   12.07 KB      84 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_OFFICE_TRANSACTION"           0 KB       0 rows
+[16:48:42] [INFO] . . imported "VBANX_DB_SHK"."M_PORTFOLIO_ACCOUNT_ASSOCIATIONS"  16.15 KB    2247 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."V_NEW_SCHEDULE"             3.063 MB  125271 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_COLLATERAL"          113.2 KB    2502 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_DEPOSIT_PRODUCT_INTEREST_RATE_CHART"      0 KB       0 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_SURVEY_SCORECARDS"            0 KB       0 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_REPAYMENT_SCHEDULES"  1.228 MB   54734 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_LOANPRODUCT_PROVISIONING_ENTRY"  9.328 KB     395 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_OFFICER_ASSIGNMENT_HISTORY"  62.46 KB    3530 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_FUND_TRANSACTION"        0 KB       0 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_DEPOSIT_ACCOUNT_TERM_AND_PRECLOSURE"      0 KB       0 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_CLIENT_BUSINESSSITUATION"  141.6 KB    3845 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."PPI_LIKELIHOODS_PPI"            0 KB       0 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_SURVEYS"                      0 KB       0 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_TRANSACTION_REPAYMENT_SCHEDULE_MAPPING"  1.150 MB   92222 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."ACC_PRODUCT_MAPPING"        8.929 KB     940 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."OAUTH_ACCESS_TOKEN"             0 KB       0 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_LGD"                 6.726 KB      62 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_CLIENT_NON_PERSON"            0 KB       0 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_REPORT_MAILING_JOB_RUN_HISTORY"      0 KB       0 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_PROVISIONING_CRITERIA_DEFINITION"  5.914 KB      48 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."PPI_LIKELIHOODS"                0 KB       0 rows
+[16:48:43] [INFO] . . imported "VBANX_DB_SHK"."M_FAMILY_MEMBERS"           24.19 KB    1793 rows
+[16:48:44] [INFO] . . imported "VBANX_DB_SHK"."V_FEE_OTHER"                5.117 KB       2 rows
+[16:48:44] [INFO] . . imported "VBANX_DB_SHK"."M_REALIZE_UNREALIZE_GL"     5.164 KB       4 rows
+[16:48:47] [INFO] . . imported "VBANX_DB_SHK"."V_NEW_SCHEDULE_DETAIL"      18.36 MB 1541069 rows
+[16:48:47] [INFO] . . imported "VBANX_DB_SHK"."ACC_GL_YEARLY_CLOSE"        5.546 KB       8 rows
+[16:48:47] [INFO] . . imported "VBANX_DB_SHK"."M_FREEZE"                       0 KB       0 rows
+[16:48:47] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN"                     308.0 KB    2244 rows
+[16:48:47] [INFO] . . imported "VBANX_DB_SHK"."AB"                             0 KB       0 rows
+[16:48:47] [INFO] . . imported "VBANX_DB_SHK"."PPI_SCORES"                 5.078 KB      20 rows
+[16:48:47] [INFO] . . imported "VBANX_DB_SHK"."M_DEPOSIT_PRODUCT_TERM_AND_PRECLOSURE"      0 KB       0 rows
+[16:48:47] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_INTEREST_INCENTIVES"      0 KB       0 rows
+[16:48:47] [INFO] . . imported "VBANX_DB_SHK"."M_GROUP"                        0 KB       0 rows
+[16:48:47] [INFO] . . imported "VBANX_DB_SHK"."R_ENUM_VALUE"               7.835 KB     159 rows
+[16:48:47] [INFO] . . imported "VBANX_DB_SHK"."M_WORKING_DAYS"             5.210 KB       1 rows
+[16:48:50] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_TRANSACTION"         16.53 MB 1548565 rows
+[16:48:50] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_ACCOUNT_TRANSACTIONS"  23.26 KB     912 rows
+[16:48:50] [INFO] . . imported "VBANX_DB_SHK"."CLIENT_DEVICE_REGISTRATION"      0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_TAX_GROUP_MAPPINGS"       5.492 KB       1 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_ACCOUNT"          80.85 KB    1647 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_MEETING"                      0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_OFFICE"                   5.523 KB       5 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."TOPIC"                      7.093 KB     110 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_PAYMENT_TYPE"             5.460 KB       6 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."MIX_TAXONOMY_MAPPING"       5.140 KB       1 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_FUNDER"                   5.125 KB       1 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."V_NEW_TRANSACTION_SCHEDULE_MAPPING"  774.4 KB   54801 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."C_DAYOFWEEK"                5.085 KB       7 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."CHEQUE_TYPE"                    0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."NOTIFICATION_MAPPER"        7.171 KB     329 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_CLIENT_FACILITY"              0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."ACC_ACCOUNTING_RULE"        5.953 KB      16 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_TEMPLATE"                 5.375 KB       1 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_CLIENT_TRANSACTION"           0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_HOLIDAY_OFFICE"           6.015 KB    1415 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_PRODUCT_MIX"                  0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_GUARANTOR_FUNDING_DETAILS"      0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_ACCOUNT_CHARGE_PAID_BY"      0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_CREDITBUREAU"                 0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_NOTE"                     180.1 KB    7712 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_PRODUCT_LOAN_VARIABLE_INSTALLMENT_CONFIG"      0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_TELLERS"                  5.570 KB       3 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_CHARGE_PAID_BY"      27.99 KB    2595 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_INTEREST_RECALCULATION_ADDITIONAL_DETAILS"      0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_ORGANISATION_CREDITBUREAU"      0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."OUTWARD_CLEARANCE"              0 KB       0 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_PERMISSION"               19.03 KB     929 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_TOPUP"               7.687 KB     181 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."M_LGD_OFFICE"               6.546 KB     248 rows
+[16:48:51] [INFO] . . imported "VBANX_DB_SHK"."LOAN_PRODUCT_SUBTYPE_MAPPING"      0 KB       0 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."M_LOANPRODUCT_PROVISIONING_MAPPING"  5.078 KB      19 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."M_EXCHANGE_GL_MAPPING"      5.195 KB      10 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."X_TABLE_COLUMN_CODE_MAPPINGS"      0 KB       0 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."M_SHARE_ACCOUNT_CHARGE"         0 KB       0 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_OVERDUE_INSTALLMENT_CHARGE"      0 KB       0 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."M_SELFSERVICE_USER_CLIENT_MAPPING"      0 KB       0 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."M_ACCOUNT_TRANSFER_TRANSACTION"  992.3 KB   49534 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."M_SURVEY_COMPONENTS"            0 KB       0 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."ASSET_MOVEMENT"                 0 KB       0 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."M_SHARE_PRODUCT_MARKET_PRICE"      0 KB       0 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_ACCOUNT_INTEREST_RATE_SLAB"      0 KB       0 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."TWOFACTOR_ACCESS_TOKEN"         0 KB       0 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."AAA"                        8.359 KB     298 rows
+[16:48:52] [INFO] . . imported "VBANX_DB_SHK"."ACC_GL_JOURNAL_ENTRYAA"     1.100 MB   85551 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."V_PAYMENT_METHOD"           5.125 KB       5 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."CHEQUE_USED"                    0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."NUMINKH"                    4.953 KB      10 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."C_MONTHOFYEAR"              5.171 KB      13 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."JOB_RUN_HISTORY"                0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_HOOK"                         0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_LAND_COLLATERAL"              0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."X_REGISTERED_TABLE"             0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."AAAA"                       4.781 KB      30 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_GROUP_CLIENT"                 0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_DEPOSIT_ACCOUNT_RECURRING_DETAIL"      0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_CLASSIFICATION_CRITERIA"  5.273 KB       2 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_ACCOUNT_TRANSFER_STANDING_INSTRUCTIONS_HISTORY"  401.9 KB   45606 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."SCHEDULED_EMAIL_CONFIGURATION"  5.062 KB       4 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_ADHOC"                        0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."OAUTH_CLIENT_DETAILS"       5.664 KB       1 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_FACILITY_COLLATERAL"          0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_GUARANTORS"               9.093 KB     217 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_CASHIER_TRANSACTIONS"     161.8 KB    9835 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_FUND"                    0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_ADDRESS"                      0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_UNREALIZE_GAINLOSS_AMOUNT"  5.117 KB       3 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_REPORT_MAILING_JOB"           0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."OAUTH_REFRESH_TOKEN"            0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."V_FEE_CHARGE_OTHER"             0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_ACCOUNT_CHARGE"       0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_SPOTRATE_MARGIN"              0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_DAILY_LEDGER_AUDIT_YEARLY_CLOSE"  40.16 KB    6039 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_DISBURSEMENT_DETAIL"      0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."SCHEDULER_DETAIL"           5.078 KB       1 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_APPUSER_ROLE"             4.945 KB      30 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_ACCOUNT_INTEREST_RATE_CHART"      0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."M_CASHIERS"                 5.531 KB       4 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."A"                          15.88 KB    1358 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."REQUEST_AUDIT_TABLE"            0 KB       0 rows
+[16:48:53] [INFO] . . imported "VBANX_DB_SHK"."INWARD_CLEARANCE"               0 KB       0 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_STAFF"                    10.48 KB     104 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_PRODUCT_LOAN_GUARANTEE_DETAILS"      0 KB       0 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_PAYMENT_DETAIL"           87.60 KB   45754 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_CLIENT_IDENTIFIER"        96.54 KB    4242 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_FLOATING_RATES_PERIODS"       0 KB       0 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_ORGANISATION_CURRENCY"    5.375 KB       2 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_PROVISION_CATEGORY"       5.164 KB       5 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_PRODUCT_LOAN_FLOATING_RATES"      0 KB       0 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_TERM_VARIATIONS"         0 KB       0 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_ENTITY_DATATABLE_CHECK"       0 KB       0 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."ASSET_TRANSACTION"          719.9 KB   66444 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."ASSET_OWNER"                4.820 KB       1 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."SCHEDULE_DEPRECIATION_FIXED_ASSET"  1.420 MB  134093 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_CURRENCY"                 8.390 KB     163 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_FUND_REPAYMENT_SCHEDULE"      0 KB       0 rows
+[16:48:54] [INFO] . . imported "VBANX_DB_SHK"."M_MORTGAGE"                     0 KB       0 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_PRODUCT_LOAN_CONFIGURABLE_ATTRIBUTES"  5.976 KB      64 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."V_LOAN_CIFRS"               ********.3 KB    2244 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_APPUSER"                  8.687 KB      35 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_HOLIDAYS"                 18.14 KB     270 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_DAILY_LEDGER_AUDITS"      222.9 KB   24913 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_LGD_DETAIL"          17.02 KB    1598 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_ACCOUNT_TRANSACTION"  1.589 MB   90058 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_VANDER"                   5.843 KB       7 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_REPAYMENT_SCHEDULE_HISTORY"  75.28 KB    4955 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_PROVISIONING_HISTORY"         0 KB       0 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_RESCHEDULE_REQUEST"      0 KB       0 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_APPUSER_PREVIOUS_PASSWORD"  7.632 KB      66 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_SHARE_ACCOUNT"                0 KB       0 rows
+[16:48:55] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_ACCOUNT_TRANSACTION_TAX_DETAILS"      0 KB       0 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."ACC_GL_CASH_CONTROL"        5.273 KB       8 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."M_PRODUCT_LOAN_VARIATIONS_BORROWER_CYCLE"      0 KB       0 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."M_CLIENT_ADDRESS"               0 KB       0 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."M_HOOK_REGISTERED_EVENTS"       0 KB       0 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."C_ACCOUNT_NUMBER_FORMAT"    5.007 KB       5 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."M_FLOATING_RATES"               0 KB       0 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_REPAYMENT_SCHEDULE"  3.230 MB  125271 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."C_EXTERNAL_SERVICE_PROPERTIES"  6.687 KB     300 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."V_FEE_TYPE_OTHER"           5.015 KB       2 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."M_SURVEY_QUESTIONS"             0 KB       0 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."M_SHARE_PRODUCT_CHARGE"         0 KB       0 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."M_INTEREST_RATE_SLAB"           0 KB       0 rows
+[16:48:56] [INFO] . . imported "VBANX_DB_SHK"."REF_LOAN_TRANSACTION_PROCESSING_STRATEGY"  5.351 KB       7 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_FUND"                     5.062 KB       5 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_OFFICER_ASSIGNMENT_HISTORY"  33.85 KB    1647 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."STRETCHY_PARAMETER"         8.867 KB      35 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."TWOFACTOR_CONFIGURATION"    5.312 KB      10 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_SURVEY_LOOKUP_TABLES"         0 KB       0 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_MANDATORY_SAVINGS_SCHEDULE"      0 KB       0 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_ENTITY_TO_ENTITY_ACCESS"      0 KB       0 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."TBL_VILLAGE"                202.1 KB   16197 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."RPT_SEQUENCE"                   0 KB       0 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_CREDITBUREAU_CONFIGURATION"      0 KB       0 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_ARREARS_AGING"       7.789 KB     155 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_ENTITY_TO_ENTITY_MAPPING"      0 KB       0 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."TBL_COUNTRY"                9.421 KB     237 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_CODE_VALUE"               154.5 KB    4568 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_LGD_UNACTIVE"        6.820 KB      58 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."ISSUE_CHEQUE"                   0 KB       0 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_CALENDAR_HISTORY"             0 KB       0 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_GUARANTOR"                24.35 KB    2528 rows
+[16:48:57] [INFO] . . imported "VBANX_DB_SHK"."M_CALENDAR_INSTANCE"            0 KB       0 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."ACC_GL_JOURNAL_ENTRY"       42.75 MB 3579909 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."M_PRODUCT_LOAN_RECALCULATION_DETAILS"      0 KB       0 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."TBL_COMMUNE"                27.17 KB    1652 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."MIX_XBRL_NAMESPACE"         5.179 KB       7 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."SCHEDULED_EMAIL_MESSAGES_OUTBOUND"      0 KB       0 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."M_CALENDAR"                     0 KB       0 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_RECALCULATION_DETAILS"      0 KB       0 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."TOPIC_SUBSCRIBER"           5.484 KB      36 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."M_HOOK_CONFIGURATION"           0 KB       0 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."M_PRODUCT_LOAN"             10.90 KB      64 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."M_SELFSERVICE_BENEFICIARIES_TPT"      0 KB       0 rows
+[16:49:16] [INFO] . . imported "VBANX_DB_SHK"."M_PORTFOLIO_COMMAND_SOURCE"  13.39 MB  124511 rows
+[16:49:16] [INFO] . . imported "VBANX_DB_SHK"."M_CREDITBUREAU_LOANPRODUCT_MAPPING"      0 KB       0 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."ACC_GL_JOURNAL_ENTRYS"      1.511 MB  137838 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."ACC_PRODUCT_CLASSIFY_MAPPING"      0 KB       0 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."V_FEE_TYPE"                 4.992 KB       2 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."ACC_JOINING"                    0 KB       0 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."M_ROLE_PERMISSION"          13.48 KB    5234 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."M_IMPORT_DOCUMENT"          65.67 KB    3275 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."M_GROUP_LEVEL"              5.265 KB       2 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."M_CLIENT_ATTENDANCE"            0 KB       0 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."JOB"                        12.75 KB      29 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."C_CONFIGURATION"            6.789 KB      27 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."M_GROUP_ROLES"                  0 KB       0 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_INSTALLMENT_CHARGE"  20.66 KB    1548 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_RESCHEDULE_REQUEST_TERM_VARIATIONS_MAPPING"  5.218 KB      28 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."ACC_GL_CLOSURE"             54.96 KB    4225 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."MIX_TAXONOMY"               9.031 KB      48 rows
+[16:49:17] [INFO] . . imported "VBANX_DB_SHK"."GAINLOSSAMOUNT"                 0 KB       0 rows
+[16:49:18] [INFO] . . imported "VBANX_DB_SHK"."SMS_CAMPAIGN"               6.445 KB       1 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_FIELD_CONFIGURATION"      5.640 KB      18 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_CLIENT_INCOME_EXPEND"     74.84 KB    5836 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."ACC_OF_ASSET_CATEGORY"      5.585 KB       7 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."AA"                         9.132 KB     850 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_HOLIDAY"                  18.34 KB     283 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_SAVINGS_PRODUCT"           7.25 KB       2 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_REPAYMENT_SCHEDULE_MIGRATION"  594.1 KB   49518 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_CHARGE"                   6.492 KB      10 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_TAX_COMPONENT"            5.734 KB       1 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."BRANCH"                     5.453 KB      22 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."ISSUE_CHEQUE_TRANSACTION"   5.468 KB      29 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."STRETCHY_REPORT"            21.79 KB     160 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."TBL_PROVINCE"               5.617 KB      25 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_SURVEY_RESPONSES"             0 KB       0 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_ENTITY_RELATION"          5.179 KB       5 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."ASSET_FINANCE_BOOK_DETAIL"  5.484 KB       7 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_TRANCHE_CHARGES"         0 KB       0 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_GUARANTOR_TRANSACTION"        0 KB       0 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_SHARE_ACCOUNT_DIVIDEND_DETAILS"      0 KB       0 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_CHARGE"              55.88 KB    4143 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."ACC_GL_FINANCIAL_ACTIVITY_ACCOUNT"  5.070 KB       8 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_LOAN_WITH_OTHER_MFI"      5.656 KB       2 rows
+[16:49:11] [INFO] . . imported "VBANX_DB_SHK"."M_TEMPLATE_M_TEMPLATEMAPPERS"  4.851 KB       1 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."EXP_SD_13854-16_39_05"      1.497 MB    3911 rows
+[16:49:12] [INFO] . . imported "VBANX_DB_SHK"."M_CLIENT"                   343.2 KB    5434 rows
+[16:49:12] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:12] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:13] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:15] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:15] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:15] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:18] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:18] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:19] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:19] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:20] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:33] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:49:42] [INFO] ORA-39082: Object type FUNCTION:"VBANX_DB_SHK"."NUMBER_TO_WORD_KH" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type FUNCTION:"VBANX_DB_SHK"."END" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type PROCEDURE:"VBANX_DB_SHK"."SET_SEQ_TO" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type PROCEDURE:"VBANX_DB_SHK"."PROCEDURE" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type PACKAGE:"VBANX_DB_SHK"."M_SPOTRATE_MARGIN_TAPI" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type FUNCTION:"VBANX_DB_SHK"."NUMBER_TO_WORD_KH" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type FUNCTION:"VBANX_DB_SHK"."END" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type PROCEDURE:"VBANX_DB_SHK"."SET_SEQ_TO" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type PROCEDURE:"VBANX_DB_SHK"."PROCEDURE" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type PACKAGE BODY:"VBANX_DB_SHK"."M_SPOTRATE_MARGIN_TAPI" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type TRIGGER:"VBANX_DB_SHK"."V_FEE_CHARGE_OTHER_TRG" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type TRIGGER:"VBANX_DB_SHK"."M_FREEZE_TRG" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type TRIGGER:"VBANX_DB_SHK"."V_FEE_OTHER_TRG1" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type TRIGGER:"VBANX_DB_SHK"."V_FEE_TYPE_OTHER_TRG1" created with compilation warnings
+[16:49:42] [INFO] ORA-39082: Object type TRIGGER:"VBANX_DB_SHK"."M_SPOTRATE_MARGIN_TRG" created with compilation warnings
+[16:49:43] [INFO] Job "SYSTEM"."SYS_IMPORT_SCHEMA_01" completed with 16 error(s) at Wed Aug 19 09:49:42 2026 elapsed 0 00:01:15
+[16:49:43] [INFO] Restore completed successfully!
+[16:49:43] [SUCCESS] Restore finished for VBANX_DB_SHK8-6-26.DMP
+[16:50:39] [INFO] Loaded configuration from D:\tools\tools-db\config.json
+[16:50:39] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[16:50:39] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:50:39] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:50:39] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[16:50:40] [DEBUG] Executing: docker inspect oracle12c
+[16:50:40] [INFO] Ensuring Oracle DIRECTORY DPDUMP -> '/opt/********'...
+[16:50:40] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[16:50:40] [SUCCESS] Oracle DIRECTORY DPDUMP configured successfully.
+[16:50:40] [INFO] 1/******** Verifying DMP file on host...
+[16:50:40] [INFO] 2/******** Checking Docker engine...
+[16:50:40] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[16:50:40] [INFO] 3/******** Checking container 'oracle12c'...
+[16:50:40] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[16:50:40] [INFO] 4/******** Configuring Oracle DIRECTORY DPDUMP...
+[16:50:40] [INFO] Ensuring Oracle DIRECTORY DPDUMP -> '/opt/********'...
+[16:50:40] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[16:50:40] [SUCCESS] Oracle DIRECTORY DPDUMP configured successfully.
+[16:50:40] [INFO] 5/******** Validating dump structure (ORACLE_BACKUP_20260819_163935.DMP)...
+[16:50:40] [INFO] Validating Data Pump file with SQLFILE extraction: ORACLE_BACKUP_20260819_163935.DMP
+[16:50:40] [INFO] Container Exec: docker exec oracle12c bash -lc impdp system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=ORACLE_BACKUP_20260819_163935.DMP SQLFILE=VALIDATE_ORACLE_BACKUP_20260819_163935.SQL LOGFILE=VALIDATE_ORACLE_BACKUP_20260819_163935.LOG
+[16:50:40] [INFO] Import: Release 12.2.0.1.0 - Production on Wed Aug 19 09:50:40 2026
+[16:50:40] [INFO] Copyright (c) 1982, 2017, Oracle and/******** its affiliates.  All rights reserved.
+[16:50:40] [INFO] Connected to: Oracle Database 12c Standard Edition Release 12.2.0.1.0 - 64bit Production
+[16:50:42] [INFO] Warning: Oracle Data Pump operations are not typically needed when connected to the root or seed of a container database.
+[16:50:42] [INFO] Master table "SYSTEM"."SYS_SQL_FILE_FULL_01" successfully loaded/********
+[16:50:42] [INFO] Starting "SYSTEM"."SYS_SQL_FILE_FULL_01":  system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=ORACLE_BACKUP_20260819_163935.DMP SQLFILE=VALIDATE_ORACLE_BACKUP_20260819_163935.SQL LOGFILE=VALIDATE_ORACLE_BACKUP_20260819_163935.LOG 
+[16:50:42] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:50:42] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:50:42] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:50:42] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:50:43] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:50:43] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:50:57] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:50:57] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:50:57] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:08] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:08] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:08] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:09] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:09] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:09] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:09] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:09] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:11] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:11] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:47] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:47] [INFO] Processing object type SCHEMA_EXPORT/********
+[16:51:48] [INFO] Job "SYSTEM"."SYS_SQL_FILE_FULL_01" successfully completed at Wed Aug 19 09:51:47 2026 elapsed 0 00:01:06
+[16:51:48] [INFO] Validation successful!
+[16:51:48] [SUCCESS] DMP Validation passed for ORACLE_BACKUP_20260819_163935.DMP
+[16:54:59] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpryp84u57\test_config.json
+[16:54:59] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpryp84u57\test_config.json
+[16:54:59] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpcq58jxg7\test_config.json
+[16:54:59] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpcq58jxg7\test_config.json
+[16:54:59] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmppojvx2a9\test_config.json
+[16:54:59] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmppojvx2a9\test_config.json
+[16:54:59] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpk3i2ztgc\test_config.json
+[16:54:59] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpk3i2ztgc\test_config.json
+[16:54:59] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpivqhshji\test_config.json
+[16:54:59] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpivqhshji\test_config.json
+[16:54:59] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp_m0wm6tx\test_config.json
+[16:54:59] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp_m0wm6tx\test_config.json
+[16:54:59] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp10bvbzsu\test_config.json
+[16:54:59] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp10bvbzsu\test_config.json
+[16:54:59] [INFO] Switched to profile: 'Oracle 19c Prod'
+[16:54:59] [SUCCESS] Created new profile 'Oracle 19c Prod'.
+[16:54:59] [SUCCESS] Saved profile 'Oracle 19c Prod'.
+[16:54:59] [INFO] Switched to profile: 'Oracle 19c Staging'
+[16:54:59] [SUCCESS] Created new profile 'Oracle 19c Staging'.
+[16:54:59] [INFO] Switched to profile: 'Oracle 12c Local'
+[16:54:59] [INFO] Deleted profile 'Oracle 19c Staging'.
+[16:54:59] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp46rim8s3\test_config.json
+[16:54:59] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp46rim8s3\test_config.json
+[17:25:16] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpruh97ofv\test_config.json
+[17:25:16] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpruh97ofv\test_config.json
+[17:25:16] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp4qjfjj7x\test_config.json
+[17:25:16] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp4qjfjj7x\test_config.json
+[17:25:16] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpbwdlay3j\test_config.json
+[17:25:16] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpbwdlay3j\test_config.json
+[17:25:16] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp0bja96g0\test_config.json
+[17:25:16] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp0bja96g0\test_config.json
+[17:25:16] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpyervx941\test_config.json
+[17:25:16] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpyervx941\test_config.json
+[17:25:16] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpsqr4h2ja\test_config.json
+[17:25:16] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpsqr4h2ja\test_config.json
+[17:25:16] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpqlldy28e\test_config.json
+[17:25:16] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpqlldy28e\test_config.json
+[17:25:16] [INFO] Switched to profile: 'Oracle 19c Prod'
+[17:25:16] [SUCCESS] Created new profile 'Oracle 19c Prod'.
+[17:25:16] [SUCCESS] Saved profile 'Oracle 19c Prod'.
+[17:25:16] [INFO] Switched to profile: 'Oracle 19c Staging'
+[17:25:16] [SUCCESS] Created new profile 'Oracle 19c Staging'.
+[17:25:16] [INFO] Switched to profile: 'Oracle 12c Local'
+[17:25:16] [INFO] Deleted profile 'Oracle 19c Staging'.
+[17:25:16] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpgrm7xhf1\test_config.json
+[17:25:16] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpgrm7xhf1\test_config.json

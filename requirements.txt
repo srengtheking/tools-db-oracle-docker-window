@@ -1,0 +1,4 @@
+# Oracle Docker DB Tool Requirements
+# Python 3.8+ required (standard library Tkinter is used for GUI)
+
+pyinstaller>=6.0.0
