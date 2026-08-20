@@ -1,0 +1,193 @@
+[09:11:52] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmptuhk058h\test_config.json
+[09:11:52] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmptuhk058h\test_config.json
+[09:11:52] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp7lk9_cdj\test_config.json
+[09:11:52] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp7lk9_cdj\test_config.json
+[09:11:52] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpnulyjpoa\test_config.json
+[09:11:52] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpnulyjpoa\test_config.json
+[09:11:52] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpi03mmrcc\test_config.json
+[09:11:52] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpi03mmrcc\test_config.json
+[09:11:52] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpwuhamjrq\test_config.json
+[09:11:52] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpwuhamjrq\test_config.json
+[09:11:52] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpugoj9iog\test_config.json
+[09:11:52] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpugoj9iog\test_config.json
+[09:11:52] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpaoc9fe5k\test_config.json
+[09:11:52] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpaoc9fe5k\test_config.json
+[09:11:52] [INFO] Switched to profile: 'Oracle 19c Prod'
+[09:11:52] [SUCCESS] Created new profile 'Oracle 19c Prod'.
+[09:11:52] [SUCCESS] Saved profile 'Oracle 19c Prod'.
+[09:11:52] [INFO] Switched to profile: 'Oracle 19c Staging'
+[09:11:52] [SUCCESS] Created new profile 'Oracle 19c Staging'.
+[09:11:52] [INFO] Switched to profile: 'Oracle 12c Local'
+[09:11:52] [INFO] Deleted profile 'Oracle 19c Staging'.
+[09:11:52] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmprme5uicm\test_config.json
+[09:11:52] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmprme5uicm\test_config.json
+[09:13:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpiu51xan8\test_config.json
+[09:13:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpiu51xan8\test_config.json
+[09:13:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpmk7dij8s\test_config.json
+[09:13:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpmk7dij8s\test_config.json
+[09:13:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpfmxl8ym1\test_config.json
+[09:13:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpfmxl8ym1\test_config.json
+[09:13:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpmg_r3vkq\test_config.json
+[09:13:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpmg_r3vkq\test_config.json
+[09:13:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpn22wy5xd\test_config.json
+[09:13:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpn22wy5xd\test_config.json
+[09:13:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpzfj2lyv1\test_config.json
+[09:13:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpzfj2lyv1\test_config.json
+[09:13:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpjogr7z1y\test_config.json
+[09:13:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpjogr7z1y\test_config.json
+[09:13:15] [INFO] Switched to profile: 'Oracle 19c Prod'
+[09:13:15] [SUCCESS] Created new profile 'Oracle 19c Prod'.
+[09:13:15] [SUCCESS] Saved profile 'Oracle 19c Prod'.
+[09:13:15] [INFO] Switched to profile: 'Oracle 19c Staging'
+[09:13:15] [SUCCESS] Created new profile 'Oracle 19c Staging'.
+[09:13:15] [INFO] Switched to profile: 'Oracle 12c Local'
+[09:13:15] [INFO] Deleted profile 'Oracle 19c Staging'.
+[09:13:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpd9b3ouo2\test_config.json
+[09:13:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpd9b3ouo2\test_config.json
+[09:13:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp49xn8u9f\test_config.json
+[09:13:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp49xn8u9f\test_config.json
+[09:13:15] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpci3k8hj2\test_config.json
+[09:13:15] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpci3k8hj2\test_config.json
+[09:16:10] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmplg49p2w8\test_config.json
+[09:16:10] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmplg49p2w8\test_config.json
+[09:16:10] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpnf8urwlx\test_config.json
+[09:16:10] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpnf8urwlx\test_config.json
+[09:16:10] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpav_gwedl\test_config.json
+[09:16:10] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpav_gwedl\test_config.json
+[09:16:10] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp8gks1aa5\test_config.json
+[09:16:10] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp8gks1aa5\test_config.json
+[09:16:10] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpji2_1r81\test_config.json
+[09:16:10] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpji2_1r81\test_config.json
+[09:16:10] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpb0fnlojo\test_config.json
+[09:16:10] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpb0fnlojo\test_config.json
+[09:16:10] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpvscsx3sp\test_config.json
+[09:16:10] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpvscsx3sp\test_config.json
+[09:16:10] [INFO] Switched to profile: 'Oracle 19c Prod'
+[09:16:10] [SUCCESS] Created new profile 'Oracle 19c Prod'.
+[09:16:10] [SUCCESS] Saved profile 'Oracle 19c Prod'.
+[09:16:10] [INFO] Switched to profile: 'Oracle 19c Staging'
+[09:16:10] [SUCCESS] Created new profile 'Oracle 19c Staging'.
+[09:16:10] [INFO] Switched to profile: 'Oracle 12c Local'
+[09:16:10] [INFO] Deleted profile 'Oracle 19c Staging'.
+[09:16:10] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp99kxo01y\test_config.json
+[09:16:10] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp99kxo01y\test_config.json
+[09:16:10] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpzomjffk9\test_config.json
+[09:16:10] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpzomjffk9\test_config.json
+[09:16:10] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpk3dhl5mq\test_config.json
+[09:16:10] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpk3dhl5mq\test_config.json
+[09:16:10] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpmk1r2r4d\test_config.json
+[09:16:10] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpmk1r2r4d\test_config.json
+[09:16:10] [INFO] 1/******** Checking local Windows file...
+[09:16:10] [ERROR] Windows file not found: 'C:\non_existent_file_xyz.dmp'
+[09:16:10] [INFO] 1/******** Checking local Windows file...
+[09:16:10] [INFO] 2/******** Checking Docker daemon...
+[09:16:10] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:16:10] [INFO] 3/******** Checking container 'test_oracle_ctr'...
+[09:16:10] [DEBUG] Executing: docker inspect -f {{.State.Status}} test_oracle_ctr
+[09:18:49] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpx84adokr\test_config.json
+[09:18:49] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpx84adokr\test_config.json
+[09:18:49] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpp26xc_s_\test_config.json
+[09:18:49] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpp26xc_s_\test_config.json
+[09:18:49] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmppeldl6ze\test_config.json
+[09:18:49] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmppeldl6ze\test_config.json
+[09:18:49] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpg_8dm_a6\test_config.json
+[09:18:49] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpg_8dm_a6\test_config.json
+[09:18:49] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmper070zyy\test_config.json
+[09:18:49] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmper070zyy\test_config.json
+[09:18:49] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpsiv_vmzp\test_config.json
+[09:18:49] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpsiv_vmzp\test_config.json
+[09:18:49] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpzuyws_dh\test_config.json
+[09:18:49] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpzuyws_dh\test_config.json
+[09:18:49] [INFO] Switched to profile: 'Oracle 19c Prod'
+[09:18:49] [SUCCESS] Created new profile 'Oracle 19c Prod'.
+[09:18:49] [SUCCESS] Saved profile 'Oracle 19c Prod'.
+[09:18:49] [INFO] Switched to profile: 'Oracle 19c Staging'
+[09:18:49] [SUCCESS] Created new profile 'Oracle 19c Staging'.
+[09:18:49] [INFO] Switched to profile: 'Oracle 12c Local'
+[09:18:49] [INFO] Deleted profile 'Oracle 19c Staging'.
+[09:18:49] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpmhdog_uu\test_config.json
+[09:18:49] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpmhdog_uu\test_config.json
+[09:18:49] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp7pq4ptuz\test_config.json
+[09:18:49] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp7pq4ptuz\test_config.json
+[09:18:49] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp0qosnukx\test_config.json
+[09:18:49] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp0qosnukx\test_config.json
+[09:18:49] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpr8houu_q\test_config.json
+[09:18:49] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpr8houu_q\test_config.json
+[09:18:49] [INFO] 1/******** Checking local Windows file...
+[09:18:49] [ERROR] Windows file not found: 'C:\non_existent_file_xyz.dmp'
+[09:18:49] [INFO] 1/******** Checking local Windows file...
+[09:18:49] [INFO] 2/******** Checking Docker daemon...
+[09:18:49] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:18:49] [INFO] 3/******** Checking container 'test_oracle_ctr'...
+[09:18:49] [DEBUG] Executing: docker inspect -f {{.State.Status}} test_oracle_ctr
+[09:21:18] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpom960de8\test_config.json
+[09:21:18] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpom960de8\test_config.json
+[09:21:18] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp0musb1dk\test_config.json
+[09:21:18] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp0musb1dk\test_config.json
+[09:21:18] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpw8v_f34b\test_config.json
+[09:21:18] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpw8v_f34b\test_config.json
+[09:21:18] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpl2ouvnk6\test_config.json
+[09:21:18] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpl2ouvnk6\test_config.json
+[09:21:18] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp7dgihpk0\test_config.json
+[09:21:18] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp7dgihpk0\test_config.json
+[09:21:18] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpmx16ylsr\test_config.json
+[09:21:18] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpmx16ylsr\test_config.json
+[09:21:18] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp5eilf8tb\test_config.json
+[09:21:18] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp5eilf8tb\test_config.json
+[09:21:18] [INFO] Switched to profile: 'Oracle 19c Prod'
+[09:21:18] [SUCCESS] Created new profile 'Oracle 19c Prod'.
+[09:21:18] [SUCCESS] Saved profile 'Oracle 19c Prod'.
+[09:21:18] [INFO] Switched to profile: 'Oracle 19c Staging'
+[09:21:18] [SUCCESS] Created new profile 'Oracle 19c Staging'.
+[09:21:18] [INFO] Switched to profile: 'Oracle 12c Local'
+[09:21:18] [INFO] Deleted profile 'Oracle 19c Staging'.
+[09:21:18] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmph2k3aeih\test_config.json
+[09:21:18] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmph2k3aeih\test_config.json
+[09:21:18] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpzbd8ue71\test_config.json
+[09:21:18] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpzbd8ue71\test_config.json
+[09:21:18] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpsje3fol2\test_config.json
+[09:21:18] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpsje3fol2\test_config.json
+[09:21:18] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp_d4_pupv\test_config.json
+[09:21:18] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp_d4_pupv\test_config.json
+[09:21:18] [INFO] 1/******** Checking local Windows file...
+[09:21:18] [ERROR] Windows file not found: 'C:\non_existent_file_xyz.dmp'
+[09:21:18] [INFO] 1/******** Checking local Windows file...
+[09:21:18] [INFO] 2/******** Checking Docker daemon...
+[09:21:18] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:21:18] [INFO] 3/******** Checking container 'test_oracle_ctr'...
+[09:21:18] [DEBUG] Executing: docker inspect -f {{.State.Status}} test_oracle_ctr
+[09:29:34] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpr8rpahsf\test_config.json
+[09:29:34] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpr8rpahsf\test_config.json
+[09:29:34] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp5afo530f\test_config.json
+[09:29:34] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp5afo530f\test_config.json
+[09:29:34] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpwb5t9kn7\test_config.json
+[09:29:34] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpwb5t9kn7\test_config.json
+[09:29:34] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpcyu3wqqn\test_config.json
+[09:29:34] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpcyu3wqqn\test_config.json
+[09:29:34] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpd4ie2ldx\test_config.json
+[09:29:34] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpd4ie2ldx\test_config.json
+[09:29:34] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpxk14aaa1\test_config.json
+[09:29:34] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpxk14aaa1\test_config.json
+[09:29:34] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpzlpha7gs\test_config.json
+[09:29:34] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpzlpha7gs\test_config.json
+[09:29:34] [INFO] Switched to profile: 'Oracle 19c Prod'
+[09:29:34] [SUCCESS] Created new profile 'Oracle 19c Prod'.
+[09:29:34] [SUCCESS] Saved profile 'Oracle 19c Prod'.
+[09:29:34] [INFO] Switched to profile: 'Oracle 19c Staging'
+[09:29:34] [SUCCESS] Created new profile 'Oracle 19c Staging'.
+[09:29:34] [INFO] Switched to profile: 'Oracle 12c Local'
+[09:29:34] [INFO] Deleted profile 'Oracle 19c Staging'.
+[09:29:34] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmp_j99suy_\test_config.json
+[09:29:34] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmp_j99suy_\test_config.json
+[09:29:34] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpgidsjv11\test_config.json
+[09:29:34] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpgidsjv11\test_config.json
+[09:29:34] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpdyvudy88\test_config.json
+[09:29:34] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpdyvudy88\test_config.json
+[09:29:34] [INFO] Initialized configuration from template: C:\Users\Lenovo\AppData\Local\Temp\tmpj2l78gic\test_config.json
+[09:29:34] [INFO] Loaded configuration from C:\Users\Lenovo\AppData\Local\Temp\tmpj2l78gic\test_config.json
+[09:29:34] [INFO] 1/******** Checking local Windows file...
+[09:29:34] [ERROR] Windows file not found: 'C:\non_existent_file_xyz.dmp'
+[09:29:34] [INFO] 1/******** Checking local Windows file...
+[09:29:34] [INFO] 2/******** Checking Docker daemon...
+[09:29:34] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:29:34] [DEBUG] Executing: docker version

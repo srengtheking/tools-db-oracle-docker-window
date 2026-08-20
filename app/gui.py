@@ -410,20 +410,29 @@ class OracleDBToolGUI:
         self.entry_restore_target = ttk.Entry(r2, textvariable=self.restore_target_var, state="disabled", width=35)
         self.entry_restore_target.pack(side="left", padx=5)
 
-        # Remap Schema & Tablespace
+        # Remap Schema
         r3 = ttk.Frame(opt_box)
-        r3.pack(fill="x", pady=2)
-        ttk.Label(r3, text="REMAP_SCHEMA:", width=18).pack(side="left")
-        self.remap_schema_var = tk.StringVar()
-        ttk.Entry(r3, textvariable=self.remap_schema_var, width=25).pack(side="left", padx=5)
-        ttk.Label(r3, text="(Format: OLD_SCHEMA:NEW_SCHEMA)", style="SubHeader.TLabel").pack(side="left")
+        r3.pack(fill="x", pady=3)
+        ttk.Label(r3, text="Remap Schema:", width=18, font=("Segoe UI", 9, "bold")).pack(side="left")
+        ttk.Label(r3, text="Old:").pack(side="left")
+        self.remap_schema_old_var = tk.StringVar()
+        ttk.Entry(r3, textvariable=self.remap_schema_old_var, width=16).pack(side="left", padx=(3, 6))
+        ttk.Label(r3, text="➔   New:").pack(side="left")
+        self.remap_schema_new_var = tk.StringVar()
+        ttk.Entry(r3, textvariable=self.remap_schema_new_var, width=16).pack(side="left", padx=(3, 8))
+        ttk.Label(r3, text="(e.g. Old: CON_SYSTEM  ➔  New: VBANX)", style="SubHeader.TLabel").pack(side="left")
 
+        # Remap Tablespace
         r4 = ttk.Frame(opt_box)
-        r4.pack(fill="x", pady=2)
-        ttk.Label(r4, text="REMAP_TABLESPACE:", width=18).pack(side="left")
-        self.remap_tbs_var = tk.StringVar()
-        ttk.Entry(r4, textvariable=self.remap_tbs_var, width=25).pack(side="left", padx=5)
-        ttk.Label(r4, text="(Format: OLD_TBS:NEW_TBS)", style="SubHeader.TLabel").pack(side="left")
+        r4.pack(fill="x", pady=3)
+        ttk.Label(r4, text="Remap Tablespace:", width=18, font=("Segoe UI", 9, "bold")).pack(side="left")
+        ttk.Label(r4, text="Old:").pack(side="left")
+        self.remap_tbs_old_var = tk.StringVar()
+        ttk.Entry(r4, textvariable=self.remap_tbs_old_var, width=16).pack(side="left", padx=(3, 6))
+        ttk.Label(r4, text="➔   New:").pack(side="left")
+        self.remap_tbs_new_var = tk.StringVar()
+        ttk.Entry(r4, textvariable=self.remap_tbs_new_var, width=16).pack(side="left", padx=(3, 8))
+        ttk.Label(r4, text="(e.g. Old: DATA_TBS  ➔  New: USERS)", style="SubHeader.TLabel").pack(side="left")
 
         # Table Exists Action & Checkboxes
         r5 = ttk.Frame(opt_box)
@@ -446,6 +455,7 @@ class OracleDBToolGUI:
         self.btn_restore = ttk.Button(exec_box, text="⚡ RESTORE DATABASE", style="Accent.TButton", command=self._confirm_and_restore)
         self.btn_restore.pack(side="left", padx=4)
         ttk.Button(exec_box, text="🔍 Validate Dump", command=self._validate_selected_dmp).pack(side="left", padx=4)
+        ttk.Button(exec_box, text="📤 Send to Container...", command=self._on_send_file_to_docker).pack(side="left", padx=4)
         ttk.Button(exec_box, text="🗑 Drop Schema...", command=self._on_drop_schema_dialog).pack(side="left", padx=4)
 
         # Progress
@@ -468,6 +478,13 @@ class OracleDBToolGUI:
             dmp_name = item["values"][0]
             size_str = item["values"][1]
             self.lbl_selected_dmp.config(text=f"Selected: {dmp_name} ({size_str})")
+
+            # If Old Schema is empty, auto-detect prefix from DMP filename
+            if not self.remap_schema_old_var.get().strip():
+                dmp_base = Path(dmp_name).stem
+                match = re.match(r"^([a-zA-Z0-9_]+?)(?:[-_]\d+.*|\d+.*)?$", dmp_base)
+                if match and len(match.group(1)) > 1:
+                    self.remap_schema_old_var.set(match.group(1).upper())
         else:
             self.lbl_selected_dmp.config(text="Selected: None")
 
@@ -738,6 +755,19 @@ class OracleDBToolGUI:
                         messagebox.showinfo("DMP Validation Passed", msg, parent=self.root)
                     else:
                         messagebox.showerror("DMP Validation Failed", msg, parent=self.root)
+
+                elif msg_type == "SEND_DOCKER_PROGRESS":
+                    _, text, percent = item
+                    self.lbl_restore_status.config(text=text)
+                    self.restore_prog_bar["value"] = percent
+
+                elif msg_type == "SEND_DOCKER_COMPLETE":
+                    _, success, msg, manual_cmd = item
+                    self.set_busy(False, "Send to Docker complete." if success else "Send to Docker failed.")
+                    if success:
+                        self._show_send_docker_success_dialog(msg, manual_cmd)
+                    else:
+                        messagebox.showerror("Send to Docker Failed", msg, parent=self.root)
 
                 elif msg_type == "TASK_ERROR":
                     _, err_title, err_msg = item
@@ -1250,18 +1280,64 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
         dmp_name = item["values"][0]
         size_str = item["values"][1]
 
+        # Validate & format REMAP_SCHEMA
+        old_schema = self.remap_schema_old_var.get().strip()
+        new_schema = self.remap_schema_new_var.get().strip()
+        sanitized_remap_schema = ""
+        if old_schema or new_schema:
+            try:
+                sanitized_remap_schema = self.restore_mgr.sanitize_remap_schema(old_schema, new_schema)
+                if ":" in sanitized_remap_schema:
+                    p = sanitized_remap_schema.split(":")
+                    self.remap_schema_old_var.set(p[0])
+                    self.remap_schema_new_var.set(p[1])
+            except ValueError as ve:
+                messagebox.showerror(
+                    "Invalid Remap Schema",
+                    f"{ve}\n\nPlease enter both the Old Schema and New Schema name.",
+                    parent=self.root
+                )
+                return
+
+        # Validate & format REMAP_TABLESPACE
+        old_tbs = self.remap_tbs_old_var.get().strip()
+        new_tbs = self.remap_tbs_new_var.get().strip()
+        sanitized_remap_tbs = ""
+        if old_tbs or new_tbs:
+            try:
+                sanitized_remap_tbs = self.restore_mgr.sanitize_remap_tablespace(old_tbs, new_tbs)
+                if ":" in sanitized_remap_tbs:
+                    p = sanitized_remap_tbs.split(":")
+                    self.remap_tbs_old_var.set(p[0])
+                    self.remap_tbs_new_var.set(p[1])
+            except ValueError as ve:
+                messagebox.showerror(
+                    "Invalid Remap Tablespace",
+                    f"{ve}\n\nPlease enter both the Old Tablespace and New Tablespace name.",
+                    parent=self.root
+                )
+                return
+
         prof = self.profile_mgr.get_active_profile_data()
         mode = self.restore_mode_var.get()
         target = self.restore_target_var.get().strip()
 
         # Auto-detect target schema if empty
         if not target:
-            dmp_base = Path(dmp_name).stem
-            match = re.match(r"^([a-zA-Z0-9_]+?)(?:_\d+.*|\d+.*)?$", dmp_base)        # Create Dedicated Restore & Drop Modal Dialog
+            if sanitized_remap_schema and ":" in sanitized_remap_schema:
+                # When remapping, default target schema is the destination schema
+                target = sanitized_remap_schema.split(":")[1].strip()
+            else:
+                dmp_base = Path(dmp_name).stem
+                match = re.match(r"^([a-zA-Z0-9_]+?)(?:[-_]\d+.*|\d+.*)?$", dmp_base)
+                if match:
+                    target = match.group(1)
+
+        # Create Dedicated Restore & Drop Modal Dialog
         modal = tk.Toplevel(self.root)
         modal.title("Database Restore & Drop Confirmation")
-        modal_w, modal_h = 620, 540
-        
+        modal_w, modal_h = 620, 560
+
         # Center modal over main window
         root_x = self.root.winfo_rootx()
         root_y = self.root.winfo_rooty()
@@ -1277,20 +1353,24 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
         # 1. ALWAYS PACK BOTTOM BUTTON BAR FIRST (ensures it is NEVER cut off)
         btn_box = ttk.Frame(modal, padding="15 12")
         btn_box.pack(side="bottom", fill="x")
-        
+
         ttk.Separator(modal, orient="horizontal").pack(side="bottom", fill="x")
 
         # Top Header
         top_box = ttk.Frame(modal, padding="15 12 15 5")
         top_box.pack(fill="x")
         ttk.Label(top_box, text="⚡ Oracle Database Restore Configuration", font=("Segoe UI", 12, "bold"), foreground=self.primary_color).pack(anchor="w")
-        
+
         info_card = ttk.Frame(modal, style="Card.TFrame", padding="10")
         info_card.pack(fill="x", padx=15, pady=6)
-        
+
         ttk.Label(info_card, text=f"• DMP Backup:   {dmp_name} ({size_str})", font=("Segoe UI", 9, "bold"), background=self.card_bg).pack(anchor="w")
         ttk.Label(info_card, text=f"• Container:    {prof.get('container')} | Service: {prof.get('service')}", font=("Segoe UI", 9), background=self.card_bg).pack(anchor="w")
         ttk.Label(info_card, text=f"• Target Mode:  {mode}", font=("Segoe UI", 9), background=self.card_bg).pack(anchor="w")
+        if sanitized_remap_schema:
+            ttk.Label(info_card, text=f"• Remap Schema: {sanitized_remap_schema}", font=("Segoe UI", 9, "bold"), foreground=self.primary_color, background=self.card_bg).pack(anchor="w")
+        if sanitized_remap_tbs:
+            ttk.Label(info_card, text=f"• Remap TBS:    {sanitized_remap_tbs}", font=("Segoe UI", 9), background=self.card_bg).pack(anchor="w")
 
         # Options Frame
         opts_frame = ttk.LabelFrame(modal, text=" Restore & Schema Options ", padding="10")
@@ -1366,12 +1446,22 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
             drop_before = (choice == "DROP_AND_RESTORE")
             exists_action = "REPLACE" if choice == "REPLACE" else ("APPEND" if choice == "APPEND" else "DEFAULT")
 
+            # In SCHEMA mode with REMAP_SCHEMA, determine source schema from input or remap string
+            schemas_for_impdp = ""
+            if mode == "SCHEMA":
+                if self.restore_target_var.get().strip():
+                    schemas_for_impdp = self.restore_target_var.get().strip()
+                elif sanitized_remap_schema and ":" in sanitized_remap_schema:
+                    schemas_for_impdp = sanitized_remap_schema.split(":")[0].strip()
+                else:
+                    schemas_for_impdp = schema_name
+
             restore_opts = {
                 "mode": mode,
-                "schemas": schema_name if mode == "SCHEMA" else "",
+                "schemas": schemas_for_impdp,
                 "tables": target if mode == "TABLES" else "",
-                "remap_schema": self.remap_schema_var.get().strip(),
-                "remap_tablespace": self.remap_tbs_var.get().strip(),
+                "remap_schema": sanitized_remap_schema,
+                "remap_tablespace": sanitized_remap_tbs,
                 "table_exists_action": exists_action,
                 "disable_constraints": self.chk_disable_const.get(),
                 "skip_statistics": self.chk_skip_stats.get(),
@@ -1399,7 +1489,7 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
         # Attach buttons to the bottom button bar
         btn_submit = ttk.Button(btn_box, text="⚡ START RESTORE / ACTION", style="Accent.TButton", command=_execute_modal_choice)
         btn_submit.pack(side="left", padx=5)
-        
+
         btn_cancel = ttk.Button(btn_box, text="Cancel", command=modal.destroy)
         btn_cancel.pack(side="right", padx=5)
 
@@ -1473,5 +1563,148 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
 
         ttk.Button(btn_box, text="🗑 DROP SCHEMA CASCADE", style="Danger.TButton", command=_do_drop).pack(side="left", padx=5)
         ttk.Button(btn_box, text="Cancel", command=dialog.destroy).pack(side="right", padx=5)
+
+    def _on_send_file_to_docker(self):
+        """Send selected or browsed DMP file from Windows to Docker container for manual restore."""
+        if self.is_busy:
+            return
+
+        prof = self.profile_mgr.get_active_profile_data()
+        container = prof.get("container", "").strip()
+        ctr_dump = prof.get("container_dump_path", "/opt/oracle/oradata/dpdump").strip()
+
+        # Check if a file is selected in treeview
+        selected_file_path = ""
+        selected = self.restore_dmp_tree.selection()
+        if selected:
+            item = self.restore_dmp_tree.item(selected[0])
+            selected_file_path = item["values"][3]  # Full Windows path
+
+        # Open Send to Docker dialog
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Send File from Windows to Docker Container")
+        diag_w, diag_h = 600, 280
+        root_x = self.root.winfo_rootx()
+        root_y = self.root.winfo_rooty()
+        root_w = self.root.winfo_width()
+        root_h = self.root.winfo_height()
+        pos_x = max(50, root_x + (root_w - diag_w) // 2)
+        pos_y = max(50, root_y + (root_h - diag_h) // 2)
+        dialog.geometry(f"{diag_w}x{diag_h}+{pos_x}+{pos_y}")
+        dialog.resizable(False, False)
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        # Bottom buttons first
+        btn_box = ttk.Frame(dialog, padding="15 10")
+        btn_box.pack(side="bottom", fill="x")
+        ttk.Separator(dialog, orient="horizontal").pack(side="bottom", fill="x")
+
+        ttk.Label(dialog, text="📤 Copy File to Docker Container (Manual Restore)", font=("Segoe UI", 11, "bold"), foreground=self.primary_color).pack(anchor="w", padx=15, pady=(12, 4))
+        ttk.Label(dialog, text="Transfer a dump file directly into the container so you can run impdp manually.", font=("Segoe UI", 9)).pack(anchor="w", padx=15, pady=(0, 8))
+
+        form = ttk.Frame(dialog, padding="15 5")
+        form.pack(fill="x")
+
+        # Windows Source File
+        r1 = ttk.Frame(form)
+        r1.pack(fill="x", pady=4)
+        ttk.Label(r1, text="Windows File:", width=16, font=("Segoe UI", 9, "bold")).pack(side="left")
+        file_path_var = tk.StringVar(value=selected_file_path)
+        ttk.Entry(r1, textvariable=file_path_var, width=44).pack(side="left", padx=5)
+
+        def _browse_file():
+            chosen = filedialog.askopenfilename(
+                parent=dialog,
+                title="Select Dump / Backup File",
+                filetypes=[
+                    ("Oracle Dump / Archives", "*.dmp;*.dmp.gz;*.gz;*.zip"),
+                    ("All Files", "*.*")
+                ]
+            )
+            if chosen:
+                file_path_var.set(chosen)
+
+        ttk.Button(r1, text="Browse...", command=_browse_file).pack(side="left")
+
+        # Container Destination
+        r2 = ttk.Frame(form)
+        r2.pack(fill="x", pady=4)
+        ttk.Label(r2, text="Container Path:", width=16, font=("Segoe UI", 9, "bold")).pack(side="left")
+        ctr_dest_var = tk.StringVar(value=ctr_dump)
+        ttk.Entry(r2, textvariable=ctr_dest_var, width=44).pack(side="left", padx=5)
+
+        def _do_send():
+            src_file = file_path_var.get().strip()
+            dest_path = ctr_dest_var.get().strip()
+
+            if not src_file or not os.path.exists(src_file):
+                messagebox.showwarning("Validation", "Please select a valid Windows file.", parent=dialog)
+                return
+            if not dest_path:
+                messagebox.showwarning("Validation", "Container target path cannot be empty.", parent=dialog)
+                return
+
+            dialog.destroy()
+            self.set_busy(True, f"Copying {Path(src_file).name} to Docker container '{container}'...")
+
+            def _progress(text, pct):
+                self.task_queue.put(("SEND_DOCKER_PROGRESS", text, pct))
+
+            def _worker():
+                ok, msg, manual_cmd = self.restore_mgr.send_file_to_docker(
+                    profile=prof,
+                    windows_file_path=src_file,
+                    target_container_path=dest_path,
+                    progress_callback=_progress
+                )
+                self.task_queue.put(("SEND_DOCKER_COMPLETE", ok, msg, manual_cmd))
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        ttk.Button(btn_box, text="📤 Send to Container", style="Accent.TButton", command=_do_send).pack(side="left", padx=5)
+        ttk.Button(btn_box, text="Cancel", command=dialog.destroy).pack(side="right", padx=5)
+
+    def _show_send_docker_success_dialog(self, msg: str, manual_cmd: str):
+        """Show success modal with copyable manual impdp command."""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("File Sent to Docker - Manual Restore Command")
+        diag_w, diag_h = 660, 340
+        root_x = self.root.winfo_rootx()
+        root_y = self.root.winfo_rooty()
+        root_w = self.root.winfo_width()
+        root_h = self.root.winfo_height()
+        pos_x = max(50, root_x + (root_w - diag_w) // 2)
+        pos_y = max(50, root_y + (root_h - diag_h) // 2)
+        dialog.geometry(f"{diag_w}x{diag_h}+{pos_x}+{pos_y}")
+        dialog.resizable(True, True)
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        # Bottom buttons
+        btn_box = ttk.Frame(dialog, padding="15 10")
+        btn_box.pack(side="bottom", fill="x")
+        ttk.Separator(dialog, orient="horizontal").pack(side="bottom", fill="x")
+
+        ttk.Label(dialog, text="✅ File Copied to Container Successfully", font=("Segoe UI", 11, "bold"), foreground=self.success_color).pack(anchor="w", padx=15, pady=(12, 4))
+
+        info_frame = ttk.Frame(dialog, padding="15 5")
+        info_frame.pack(fill="both", expand=True)
+
+        ttk.Label(info_frame, text=msg, font=("Segoe UI", 9), justify="left").pack(anchor="w", pady=(0, 8))
+
+        ttk.Label(info_frame, text="Manual impdp Command Line:", font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(4, 2))
+        cmd_text = tk.Text(info_frame, height=3, font=("Consolas", 9), wrap="word", bg="#1e1e1e" if self.is_dark else "#f5f5f5", fg="#d4d4d4" if self.is_dark else "#1e1e1e")
+        cmd_text.insert("1.0", manual_cmd)
+        cmd_text.pack(fill="x", pady=2)
+
+        def _copy_cmd():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(manual_cmd)
+            self.root.update()
+            messagebox.showinfo("Copied", "Manual impdp command copied to clipboard!", parent=dialog)
+
+        ttk.Button(btn_box, text="📋 Copy Command", style="Primary.TButton", command=_copy_cmd).pack(side="left", padx=5)
+        ttk.Button(btn_box, text="Close", command=dialog.destroy).pack(side="right", padx=5)
 
 

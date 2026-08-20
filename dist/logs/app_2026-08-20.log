@@ -1,0 +1,170 @@
+[08:37:41] [INFO] Loaded configuration from D:\tools\tools-db\dist\config.json
+[08:37:42] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[08:37:52] [ERROR] Docker command timed out after 10 seconds: docker version --format {{.Server.Version}}
+[08:37:52] [DEBUG] Executing: docker version
+[08:38:02] [ERROR] Docker command timed out after 10 seconds: docker version
+[08:38:11] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[08:38:21] [ERROR] Docker command timed out after 10 seconds: docker version --format {{.Server.Version}}
+[08:38:21] [DEBUG] Executing: docker version
+[08:38:31] [ERROR] Docker command timed out after 10 seconds: docker version
+[08:38:50] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[08:39:00] [ERROR] Docker command timed out after 10 seconds: docker version --format {{.Server.Version}}
+[08:39:00] [DEBUG] Executing: docker version
+[08:39:10] [ERROR] Docker command timed out after 10 seconds: docker version
+[08:39:27] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[08:39:37] [ERROR] Docker command timed out after 10 seconds: docker version --format {{.Server.Version}}
+[08:39:37] [DEBUG] Executing: docker version
+[08:39:47] [ERROR] Docker command timed out after 10 seconds: docker version
+[08:51:04] [INFO] Loaded configuration from D:\tools\tools-db\dist\config.json
+[08:51:06] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[08:51:16] [ERROR] Docker command timed out after 10 seconds: docker version --format {{.Server.Version}}
+[08:51:16] [DEBUG] Executing: docker version
+[08:51:26] [ERROR] Docker command timed out after 10 seconds: docker version
+[08:53:28] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[08:53:38] [ERROR] Docker command timed out after 10 seconds: docker version --format {{.Server.Version}}
+[08:53:38] [DEBUG] Executing: docker version
+[08:53:48] [ERROR] Docker command timed out after 10 seconds: docker version
+[09:17:40] [INFO] Loaded configuration from D:\tools\tools-db\dist\config.json
+[09:17:41] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:17:42] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:17:42] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:17:42] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:17:42] [DEBUG] Executing: docker inspect oracle12c
+[09:17:50] [INFO] 1/******** Checking local Windows file...
+[09:17:50] [INFO] 2/******** Checking Docker daemon...
+[09:17:50] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:17:50] [INFO] 3/******** Checking container 'oracle12c'...
+[09:17:50] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:17:50] [DEBUG] Executing: docker exec -u 0 oracle12c mkdir -p /opt/********
+[09:17:50] [INFO] 4/******** Copying VBANX-18_10_51.DMP (468.00 KB) to oracle12c:/opt/********
+[09:17:50] [INFO] Copying file to Docker container: 'D:\Oracle12cData\dpdump\VBANX-18_10_51.DMP' -> 'oracle12c:/opt/********'...
+[09:17:50] [DEBUG] Executing: docker cp D:\Oracle12cData\dpdump\VBANX-18_10_51.DMP oracle12c:/opt/********
+[09:17:51] [ERROR] Failed to copy file to container: Error response from daemon: RemoveAll VBANX-18_10_51.DMP: permission denied
+[09:19:47] [INFO] Loaded configuration from D:\tools\tools-db\dist\config.json
+[09:19:48] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:19:48] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:19:48] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:19:49] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:19:49] [DEBUG] Executing: docker inspect oracle12c
+[09:19:55] [INFO] 1/******** Checking local Windows file...
+[09:19:55] [INFO] 2/******** Checking Docker daemon...
+[09:19:55] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:19:55] [INFO] 3/******** Checking container 'oracle12c'...
+[09:19:55] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:19:55] [DEBUG] Executing: docker exec -u 0 oracle12c mkdir -p /opt/********
+[09:19:55] [INFO] 4/******** Copying VBANX-18_10_51.DMP (468.00 KB) to oracle12c:/opt/********
+[09:19:55] [INFO] Copying file to Docker container: 'D:\Oracle12cData\dpdump\VBANX-18_10_51.DMP' -> 'oracle12c:/opt/********'...
+[09:19:55] [DEBUG] Executing: docker cp D:\Oracle12cData\dpdump\VBANX-18_10_51.DMP oracle12c:/opt/********
+[09:19:55] [SUCCESS] Successfully copied 'VBANX-18_10_51.DMP' to 'oracle12c:/opt/********'
+[09:19:55] [DEBUG] Executing: docker exec -u 0 oracle12c chmod -R 777 /opt/********
+[09:19:55] [INFO] Ensuring Oracle DIRECTORY DPDUMP -> '/opt/********'...
+[09:19:55] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:19:55] [SUCCESS] Oracle DIRECTORY DPDUMP configured successfully.
+[09:19:55] [INFO] File copied to Docker container successfully!
+[09:19:55] [SUCCESS] File sent to Docker container: VBANX-18_10_51.DMP -> oracle12c:/opt/********
+[09:22:56] [INFO] Loaded configuration from D:\tools\tools-db\dist\config.json
+[09:22:57] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:22:57] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:22:57] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:22:57] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:22:57] [DEBUG] Executing: docker inspect oracle12c
+[09:23:06] [DEBUG] Executing: docker inspect oracle12c
+[09:23:08] [DEBUG] Executing: docker inspect oracle12c
+[09:23:11] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:23:12] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:24:45] [INFO] 1/******** Verifying DMP file...
+[09:24:45] [INFO] 2/******** Checking Docker engine...
+[09:24:45] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:24:45] [INFO] 3/******** Checking container 'oracle12c'...
+[09:24:45] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:24:45] [INFO] 4/******** Testing Oracle connection...
+[09:24:45] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:24:45] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:24:45] [INFO] 5/******** Configuring Oracle DIRECTORY DPDUMP...
+[09:24:45] [INFO] Ensuring Oracle DIRECTORIES (DPDUMP, DATA_PUMP_DIR) -> '/opt/********'...
+[09:24:45] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:24:46] [SUCCESS] Oracle DIRECTORIES (DPDUMP, DATA_PUMP_DIR) configured successfully.
+[09:24:46] [INFO] Ensuring target schema user 'CON_SYSTEM' exists in Oracle...
+[09:24:46] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:24:46] [SUCCESS] Schema user 'CON_SYSTEM' is ready.
+[09:24:46] [INFO] 6/******** Running impdp from VBANX-18_10_51.DMP...
+[09:24:46] [INFO] Starting Data Pump Import: VBANX-18_10_51.DMP
+[09:24:46] [INFO] Container Exec: docker exec oracle12c bash -lc impdp system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX-18_10_51.DMP LOGFILE=RESTORE_VBANX_18_10_51_20260820_092446.LOG SCHEMAS=CON_SYSTEM TABLE_EXISTS_ACTION=REPLACE EXCLUDE=STATISTICS
+[09:24:46] [INFO] Import: Release 12.2.0.1.0 - Production on Thu Aug 20 02:24:46 2026
+[09:24:46] [INFO] Copyright (c) 1982, 2017, Oracle and/******** its affiliates.  All rights reserved.
+[09:24:46] [INFO] Connected to: Oracle Database 12c Standard Edition Release 12.2.0.1.0 - 64bit Production
+[09:24:48] [INFO] Warning: Oracle Data Pump operations are not typically needed when connected to the root or seed of a container database.
+[09:24:48] [INFO] Master table "SYSTEM"."SYS_IMPORT_SCHEMA_01" successfully loaded/********
+[09:24:48] [INFO] Starting "SYSTEM"."SYS_IMPORT_SCHEMA_01":  system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX-18_10_51.DMP LOGFILE=RESTORE_VBANX_18_10_51_20260820_092446.LOG SCHEMAS=CON_SYSTEM TABLE_EXISTS_ACTION=REPLACE EXCLUDE=STATISTICS 
+[09:24:48] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:24:48] [INFO] ORA-39083: Object type USER:"CON_SYSTEM" failed to create with error:
+[09:24:48] [INFO] ORA-65096: invalid common user or role name
+[09:24:48] [INFO] Failing sql is:
+[09:24:48] [INFO]  CREATE USER "CON_SYSTEM" IDENTIFIED BY ******** 'S:79C75D24E3AA905A244FE07D6AE4E95679BB274236E78BFB29EA3E2BD6C4;T:38F99BED10D5E783F464E33844A1E08ED5A0BC6DAE77A21E095623278814AD9095C20A1DE9726924F753978155C595A551D5D11038D0F2FC19E2EAF84BC7FC3B8831522430D86EA4E206A2E72F532956' DEFAULT TABLESPACE "USERS" TEMPORARY TABLESPACE "TEMP"
+[09:24:48] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:24:48] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:24:48] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:24:48] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:24:49] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:24:49] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:24:49] [INFO] . . imported "CON_SYSTEM"."TIMEZONES"                    23.42 KB     415 rows
+[09:24:49] [INFO] . . imported "CON_SYSTEM"."TENANT_SERVER_CONNECTIONS"    15.18 KB       1 rows
+[09:24:49] [INFO] . . imported "CON_SYSTEM"."SCHEMA_VERSION"               10.12 KB       4 rows
+[09:24:49] [INFO] . . imported "CON_SYSTEM"."TENANTS"                      9.179 KB       1 rows
+[09:24:50] [INFO] Job "SYSTEM"."SYS_IMPORT_SCHEMA_01" completed with 1 error(s) at Thu Aug 20 02:24:49 2026 elapsed 0 00:00:03
+[09:24:50] [INFO] Restore completed successfully!
+[09:24:50] [SUCCESS] Restore finished for VBANX-18_10_51.DMP
+[09:31:12] [INFO] Loaded configuration from D:\tools\tools-db\dist\config.json
+[09:31:14] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:31:14] [DEBUG] Executing: docker version
+[09:31:49] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:31:49] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:31:49] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:31:49] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:31:49] [DEBUG] Executing: docker inspect oracle12c
+[09:32:22] [INFO] 1/******** Verifying DMP file...
+[09:32:22] [INFO] 2/******** Checking Docker engine...
+[09:32:22] [DEBUG] Executing: docker version --format {{.Server.Version}}
+[09:32:22] [INFO] 3/******** Checking container 'oracle12c'...
+[09:32:22] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:32:22] [INFO] 4/******** Testing Oracle connection...
+[09:32:22] [DEBUG] Executing: docker inspect -f {{.State.Status}} oracle12c
+[09:32:22] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:32:23] [INFO] 5/******** Configuring Oracle DIRECTORY DPDUMP...
+[09:32:23] [INFO] Ensuring Oracle DIRECTORIES (DPDUMP, DATA_PUMP_DIR) -> '/opt/********'...
+[09:32:23] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:32:23] [SUCCESS] Oracle DIRECTORIES (DPDUMP, DATA_PUMP_DIR) configured successfully.
+[09:32:23] [INFO] Dropping target schema 'VBANX' CASCADE...
+[09:32:23] [INFO] Dropping schema 'VBANX' CASCADE in Oracle...
+[09:32:23] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:32:23] [SUCCESS] Schema 'VBANX' dropped successfully (CASCADE).
+[09:32:23] [INFO] Ensuring target schema user 'VBANX' exists in Oracle...
+[09:32:23] [DEBUG] Piped Container Exec: docker exec -i oracle12c sqlplus -s system/********@ORCL
+[09:32:23] [SUCCESS] Schema user 'VBANX' is ready.
+[09:32:23] [INFO] 6/******** Running impdp from VBANX-18_10_51.DMP...
+[09:32:23] [INFO] Starting Data Pump Import: VBANX-18_10_51.DMP
+[09:32:23] [INFO] Container Exec: docker exec oracle12c bash -lc impdp system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX-18_10_51.DMP LOGFILE=RESTORE_VBANX_18_10_51_20260820_093223.LOG SCHEMAS=CON_SYSTEM REMAP_SCHEMA=CON_SYSTEM:VBANX EXCLUDE=STATISTICS
+[09:32:24] [INFO] Import: Release 12.2.0.1.0 - Production on Thu Aug 20 02:32:24 2026
+[09:32:24] [INFO] Copyright (c) 1982, 2017, Oracle and/******** its affiliates.  All rights reserved.
+[09:32:24] [INFO] Connected to: Oracle Database 12c Standard Edition Release 12.2.0.1.0 - 64bit Production
+[09:32:27] [INFO] Warning: Oracle Data Pump operations are not typically needed when connected to the root or seed of a container database.
+[09:32:27] [INFO] Master table "SYSTEM"."SYS_IMPORT_SCHEMA_01" successfully loaded/********
+[09:32:27] [INFO] Starting "SYSTEM"."SYS_IMPORT_SCHEMA_01":  system/********@ORCL DIRECTORY=DPDUMP DUMPFILE=VBANX-18_10_51.DMP LOGFILE=RESTORE_VBANX_18_10_51_20260820_093223.LOG SCHEMAS=CON_SYSTEM REMAP_SCHEMA=CON_SYSTEM:VBANX EXCLUDE=STATISTICS 
+[09:32:27] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:32:27] [INFO] ORA-39083: Object type USER:"VBANX" failed to create with error:
+[09:32:27] [INFO] ORA-65096: invalid common user or role name
+[09:32:27] [INFO] Failing sql is:
+[09:32:27] [INFO]  CREATE USER "VBANX" IDENTIFIED BY ******** 'S:79C75D24E3AA905A244FE07D6AE4E95679BB274236E78BFB29EA3E2BD6C4;T:38F99BED10D5E783F464E33844A1E08ED5A0BC6DAE77A21E095623278814AD9095C20A1DE9726924F753978155C595A551D5D11038D0F2FC19E2EAF84BC7FC3B8831522430D86EA4E206A2E72F532956' DEFAULT TABLESPACE "USERS" TEMPORARY TABLESPACE "TEMP"
+[09:32:27] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:32:27] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:32:27] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:32:27] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:32:28] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:32:28] [INFO] Processing object type SCHEMA_EXPORT/********
+[09:32:28] [INFO] . . imported "VBANX"."TIMEZONES"                         23.42 KB     415 rows
+[09:32:28] [INFO] . . imported "VBANX"."TENANT_SERVER_CONNECTIONS"         15.18 KB       1 rows
+[09:32:29] [INFO] . . imported "VBANX"."SCHEMA_VERSION"                    10.12 KB       4 rows
+[09:32:29] [INFO] . . imported "VBANX"."TENANTS"                           9.179 KB       1 rows
+[09:32:30] [INFO] Job "SYSTEM"."SYS_IMPORT_SCHEMA_01" completed with 1 error(s) at Thu Aug 20 02:32:29 2026 elapsed 0 00:00:04
+[09:32:30] [INFO] Restore completed successfully!
+[09:32:30] [SUCCESS] Restore finished for VBANX-18_10_51.DMP

@@ -132,22 +132,26 @@ EXIT;
         directory_name: str = "DPDUMP"
     ) -> Tuple[bool, str]:
         """
-        Verify and create the Oracle DIRECTORY object pointing to container dump path.
-        CREATE OR REPLACE DIRECTORY DPDUMP AS '<container_dump_path>';
+        Verify and create Oracle DIRECTORY objects (both custom DPDUMP and standard DATA_PUMP_DIR)
+        pointing to the container dump path.
         """
         container_dump_path = profile.get("container_dump_path", "/opt/oracle/oradata/dpdump").strip()
         username = profile.get("username", "system").strip()
 
-        # Create directory object. If user is not SYS/SYSTEM, grant privileges.
-        # If user is SYS or SYSTEM, they are the owner and already have full privileges.
+        # Create both DPDUMP and DATA_PUMP_DIR directory objects
         if username.upper() in ["SYSTEM", "SYS"]:
-            create_sql = f"CREATE OR REPLACE DIRECTORY {directory_name} AS '{container_dump_path}';"
+            create_sql = f"""
+CREATE OR REPLACE DIRECTORY {directory_name} AS '{container_dump_path}';
+CREATE OR REPLACE DIRECTORY DATA_PUMP_DIR AS '{container_dump_path}';
+"""
         else:
             create_sql = f"""
 CREATE OR REPLACE DIRECTORY {directory_name} AS '{container_dump_path}';
+CREATE OR REPLACE DIRECTORY DATA_PUMP_DIR AS '{container_dump_path}';
 GRANT READ, WRITE ON DIRECTORY {directory_name} TO {username};
+GRANT READ, WRITE ON DIRECTORY DATA_PUMP_DIR TO {username};
 """
-        logger.info(f"Ensuring Oracle DIRECTORY {directory_name} -> '{container_dump_path}'...")
+        logger.info(f"Ensuring Oracle DIRECTORIES ({directory_name}, DATA_PUMP_DIR) -> '{container_dump_path}'...")
         code, out, err = self.run_sqlplus_command(profile, create_sql)
 
         if code != 0 or (err and "ORA-01749" not in err):
@@ -155,7 +159,7 @@ GRANT READ, WRITE ON DIRECTORY {directory_name} TO {username};
             logger.error(err_msg)
             return False, err_msg
 
-        logger.success(f"Oracle DIRECTORY {directory_name} configured successfully.")
+        logger.success(f"Oracle DIRECTORIES ({directory_name}, DATA_PUMP_DIR) configured successfully.")
         return True, f"Oracle DIRECTORY {directory_name} set to '{container_dump_path}'."
 
     def ensure_user_exists(self, profile: Dict[str, Any], username: str) -> Tuple[bool, str]:

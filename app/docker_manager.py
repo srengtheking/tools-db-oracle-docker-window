@@ -311,3 +311,135 @@ class DockerManager:
             logger.error(msg)
             return -3, "", msg
 
+    def copy_to_container(
+        self,
+        windows_file_path: str,
+        container_name: str,
+        container_target_path: str,
+        timeout: Optional[int] = 300
+    ) -> Tuple[bool, str]:
+        """
+        Copy a file or directory from Windows host into a Docker container via 'docker cp'
+        with pre-cleaning and an automatic streaming fallback (via piped stdin) to handle permission/mount errors.
+        """
+        clean_win_path = sanitize_windows_path(windows_file_path)
+        if not os.path.exists(clean_win_path):
+            err = f"Local Windows file '{clean_win_path}' does not exist."
+            logger.error(err)
+            return False, err
+
+        file_name = Path(clean_win_path).name
+        # If container_target_path ends with the file name or is a specific file, get parent dir
+        norm_ctr_path = container_target_path.replace("\\", "/").rstrip("/")
+        if norm_ctr_path.endswith(f"/{file_name}"):
+            target_dir = os.path.dirname(norm_ctr_path)
+            target_file = norm_ctr_path
+        elif norm_ctr_path.endswith(".dmp") or norm_ctr_path.endswith(".gz") or norm_ctr_path.endswith(".zip"):
+            target_dir = os.path.dirname(norm_ctr_path)
+            target_file = norm_ctr_path
+        else:
+            target_dir = norm_ctr_path
+            target_file = f"{norm_ctr_path}/{file_name}"
+
+        # 1. Pre-create target directory and remove existing file with root privileges (UID 0)
+        try:
+            self.run_docker_command(
+                ["exec", "-u", "0", container_name, "sh", "-c", f"mkdir -p '{target_dir}' && chmod 777 '{target_dir}' && rm -f '{target_file}'"],
+                timeout=15
+            )
+        except Exception:
+            pass
+
+        # 2. Try standard 'docker cp'
+        container_dest = f"{container_name}:{target_file}"
+        logger.info(f"Copying file to Docker container: '{clean_win_path}' -> '{container_dest}'...")
+
+        code, stdout, stderr = self.run_docker_command(
+            ["cp", clean_win_path, container_dest],
+            timeout=timeout
+        )
+
+        if code == 0:
+            msg = f"Successfully copied '{file_name}' to '{container_name}:{target_file}'"
+            logger.success(msg)
+            # Ensure permissions
+            try:
+                self.run_docker_command(
+                    ["exec", "-u", "0", container_name, "chmod", "777", target_file],
+                    timeout=15
+                )
+            except Exception:
+                pass
+            return True, msg
+
+        # 3. Fallback: If 'docker cp' fails (e.g. Permission Denied / RemoveAll / Windows Mount locks),
+        # stream file directly into the container with root privileges!
+        logger.warning(f"Standard 'docker cp' failed ({stderr or stdout}). Attempting root stream copy fallback...")
+        try:
+            cmd = [
+                self.docker_path, "exec", "-i", "-u", "0", container_name,
+                "sh", "-c", f"cat > '{target_file}' && chmod 777 '{target_file}'"
+            ]
+
+            with open(clean_win_path, "rb") as f_src:
+                process = subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    creationflags=self._get_subprocess_flags()
+                )
+                chunk_size = 4 * 1024 * 1024  # 4 MB chunks
+                while True:
+                    chunk = f_src.read(chunk_size)
+                    if not chunk:
+                        break
+                    process.stdin.write(chunk)
+
+                process.stdin.close()
+                stdout_pipe, stderr_pipe = process.communicate(timeout=timeout)
+
+                if process.returncode == 0:
+                    msg = f"Successfully copied '{file_name}' to '{container_name}:{target_file}' (via stream)"
+                    logger.success(msg)
+                    return True, msg
+                else:
+                    err_detail = stderr_pipe.decode("utf-8", "replace") if stderr_pipe else stdout_pipe.decode("utf-8", "replace")
+                    err = f"Stream copy fallback failed: {err_detail}"
+                    logger.error(err)
+                    return False, err
+        except Exception as e:
+            err = f"Failed to copy file to container: {stderr or str(e)}"
+            logger.error(err)
+            return False, err
+
+    def copy_from_container(
+        self,
+        container_name: str,
+        container_source_path: str,
+        windows_target_path: str,
+        timeout: Optional[int] = 300
+    ) -> Tuple[bool, str]:
+        """
+        Copy a file or directory from inside a Docker container to Windows host via 'docker cp'.
+        Returns (success, message).
+        """
+        clean_win_path = sanitize_windows_path(windows_target_path)
+        container_src = f"{container_name}:{container_source_path}"
+        logger.info(f"Copying file from Docker container: '{container_src}' -> '{clean_win_path}'...")
+
+        code, stdout, stderr = self.run_docker_command(
+            ["cp", container_src, clean_win_path],
+            timeout=timeout
+        )
+
+        if code == 0:
+            msg = f"Successfully copied from '{container_src}' to '{clean_win_path}'"
+            logger.success(msg)
+            return True, msg
+        else:
+            err = f"Failed to copy from container: {stderr or stdout}"
+            logger.error(err)
+            return False, err
+
+
