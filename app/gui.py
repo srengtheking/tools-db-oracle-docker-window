@@ -20,7 +20,7 @@ from app.oracle_manager import OracleManager
 from app.backup_manager import BackupManager
 from app.restore_manager import RestoreManager
 from app.logger import logger
-from app.utils import mask_password, sanitize_windows_path, format_bytes, get_base_dir
+from app.utils import mask_password, sanitize_windows_path, format_bytes, get_base_dir, get_resource_dir
 
 
 class OracleDBToolGUI:
@@ -30,7 +30,7 @@ class OracleDBToolGUI:
 
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("Oracle Docker DB Tool")
+        self.root.title("TUFU DB Tools - Oracle Docker DB Tool")
         self.root.geometry("1020x720")
         self.root.minsize(880, 620)
 
@@ -121,10 +121,19 @@ class OracleDBToolGUI:
         header_frame = ttk.Frame(self.root, padding="12 10 12 6")
         header_frame.pack(fill="x", side="top")
 
+        # Logo
+        logo_path = get_resource_dir() / "assets" / "image" / "TUFU-DB-Tools-64.png"
+        if logo_path.exists():
+            try:
+                self.logo_img = tk.PhotoImage(file=str(logo_path))  # keep a reference
+                ttk.Label(header_frame, image=self.logo_img).pack(side="left", padx=(0, 10))
+            except Exception:
+                pass
+
         # Title & Subtitle
         title_box = ttk.Frame(header_frame)
         title_box.pack(side="left", fill="y")
-        ttk.Label(title_box, text="⚡ Oracle Docker DB Tool", style="Header.TLabel").pack(anchor="w")
+        ttk.Label(title_box, text="TUFU DB Tools", style="Header.TLabel").pack(anchor="w")
         ttk.Label(title_box, text="Orchestrate Oracle Database operations inside Docker seamlessly", style="SubHeader.TLabel").pack(anchor="w")
 
         # Profile Selector Bar
@@ -267,6 +276,35 @@ class OracleDBToolGUI:
         ttk.Entry(row3, textvariable=self.backup_prefix_var, width=25).pack(side="left", padx=5)
         ttk.Label(row3, text="Generated format: <PREFIX>_YYYYMMDD_HHMMSS.DMP", style="SubHeader.TLabel").pack(side="left", padx=5)
 
+        # Row 4: Compression
+        row4 = ttk.Frame(opt_frame)
+        row4.pack(fill="x", pady=4)
+        ttk.Label(row4, text="Compression:", width=16, font=("Segoe UI", 9, "bold")).pack(side="left")
+        self.chk_backup_compress = tk.BooleanVar(value=True)
+        self.chk_comp_btn = ttk.Checkbutton(
+            row4,
+            text="🗜️ Enable Compression (Reduces large backup size by ~85%)",
+            variable=self.chk_backup_compress,
+            command=self._on_backup_compress_toggle
+        )
+        self.chk_comp_btn.pack(side="left", padx=5)
+
+        self.backup_compress_type_var = tk.StringVar(value="GZIP (.dmp.gz) - High Compression (Recommended)")
+        self.cb_backup_compress = ttk.Combobox(
+            row4,
+            textvariable=self.backup_compress_type_var,
+            values=[
+                "GZIP (.dmp.gz) - High Compression (Recommended)",
+                "ZIP (.zip Archive)",
+                "Oracle Native (COMPRESSION=METADATA_ONLY - SE/EE)",
+                "Oracle Native (COMPRESSION=ALL - Enterprise Edition Only)"
+            ],
+            state="readonly",
+            width=52
+        )
+        self.cb_backup_compress.pack(side="left", padx=5)
+
+
         # Trigger Bar
         exec_bar = ttk.Frame(self.tab_backup, padding="0 5 0 5")
         exec_bar.pack(fill="x")
@@ -310,6 +348,12 @@ class OracleDBToolGUI:
         else:
             self.entry_backup_target.config(state="normal")
 
+    def _on_backup_compress_toggle(self):
+        if self.chk_backup_compress.get():
+            self.cb_backup_compress.config(state="readonly")
+        else:
+            self.cb_backup_compress.config(state="disabled")
+
     # =========================================================================
     # TAB 3: RESTORE DATABASE
     # =========================================================================
@@ -350,9 +394,17 @@ class OracleDBToolGUI:
         dmp_scroll.pack(side="right", fill="y")
         self.restore_dmp_tree.bind("<<TreeviewSelect>>", self._on_dmp_selected)
 
-        # Selected File Label
-        self.lbl_selected_dmp = ttk.Label(dmp_frame, text="Selected: None", font=("Segoe UI", 9, "bold"), foreground=self.primary_color)
-        self.lbl_selected_dmp.pack(anchor="w", pady=(4, 0))
+        # Selected File Label + schemas contained in the dump
+        sel_row = ttk.Frame(dmp_frame)
+        sel_row.pack(fill="x", pady=(4, 0))
+        self.lbl_selected_dmp = ttk.Label(sel_row, text="Selected: None", font=("Segoe UI", 9, "bold"), foreground=self.primary_color)
+        self.lbl_selected_dmp.pack(side="left")
+        self.btn_detect_schemas = ttk.Button(sel_row, text="🔎 Detect Schemas in Dump", command=self._detect_selected_dmp_schemas)
+        self.btn_detect_schemas.pack(side="right", padx=2)
+        self.lbl_dump_schemas = ttk.Label(sel_row, text="Schemas in dump: (not checked)", style="SubHeader.TLabel")
+        self.lbl_dump_schemas.pack(side="right", padx=8)
+        # filename -> list of schemas (or None if detection failed)
+        self.dump_schema_cache = {}
 
         # Restore Options Section
         opt_box = ttk.LabelFrame(self.tab_restore, text=" 2. Data Pump Restore Options ", padding="8")
@@ -375,35 +427,39 @@ class OracleDBToolGUI:
         self.entry_restore_target = ttk.Entry(r2, textvariable=self.restore_target_var, state="disabled", width=35)
         self.entry_restore_target.pack(side="left", padx=5)
 
-        # Remap Schema & Tablespace
+        # Remap Schema
         r3 = ttk.Frame(opt_box)
-        r3.pack(fill="x", pady=2)
-        ttk.Label(r3, text="REMAP_SCHEMA:", width=18).pack(side="left")
-        self.remap_schema_var = tk.StringVar()
-        ttk.Entry(r3, textvariable=self.remap_schema_var, width=25).pack(side="left", padx=5)
-        ttk.Label(r3, text="(Format: OLD_SCHEMA:NEW_SCHEMA)", style="SubHeader.TLabel").pack(side="left")
+        r3.pack(fill="x", pady=3)
+        ttk.Label(r3, text="Remap Schema:", width=18, font=("Segoe UI", 9, "bold")).pack(side="left")
+        ttk.Label(r3, text="Old:").pack(side="left")
+        self.remap_schema_old_var = tk.StringVar()
+        ttk.Entry(r3, textvariable=self.remap_schema_old_var, width=16).pack(side="left", padx=(3, 6))
+        ttk.Label(r3, text="➔   New:").pack(side="left")
+        self.remap_schema_new_var = tk.StringVar()
+        ttk.Entry(r3, textvariable=self.remap_schema_new_var, width=16).pack(side="left", padx=(3, 8))
+        ttk.Label(r3, text="(e.g. Old: CON_SYSTEM  ➔  New: VBANX)", style="SubHeader.TLabel").pack(side="left")
 
+        # Remap Tablespace
         r4 = ttk.Frame(opt_box)
-        r4.pack(fill="x", pady=2)
-        ttk.Label(r4, text="REMAP_TABLESPACE:", width=18).pack(side="left")
-        self.remap_tbs_var = tk.StringVar()
-        ttk.Entry(r4, textvariable=self.remap_tbs_var, width=25).pack(side="left", padx=5)
-        ttk.Label(r4, text="(Format: OLD_TBS:NEW_TBS)", style="SubHeader.TLabel").pack(side="left")
+        r4.pack(fill="x", pady=3)
+        ttk.Label(r4, text="Remap Tablespace:", width=18, font=("Segoe UI", 9, "bold")).pack(side="left")
+        ttk.Label(r4, text="Old:").pack(side="left")
+        self.remap_tbs_old_var = tk.StringVar()
+        ttk.Entry(r4, textvariable=self.remap_tbs_old_var, width=16).pack(side="left", padx=(3, 6))
+        ttk.Label(r4, text="➔   New:").pack(side="left")
+        self.remap_tbs_new_var = tk.StringVar()
+        ttk.Entry(r4, textvariable=self.remap_tbs_new_var, width=16).pack(side="left", padx=(3, 8))
+        ttk.Label(r4, text="(e.g. Old: DATA_TBS  ➔  New: USERS)", style="SubHeader.TLabel").pack(side="left")
 
-        # Table Exists Action & Checkboxes
+        # Extra options (drop / existing-table handling is chosen in the confirmation dialog)
         r5 = ttk.Frame(opt_box)
         r5.pack(fill="x", pady=2)
-        ttk.Label(r5, text="TABLE_EXISTS_ACTION:", width=18).pack(side="left")
-        self.table_exists_var = tk.StringVar(value="DEFAULT")
-        cb = ttk.Combobox(r5, textvariable=self.table_exists_var, values=["DEFAULT", "REPLACE", "APPEND", "TRUNCATE", "SKIP"], state="readonly", width=14)
-        cb.pack(side="left", padx=5)
-
+        ttk.Label(r5, text="Options:", width=18).pack(side="left")
         self.chk_disable_const = tk.BooleanVar(value=False)
-        ttk.Checkbutton(r5, text="Disable Constraints", variable=self.chk_disable_const).pack(side="left", padx=10)
+        ttk.Checkbutton(r5, text="Disable Constraints", variable=self.chk_disable_const).pack(side="left", padx=(5, 10))
         self.chk_skip_stats = tk.BooleanVar(value=True)
         ttk.Checkbutton(r5, text="Skip Statistics", variable=self.chk_skip_stats).pack(side="left", padx=5)
-        self.chk_drop_schema = tk.BooleanVar(value=False)
-        ttk.Checkbutton(r5, text="Drop Schema CASCADE before restore", variable=self.chk_drop_schema).pack(side="left", padx=10)
+        ttk.Label(r5, text="(Drop / Replace / Append is chosen when you press Restore)", style="SubHeader.TLabel").pack(side="left", padx=10)
 
         # Execute Restore Section
         exec_box = ttk.Frame(self.tab_restore, padding="0 4")
@@ -411,6 +467,7 @@ class OracleDBToolGUI:
         self.btn_restore = ttk.Button(exec_box, text="⚡ RESTORE DATABASE", style="Accent.TButton", command=self._confirm_and_restore)
         self.btn_restore.pack(side="left", padx=4)
         ttk.Button(exec_box, text="🔍 Validate Dump", command=self._validate_selected_dmp).pack(side="left", padx=4)
+        ttk.Button(exec_box, text="📤 Send to Container...", command=self._on_send_file_to_docker).pack(side="left", padx=4)
         ttk.Button(exec_box, text="🗑 Drop Schema...", command=self._on_drop_schema_dialog).pack(side="left", padx=4)
 
         # Progress
@@ -433,8 +490,126 @@ class OracleDBToolGUI:
             dmp_name = item["values"][0]
             size_str = item["values"][1]
             self.lbl_selected_dmp.config(text=f"Selected: {dmp_name} ({size_str})")
+            # File names often don't match the schema inside, so nothing is guessed
+            # from the name: show what was detected for this file, if anything.
+            self._show_dump_schemas(dmp_name)
         else:
             self.lbl_selected_dmp.config(text="Selected: None")
+            self.lbl_dump_schemas.config(text="Schemas in dump: (not checked)")
+
+    # ---- Dump schema detection ------------------------------------------------
+    @staticmethod
+    def _is_plain_dmp(name: str) -> bool:
+        return str(name).lower().endswith(".dmp")
+
+    def _show_dump_schemas(self, dmp_name: str):
+        if dmp_name not in self.dump_schema_cache:
+            text = "Schemas in dump: (not checked)" if self._is_plain_dmp(dmp_name) else "Schemas in dump: (checked during restore)"
+        elif self.dump_schema_cache[dmp_name] is None:
+            text = "Schemas in dump: (could not read)"
+        else:
+            text = f"Schemas in dump: {', '.join(self.dump_schema_cache[dmp_name])}"
+        self.lbl_dump_schemas.config(text=text)
+
+    def _selected_dmp_name(self):
+        selected = self.restore_dmp_tree.selection()
+        if not selected:
+            return None
+        return str(self.restore_dmp_tree.item(selected[0])["values"][0])
+
+    def _start_schema_detection(self, dmp_name: str, on_done=None):
+        """Run schema detection in the background; on_done() runs on the UI thread afterwards."""
+        prof = self.profile_mgr.get_active_profile_data()
+        self.set_busy(True, f"Reading schemas from {dmp_name}...")
+        self.lbl_dump_schemas.config(text="Schemas in dump: checking...")
+
+        def _worker():
+            try:
+                schemas = self.restore_mgr.detect_dump_schemas(prof, dmp_name)
+            except Exception as e:
+                logger.error(f"Schema detection error: {e}")
+                schemas = None
+
+            def _finish():
+                self.dump_schema_cache[dmp_name] = schemas
+                self.set_busy(False, "Schema detection finished.")
+                if self._selected_dmp_name() == dmp_name:
+                    self._show_dump_schemas(dmp_name)
+                if on_done:
+                    on_done()
+
+            self._run_on_ui(_finish)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _detect_selected_dmp_schemas(self):
+        dmp_name = self._selected_dmp_name()
+        if not dmp_name:
+            messagebox.showwarning("Selection", "Please select a DMP file from the list first.", parent=self.root)
+            return
+        if not self._is_plain_dmp(dmp_name):
+            messagebox.showinfo(
+                "Compressed Dump",
+                "Schemas inside .gz / .zip archives are checked automatically when the restore starts.",
+                parent=self.root,
+            )
+            return
+        if self.is_busy:
+            return
+
+        def _after():
+            schemas = self.dump_schema_cache.get(dmp_name)
+            if not schemas:
+                messagebox.showerror(
+                    "Detect Schemas",
+                    "Could not read the schema list from this dump. See the Logs tab for details.",
+                    parent=self.root,
+                )
+                return
+            self._offer_old_schema(dmp_name, schemas)
+
+        self._start_schema_detection(dmp_name, _after)
+
+    def _offer_old_schema(self, dmp_name: str, schemas):
+        """Fill 'Old Schema' with the dump's schema when that is unambiguous."""
+        current_old = self.remap_schema_old_var.get().strip().upper()
+        if len(schemas) == 1 and current_old != schemas[0]:
+            if not current_old or messagebox.askyesno(
+                "Schema in Dump",
+                f"'{dmp_name}' contains schema {schemas[0]}.\n\n"
+                f"Old Schema is currently '{current_old}'. Replace it with {schemas[0]}?",
+                parent=self.root,
+            ):
+                self.remap_schema_old_var.set(schemas[0])
+        elif len(schemas) > 1:
+            messagebox.showinfo(
+                "Schemas in Dump",
+                f"'{dmp_name}' contains {len(schemas)} schemas:\n\n{', '.join(schemas)}",
+                parent=self.root,
+            )
+
+    def _affected_schemas(self, mode: str, requested: str, remap: str, dmp_name: str):
+        """Schemas in the database that the restore will write to (mirrors RestoreManager)."""
+        pairs = []
+        for pair in (remap or "").split(","):
+            if ":" in pair:
+                src, tgt = (p.strip().upper() for p in pair.split(":", 1))
+                if src and tgt:
+                    pairs.append((src, tgt))
+        req = [s.strip().upper() for s in (requested or "").split(",") if s.strip()]
+        if mode == "SCHEMA" and req:
+            sources = req
+        elif pairs:
+            sources = [s for s, _ in pairs]
+        else:
+            sources = list(self.dump_schema_cache.get(dmp_name) or [])
+        mapping = dict(pairs)
+        result = []
+        for s in sources:
+            t = mapping.get(s, s)
+            if t not in result:
+                result.append(t)
+        return result
 
     # =========================================================================
     # TAB 4: PROFILES
@@ -532,6 +707,13 @@ class OracleDBToolGUI:
         ttk.Label(r7, text="Container Dump Folder:", width=18).pack(side="left")
         self.form_ctr_dump = tk.StringVar()
         ttk.Entry(r7, textvariable=self.form_ctr_dump, width=32).pack(side="left", padx=5)
+        ttk.Button(r7, text="🔎 Auto-detect", command=self._autodetect_dump_paths).pack(side="left")
+        ttk.Label(
+            parent,
+            text="Tip: map a Windows folder into the container (docker run -v \"C:\\OracleDump:/opt/oracle/dpdump\"),\n"
+                 "then click Auto-detect. Both folders are also detected automatically when they are left empty.",
+            style="SubHeader.TLabel",
+        ).pack(anchor="w", pady=(0, 3))
 
         # Docker CLI Path
         r8 = ttk.Frame(parent)
@@ -642,6 +824,10 @@ class OracleDBToolGUI:
     def _on_log_received(self, formatted_entry: str, level: str):
         self.task_queue.put(("LOG", formatted_entry, level))
 
+    def _run_on_ui(self, fn, *args):
+        """Schedule fn(*args) on the Tk main thread. Worker threads must not touch widgets directly."""
+        self.task_queue.put(("UI_CALL", fn, args))
+
     def _process_task_queue(self):
         """Process log messages and asynchronous task results on the Tkinter main thread."""
         try:
@@ -703,6 +889,26 @@ class OracleDBToolGUI:
                         messagebox.showinfo("DMP Validation Passed", msg, parent=self.root)
                     else:
                         messagebox.showerror("DMP Validation Failed", msg, parent=self.root)
+
+                elif msg_type == "SEND_DOCKER_PROGRESS":
+                    _, text, percent = item
+                    self.lbl_restore_status.config(text=text)
+                    self.restore_prog_bar["value"] = percent
+
+                elif msg_type == "SEND_DOCKER_COMPLETE":
+                    _, success, msg, manual_cmd = item
+                    self.set_busy(False, "Send to Docker complete." if success else "Send to Docker failed.")
+                    if success:
+                        self._show_send_docker_success_dialog(msg, manual_cmd)
+                    else:
+                        messagebox.showerror("Send to Docker Failed", msg, parent=self.root)
+
+                elif msg_type == "UI_CALL":
+                    _, fn, args = item
+                    try:
+                        fn(*args)
+                    except Exception as e:
+                        logger.error(f"UI callback failed: {e}")
 
                 elif msg_type == "TASK_ERROR":
                     _, err_title, err_msg = item
@@ -944,6 +1150,9 @@ class OracleDBToolGUI:
         profile = self.profile_mgr.get_active_profile_data()
         win_path = profile.get("windows_dump_path", "")
         dmp_list = self.restore_mgr.list_available_dump_files(win_path)
+        # Files may have been replaced or the profile changed: forget detected schemas
+        if hasattr(self, "dump_schema_cache"):
+            self.dump_schema_cache.clear()
 
         # Update Backup Tab Tree
         for item in self.backup_tree.get_children():
@@ -995,12 +1204,10 @@ class OracleDBToolGUI:
             # 4. Mount
             mount_status = "UNKNOWN"
             if dock_ok and ctr_stat == "running":
-                m_stat, m_msg, _ = self.docker_mgr.validate_mount_path(
-                    container,
-                    profile.get("windows_dump_path", ""),
-                    profile.get("container_dump_path", "")
-                )
-                mount_status = m_stat
+                m_ok, resolved, _m_msg = self.docker_mgr.resolve_profile_paths(profile, strict=True)
+                mount_status = "OK" if m_ok else "WARNING"
+                if m_ok:
+                    self._run_on_ui(self._save_resolved_paths, resolved)
 
             self.task_queue.put(("REFRESH_STATUS_RESULT", dock_ok, dock_ver, ctr_stat, ora_ok, ora_info, mount_status))
 
@@ -1067,12 +1274,15 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
             prof = self.profile_mgr.get_active_profile_data()
             ctr = prof.get("container", "")
             stat, stat_msg = self.docker_mgr.check_container_status(ctr)
-            self.set_busy(False, "Docker test complete.")
             full_msg = f"{msg}\n{stat_msg}"
-            if ok and stat == "running":
-                messagebox.showinfo("Docker Test: OK", full_msg, parent=self.root)
-            else:
-                messagebox.showwarning("Docker Test: Issues Found", full_msg, parent=self.root)
+
+            def _done():
+                self.set_busy(False, "Docker test complete.")
+                if ok and stat == "running":
+                    messagebox.showinfo("Docker Test: OK", full_msg, parent=self.root)
+                else:
+                    messagebox.showwarning("Docker Test: Issues Found", full_msg, parent=self.root)
+            self._run_on_ui(_done)
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -1084,11 +1294,14 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
         def _worker():
             prof = self.profile_mgr.get_active_profile_data()
             ok, info, msg = self.oracle_mgr.test_oracle_connection(prof)
-            self.set_busy(False, "Oracle test complete.")
-            if ok:
-                messagebox.showinfo("Oracle Test: Success", msg, parent=self.root)
-            else:
-                messagebox.showerror("Oracle Test: Failed", msg, parent=self.root)
+
+            def _done():
+                self.set_busy(False, "Oracle test complete.")
+                if ok:
+                    messagebox.showinfo("Oracle Test: Success", msg, parent=self.root)
+                else:
+                    messagebox.showerror("Oracle Test: Failed", msg, parent=self.root)
+            self._run_on_ui(_done)
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -1100,19 +1313,74 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
         def _worker():
             prof = self.profile_mgr.get_active_profile_data()
             container = prof.get("container", "")
-            win_path = prof.get("windows_dump_path", "")
-            ctr_path = prof.get("container_dump_path", "")
-
-            status, msg, mounts = self.docker_mgr.validate_mount_path(container, win_path, ctr_path)
-            self.set_busy(False, "Mount inspection complete.")
-
+            ok, resolved, msg = self.docker_mgr.resolve_profile_paths(prof)
+            _s, _m, mounts = self.docker_mgr.validate_mount_path(container, "", "")
             mount_details = "\n".join(f"• [{m['type']}] {m['source']} -> {m['destination']} ({m['mode']})" for m in mounts)
-            full_res = f"Status: {status}\n\n{msg}\n\nContainer Mounts:\n{mount_details or 'None found'}"
-
-            if status == "OK":
-                messagebox.showinfo("Mount Check: OK", full_res, parent=self.root)
+            if ok:
+                full_res = (
+                    f"Windows folder:   {resolved.get('windows_dump_path')}\n"
+                    f"Container folder: {resolved.get('container_dump_path')}\n\n"
+                    f"{msg}\n\nContainer Mounts:\n{mount_details or 'None found'}"
+                )
             else:
-                messagebox.showwarning(f"Mount Check: {status}", full_res, parent=self.root)
+                full_res = f"{msg}\n\nContainer Mounts:\n{mount_details or 'None found'}"
+
+            def _done():
+                self.set_busy(False, "Mount inspection complete.")
+                if ok:
+                    self._save_resolved_paths(resolved)
+                    messagebox.showinfo("Mount Check: OK", full_res, parent=self.root)
+                else:
+                    messagebox.showwarning("Mount Check: Problem", full_res, parent=self.root)
+            self._run_on_ui(_done)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _save_resolved_paths(self, resolved: dict):
+        """Store auto-detected dump folders in the active profile when they changed."""
+        name = self.profile_mgr.get_active_profile_name()
+        current = self.profile_mgr.get_active_profile_data()
+        win_new = resolved.get("windows_dump_path", "")
+        ctr_new = resolved.get("container_dump_path", "")
+        if not win_new or not ctr_new:
+            return
+        if current.get("windows_dump_path") == win_new and current.get("container_dump_path") == ctr_new:
+            return
+        data = dict(current)
+        data["windows_dump_path"] = win_new
+        data["container_dump_path"] = ctr_new
+        ok, _msg = self.profile_mgr.save_profile(name, data)
+        if ok:
+            logger.info(f"Profile '{name}' dump folders updated from container mapping: {win_new} -> {ctr_new}")
+
+    def _autodetect_dump_paths(self):
+        """Fill the profile form's dump folders from the container's folder mapping."""
+        container = self.form_container.get().strip()
+        if not container:
+            messagebox.showwarning("Auto-detect", "Enter the container name first.", parent=self.root)
+            return
+        if self.is_busy:
+            return
+        win_hint = self.form_win_dump.get().strip()
+        self.set_busy(True, f"Detecting folders mapped into '{container}'...")
+
+        def _worker():
+            ok, info, msg = self.docker_mgr.resolve_dump_mount(container, win_hint)
+            if not ok and win_hint:
+                # The typed folder isn't mapped: try to find the mapping on its own
+                ok, info, msg2 = self.docker_mgr.resolve_dump_mount(container, "")
+                if ok:
+                    msg = f"'{win_hint}' is not mapped into the container, so the mapped folder was used instead.\n{msg2}"
+
+            def _done():
+                self.set_busy(False, "Auto-detect finished.")
+                if ok:
+                    self.form_win_dump.set(info["windows_path"])
+                    self.form_ctr_dump.set(info["container_path"])
+                    messagebox.showinfo("Auto-detect", f"{msg}\n\nClick 'Save Profile Changes' to keep it.", parent=self.root)
+                else:
+                    messagebox.showwarning("Auto-detect", msg, parent=self.root)
+            self._run_on_ui(_done)
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -1132,11 +1400,25 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
             messagebox.showwarning("Validation", f"Please specify target name(s) for {mode} backup mode.", parent=self.root)
             return
 
+        is_comp = self.chk_backup_compress.get()
+        raw_comp_choice = self.backup_compress_type_var.get()
+        if "GZIP" in raw_comp_choice:
+            comp_fmt = "GZIP"
+        elif "COMPRESSION=ALL" in raw_comp_choice:
+            comp_fmt = "ORACLE_NATIVE"
+        elif "METADATA_ONLY" in raw_comp_choice:
+            comp_fmt = "METADATA_ONLY"
+        elif "ZIP" in raw_comp_choice:
+            comp_fmt = "ZIP"
+        else:
+            comp_fmt = "GZIP"
+
         if not messagebox.askyesno(
             "Confirm Database Backup",
             f"Start Oracle Data Pump Export for profile '{self.profile_mgr.get_active_profile_name()}'?\n\n"
-            f"Mode: {mode}\n"
-            f"Destination: {prof.get('windows_dump_path')}",
+            f"• Mode: {mode}\n"
+            f"• Compression: {'Enabled (' + comp_fmt + ')' if is_comp else 'Disabled'}\n"
+            f"• Destination: {prof.get('windows_dump_path')}",
             parent=self.root
         ):
             return
@@ -1153,7 +1435,9 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
                 progress_callback=_progress,
                 backup_type=mode,
                 custom_target=target,
-                custom_prefix=prefix
+                custom_prefix=prefix,
+                compress=is_comp,
+                compress_format=comp_fmt
             )
             self.task_queue.put(("BACKUP_COMPLETE", success, msg))
 
@@ -1199,18 +1483,91 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
         dmp_name = item["values"][0]
         size_str = item["values"][1]
 
+        # Validate & format REMAP_SCHEMA
+        old_schema = self.remap_schema_old_var.get().strip()
+        new_schema = self.remap_schema_new_var.get().strip()
+        sanitized_remap_schema = ""
+        if old_schema or new_schema:
+            try:
+                sanitized_remap_schema = self.restore_mgr.sanitize_remap_schema(old_schema, new_schema)
+                if ":" in sanitized_remap_schema:
+                    p = sanitized_remap_schema.split(":")
+                    self.remap_schema_old_var.set(p[0])
+                    self.remap_schema_new_var.set(p[1])
+            except ValueError as ve:
+                messagebox.showerror(
+                    "Invalid Remap Schema",
+                    f"{ve}\n\nPlease enter both the Old Schema and New Schema name.",
+                    parent=self.root
+                )
+                return
+
+        # Validate & format REMAP_TABLESPACE
+        old_tbs = self.remap_tbs_old_var.get().strip()
+        new_tbs = self.remap_tbs_new_var.get().strip()
+        sanitized_remap_tbs = ""
+        if old_tbs or new_tbs:
+            try:
+                sanitized_remap_tbs = self.restore_mgr.sanitize_remap_tablespace(old_tbs, new_tbs)
+                if ":" in sanitized_remap_tbs:
+                    p = sanitized_remap_tbs.split(":")
+                    self.remap_tbs_old_var.set(p[0])
+                    self.remap_tbs_new_var.set(p[1])
+            except ValueError as ve:
+                messagebox.showerror(
+                    "Invalid Remap Tablespace",
+                    f"{ve}\n\nPlease enter both the Old Tablespace and New Tablespace name.",
+                    parent=self.root
+                )
+                return
+
         prof = self.profile_mgr.get_active_profile_data()
         mode = self.restore_mode_var.get()
         target = self.restore_target_var.get().strip()
 
-        # Auto-detect target schema if empty
-        if not target:
-            dmp_base = Path(dmp_name).stem
-            match = re.match(r"^([a-zA-Z0-9_]+?)(?:_\d+.*|\d+.*)?$", dmp_base)        # Create Dedicated Restore & Drop Modal Dialog
+        # Read the schema list from the dump first (once per file), then come back here.
+        if self._is_plain_dmp(dmp_name) and dmp_name not in self.dump_schema_cache:
+            if self.is_busy:
+                return
+            self._start_schema_detection(dmp_name, self._confirm_and_restore)
+            return
+
+        dump_schemas = self.dump_schema_cache.get(dmp_name)
+        if dump_schemas:
+            requested = [s.strip().upper() for s in target.split(",") if s.strip()] if mode == "SCHEMA" else []
+            remap_srcs = [p.split(":")[0].strip() for p in sanitized_remap_schema.split(",") if ":" in p]
+            missing = [s for s in requested + remap_srcs if s not in dump_schemas]
+            if missing:
+                found = ", ".join(dump_schemas)
+                if len(dump_schemas) == 1 and messagebox.askyesno(
+                    "Schema Not in Dump",
+                    f"Schema {', '.join(missing)} is not in '{dmp_name}'.\n"
+                    f"The dump contains: {found}\n\n"
+                    f"Use {dump_schemas[0]} as the source schema instead?\n"
+                    f"(It will be restored as "
+                    f"{self.remap_schema_new_var.get().strip().upper() or dump_schemas[0]}.)",
+                    parent=self.root,
+                ):
+                    self.remap_schema_old_var.set(dump_schemas[0])
+                    if mode == "SCHEMA":
+                        self.restore_target_var.set(dump_schemas[0])
+                    self._confirm_and_restore()
+                elif len(dump_schemas) != 1:
+                    messagebox.showerror(
+                        "Schema Not in Dump",
+                        f"Schema {', '.join(missing)} is not in '{dmp_name}'.\n"
+                        f"The dump contains: {found}\n\nPlease correct the schema names.",
+                        parent=self.root,
+                    )
+                return
+
+        affected = self._affected_schemas(mode, target, sanitized_remap_schema, dmp_name)
+
+        # Create Dedicated Restore & Drop Modal Dialog
         modal = tk.Toplevel(self.root)
         modal.title("Database Restore & Drop Confirmation")
-        modal_w, modal_h = 620, 540
-        
+        modal_w, modal_h = 620, 560
+
         # Center modal over main window
         root_x = self.root.winfo_rootx()
         root_y = self.root.winfo_rooty()
@@ -1226,105 +1583,94 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
         # 1. ALWAYS PACK BOTTOM BUTTON BAR FIRST (ensures it is NEVER cut off)
         btn_box = ttk.Frame(modal, padding="15 12")
         btn_box.pack(side="bottom", fill="x")
-        
+
         ttk.Separator(modal, orient="horizontal").pack(side="bottom", fill="x")
 
         # Top Header
         top_box = ttk.Frame(modal, padding="15 12 15 5")
         top_box.pack(fill="x")
         ttk.Label(top_box, text="⚡ Oracle Database Restore Configuration", font=("Segoe UI", 12, "bold"), foreground=self.primary_color).pack(anchor="w")
-        
+
         info_card = ttk.Frame(modal, style="Card.TFrame", padding="10")
         info_card.pack(fill="x", padx=15, pady=6)
-        
+
         ttk.Label(info_card, text=f"• DMP Backup:   {dmp_name} ({size_str})", font=("Segoe UI", 9, "bold"), background=self.card_bg).pack(anchor="w")
         ttk.Label(info_card, text=f"• Container:    {prof.get('container')} | Service: {prof.get('service')}", font=("Segoe UI", 9), background=self.card_bg).pack(anchor="w")
         ttk.Label(info_card, text=f"• Target Mode:  {mode}", font=("Segoe UI", 9), background=self.card_bg).pack(anchor="w")
+        if sanitized_remap_schema:
+            ttk.Label(info_card, text=f"• Remap Schema: {sanitized_remap_schema}", font=("Segoe UI", 9, "bold"), foreground=self.primary_color, background=self.card_bg).pack(anchor="w")
+        if sanitized_remap_tbs:
+            ttk.Label(info_card, text=f"• Remap TBS:    {sanitized_remap_tbs}", font=("Segoe UI", 9), background=self.card_bg).pack(anchor="w")
+        if dump_schemas:
+            ttk.Label(info_card, text=f"• In dump:      {', '.join(dump_schemas)}", font=("Segoe UI", 9), background=self.card_bg).pack(anchor="w")
 
         # Options Frame
         opts_frame = ttk.LabelFrame(modal, text=" Restore & Schema Options ", padding="10")
         opts_frame.pack(fill="both", expand=True, padx=15, pady=6)
 
-        # Target Schema Field
+        # Schemas the restore will write to (after remapping)
         r_schema = ttk.Frame(opts_frame)
         r_schema.pack(fill="x", pady=4)
-        ttk.Label(r_schema, text="Target Schema:", width=18, font=("Segoe UI", 9, "bold")).pack(side="left")
-        modal_schema_var = tk.StringVar(value=target or "VBANX_DB_SHK")
-        ttk.Entry(r_schema, textvariable=modal_schema_var, width=28).pack(side="left", padx=5)
+        ttk.Label(r_schema, text="Affected Schema(s):", width=18, font=("Segoe UI", 9, "bold")).pack(side="left")
+        modal_schema_var = tk.StringVar(value=", ".join(affected))
+        ttk.Entry(r_schema, textvariable=modal_schema_var, width=36, state="readonly").pack(side="left", padx=5)
+        if not affected:
+            ttk.Label(opts_frame, text="(Determined from the dump when the restore starts)", style="SubHeader.TLabel").pack(anchor="w")
 
         # Strategy Choice
         ttk.Label(opts_frame, text="Select Restore Strategy:", font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(8, 4))
         strategy_var = tk.StringVar(value="DROP_AND_RESTORE")
-
-        ttk.Radiobutton(
-            opts_frame,
-            text="🗑 Drop Schema CASCADE & Restore Fresh (Recommended for clean import)",
-            variable=strategy_var,
-            value="DROP_AND_RESTORE"
-        ).pack(anchor="w", pady=3)
-
-        ttk.Radiobutton(
-            opts_frame,
-            text="🔄 Replace Existing Objects (TABLE_EXISTS_ACTION=REPLACE)",
-            variable=strategy_var,
-            value="REPLACE"
-        ).pack(anchor="w", pady=3)
-
-        ttk.Radiobutton(
-            opts_frame,
-            text="➕ Append Data to Existing Tables (TABLE_EXISTS_ACTION=APPEND)",
-            variable=strategy_var,
-            value="APPEND"
-        ).pack(anchor="w", pady=3)
-
-        ttk.Radiobutton(
-            opts_frame,
-            text="⚠️ Drop Schema ONLY (Do not restore, only drop schema CASCADE)",
-            variable=strategy_var,
-            value="DROP_ONLY"
-        ).pack(anchor="w", pady=3)
+        strategies = [
+            ("🗑 Drop affected schema(s) CASCADE, then restore fresh (clean import)", "DROP_AND_RESTORE"),
+            ("🔄 Keep schema, replace existing tables (TABLE_EXISTS_ACTION=REPLACE)", "REPLACE"),
+            ("🧹 Keep tables, delete their rows and reload (TABLE_EXISTS_ACTION=TRUNCATE)", "TRUNCATE"),
+            ("➕ Append rows to existing tables (TABLE_EXISTS_ACTION=APPEND)", "APPEND"),
+            ("⏭ Only create missing objects, skip existing tables (TABLE_EXISTS_ACTION=SKIP)", "SKIP"),
+        ]
+        for label, value in strategies:
+            ttk.Radiobutton(opts_frame, text=label, variable=strategy_var, value=value).pack(anchor="w", pady=2)
 
         # Modal Execution Callback
         def _execute_modal_choice():
             choice = strategy_var.get()
             schema_name = modal_schema_var.get().strip().upper()
 
-            if choice == "DROP_ONLY":
+            if choice == "DROP_AND_RESTORE":
+                to_drop = schema_name or "the schema(s) found in the dump"
                 if not messagebox.askyesno(
-                    "Confirm Drop Schema",
-                    f"Are you ABSOLUTELY SURE you want to drop schema '{schema_name}' CASCADE?",
+                    "Confirm Drop & Restore",
+                    f"This will DROP {to_drop} CASCADE (all objects and data) and then import "
+                    f"'{dmp_name}'.\n\nContinue?",
                     icon="warning",
-                    parent=modal
+                    parent=modal,
                 ):
                     return
-                modal.destroy()
-                self.set_busy(True, f"Dropping schema '{schema_name}' CASCADE...")
-
-                def _drop_worker():
-                    ok, msg = self.oracle_mgr.drop_schema_cascade(prof, schema_name)
-                    self.set_busy(False, "Drop schema finished.")
-                    if ok:
-                        messagebox.showinfo("Drop Schema Success", msg, parent=self.root)
-                    else:
-                        messagebox.showerror("Drop Schema Failed", msg, parent=self.root)
-
-                threading.Thread(target=_drop_worker, daemon=True).start()
-                return
 
             # Prepare restore options
             drop_before = (choice == "DROP_AND_RESTORE")
-            exists_action = "REPLACE" if choice == "REPLACE" else ("APPEND" if choice == "APPEND" else "DEFAULT")
+            exists_action = choice if choice in ("REPLACE", "TRUNCATE", "APPEND", "SKIP") else "DEFAULT"
+
+            # In SCHEMA mode with REMAP_SCHEMA, determine source schema from input or remap string
+            schemas_for_impdp = ""
+            if mode == "SCHEMA":
+                if self.restore_target_var.get().strip():
+                    schemas_for_impdp = self.restore_target_var.get().strip()
+                elif sanitized_remap_schema and ":" in sanitized_remap_schema:
+                    schemas_for_impdp = sanitized_remap_schema.split(":")[0].strip()
+                else:
+                    schemas_for_impdp = schema_name
 
             restore_opts = {
                 "mode": mode,
-                "schemas": schema_name if mode == "SCHEMA" else "",
+                "schemas": schemas_for_impdp,
                 "tables": target if mode == "TABLES" else "",
-                "remap_schema": self.remap_schema_var.get().strip(),
-                "remap_tablespace": self.remap_tbs_var.get().strip(),
+                "remap_schema": sanitized_remap_schema,
+                "remap_tablespace": sanitized_remap_tbs,
                 "table_exists_action": exists_action,
                 "disable_constraints": self.chk_disable_const.get(),
                 "skip_statistics": self.chk_skip_stats.get(),
-                "drop_schema_before_restore": drop_before
+                "drop_schema_before_restore": drop_before,
+                "dump_schemas": dump_schemas or None
             }
 
             modal.destroy()
@@ -1346,23 +1692,15 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
             threading.Thread(target=_worker, daemon=True).start()
 
         # Attach buttons to the bottom button bar
-        btn_submit = ttk.Button(btn_box, text="⚡ START RESTORE / ACTION", style="Accent.TButton", command=_execute_modal_choice)
+        btn_submit = ttk.Button(btn_box, text="⚡ START RESTORE", style="Accent.TButton", command=_execute_modal_choice)
         btn_submit.pack(side="left", padx=5)
-        
+
         btn_cancel = ttk.Button(btn_box, text="Cancel", command=modal.destroy)
         btn_cancel.pack(side="right", padx=5)
 
     def _on_drop_schema_dialog(self):
-        target = self.restore_target_var.get().strip()
-        if not target:
-            # Check selected DMP
-            selected = self.restore_dmp_tree.selection()
-            if selected:
-                item = self.restore_dmp_tree.item(selected[0])
-                dmp_base = Path(item["values"][0]).stem
-                match = re.match(r"^([a-zA-Z0-9_]+?)(?:_\d+.*|\d+.*)?$", dmp_base)
-                if match:
-                    target = match.group(1)
+        # Only pre-fill a name the user typed; never guess what to drop.
+        target = self.remap_schema_new_var.get().strip() or self.restore_target_var.get().strip()
 
         dialog = tk.Toplevel(self.root)
         dialog.title("Drop Oracle Schema (CASCADE)")
@@ -1389,7 +1727,7 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
         r = ttk.Frame(dialog)
         r.pack(pady=4)
         ttk.Label(r, text="Schema Name:", font=("Segoe UI", 9, "bold")).pack(side="left", padx=5)
-        schema_var = tk.StringVar(value=target or "VBANX_DB_SHK")
+        schema_var = tk.StringVar(value=target.upper())
         ttk.Entry(r, textvariable=schema_var, width=25).pack(side="left", padx=5)
 
         def _do_drop():
@@ -1412,15 +1750,160 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
             def _worker():
                 prof = self.profile_mgr.get_active_profile_data()
                 ok, msg = self.oracle_mgr.drop_schema_cascade(prof, user_to_drop)
-                self.set_busy(False, "Drop schema finished.")
-                if ok:
-                    messagebox.showinfo("Drop Schema Success", msg, parent=self.root)
-                else:
-                    messagebox.showerror("Drop Schema Failed", msg, parent=self.root)
+                def _done():
+                    self.set_busy(False, "Drop schema finished.")
+                    if ok:
+                        messagebox.showinfo("Drop Schema Success", msg, parent=self.root)
+                    else:
+                        messagebox.showerror("Drop Schema Failed", msg, parent=self.root)
+                self._run_on_ui(_done)
 
             threading.Thread(target=_worker, daemon=True).start()
 
         ttk.Button(btn_box, text="🗑 DROP SCHEMA CASCADE", style="Danger.TButton", command=_do_drop).pack(side="left", padx=5)
         ttk.Button(btn_box, text="Cancel", command=dialog.destroy).pack(side="right", padx=5)
+
+    def _on_send_file_to_docker(self):
+        """Send selected or browsed DMP file from Windows to Docker container for manual restore."""
+        if self.is_busy:
+            return
+
+        prof = self.profile_mgr.get_active_profile_data()
+        container = prof.get("container", "").strip()
+        ctr_dump = (prof.get("container_dump_path") or "/opt/oracle/oradata/dpdump").strip()
+
+        # Check if a file is selected in treeview
+        selected_file_path = ""
+        selected = self.restore_dmp_tree.selection()
+        if selected:
+            item = self.restore_dmp_tree.item(selected[0])
+            selected_file_path = item["values"][3]  # Full Windows path
+
+        # Open Send to Docker dialog
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Send File from Windows to Docker Container")
+        diag_w, diag_h = 600, 280
+        root_x = self.root.winfo_rootx()
+        root_y = self.root.winfo_rooty()
+        root_w = self.root.winfo_width()
+        root_h = self.root.winfo_height()
+        pos_x = max(50, root_x + (root_w - diag_w) // 2)
+        pos_y = max(50, root_y + (root_h - diag_h) // 2)
+        dialog.geometry(f"{diag_w}x{diag_h}+{pos_x}+{pos_y}")
+        dialog.resizable(False, False)
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        # Bottom buttons first
+        btn_box = ttk.Frame(dialog, padding="15 10")
+        btn_box.pack(side="bottom", fill="x")
+        ttk.Separator(dialog, orient="horizontal").pack(side="bottom", fill="x")
+
+        ttk.Label(dialog, text="📤 Copy File to Docker Container (Manual Restore)", font=("Segoe UI", 11, "bold"), foreground=self.primary_color).pack(anchor="w", padx=15, pady=(12, 4))
+        ttk.Label(dialog, text="Transfer a dump file directly into the container so you can run impdp manually.", font=("Segoe UI", 9)).pack(anchor="w", padx=15, pady=(0, 8))
+
+        form = ttk.Frame(dialog, padding="15 5")
+        form.pack(fill="x")
+
+        # Windows Source File
+        r1 = ttk.Frame(form)
+        r1.pack(fill="x", pady=4)
+        ttk.Label(r1, text="Windows File:", width=16, font=("Segoe UI", 9, "bold")).pack(side="left")
+        file_path_var = tk.StringVar(value=selected_file_path)
+        ttk.Entry(r1, textvariable=file_path_var, width=44).pack(side="left", padx=5)
+
+        def _browse_file():
+            chosen = filedialog.askopenfilename(
+                parent=dialog,
+                title="Select Dump / Backup File",
+                filetypes=[
+                    ("Oracle Dump / Archives", "*.dmp;*.dmp.gz;*.gz;*.zip"),
+                    ("All Files", "*.*")
+                ]
+            )
+            if chosen:
+                file_path_var.set(chosen)
+
+        ttk.Button(r1, text="Browse...", command=_browse_file).pack(side="left")
+
+        # Container Destination
+        r2 = ttk.Frame(form)
+        r2.pack(fill="x", pady=4)
+        ttk.Label(r2, text="Container Path:", width=16, font=("Segoe UI", 9, "bold")).pack(side="left")
+        ctr_dest_var = tk.StringVar(value=ctr_dump)
+        ttk.Entry(r2, textvariable=ctr_dest_var, width=44).pack(side="left", padx=5)
+
+        def _do_send():
+            src_file = file_path_var.get().strip()
+            dest_path = ctr_dest_var.get().strip()
+
+            if not src_file or not os.path.exists(src_file):
+                messagebox.showwarning("Validation", "Please select a valid Windows file.", parent=dialog)
+                return
+            if not dest_path:
+                messagebox.showwarning("Validation", "Container target path cannot be empty.", parent=dialog)
+                return
+
+            dialog.destroy()
+            self.set_busy(True, f"Copying {Path(src_file).name} to Docker container '{container}'...")
+
+            def _progress(text, pct):
+                self.task_queue.put(("SEND_DOCKER_PROGRESS", text, pct))
+
+            def _worker():
+                ok, msg, manual_cmd = self.restore_mgr.send_file_to_docker(
+                    profile=prof,
+                    windows_file_path=src_file,
+                    target_container_path=dest_path,
+                    progress_callback=_progress
+                )
+                self.task_queue.put(("SEND_DOCKER_COMPLETE", ok, msg, manual_cmd))
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        ttk.Button(btn_box, text="📤 Send to Container", style="Accent.TButton", command=_do_send).pack(side="left", padx=5)
+        ttk.Button(btn_box, text="Cancel", command=dialog.destroy).pack(side="right", padx=5)
+
+    def _show_send_docker_success_dialog(self, msg: str, manual_cmd: str):
+        """Show success modal with copyable manual impdp command."""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("File Sent to Docker - Manual Restore Command")
+        diag_w, diag_h = 660, 340
+        root_x = self.root.winfo_rootx()
+        root_y = self.root.winfo_rooty()
+        root_w = self.root.winfo_width()
+        root_h = self.root.winfo_height()
+        pos_x = max(50, root_x + (root_w - diag_w) // 2)
+        pos_y = max(50, root_y + (root_h - diag_h) // 2)
+        dialog.geometry(f"{diag_w}x{diag_h}+{pos_x}+{pos_y}")
+        dialog.resizable(True, True)
+        dialog.transient(self.root)
+        dialog.grab_set()
+
+        # Bottom buttons
+        btn_box = ttk.Frame(dialog, padding="15 10")
+        btn_box.pack(side="bottom", fill="x")
+        ttk.Separator(dialog, orient="horizontal").pack(side="bottom", fill="x")
+
+        ttk.Label(dialog, text="✅ File Copied to Container Successfully", font=("Segoe UI", 11, "bold"), foreground=self.success_color).pack(anchor="w", padx=15, pady=(12, 4))
+
+        info_frame = ttk.Frame(dialog, padding="15 5")
+        info_frame.pack(fill="both", expand=True)
+
+        ttk.Label(info_frame, text=msg, font=("Segoe UI", 9), justify="left").pack(anchor="w", pady=(0, 8))
+
+        ttk.Label(info_frame, text="Manual impdp Command Line:", font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(4, 2))
+        cmd_text = tk.Text(info_frame, height=3, font=("Consolas", 9), wrap="word", bg="#1e1e1e" if self.is_dark else "#f5f5f5", fg="#d4d4d4" if self.is_dark else "#1e1e1e")
+        cmd_text.insert("1.0", manual_cmd)
+        cmd_text.pack(fill="x", pady=2)
+
+        def _copy_cmd():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(manual_cmd)
+            self.root.update()
+            messagebox.showinfo("Copied", "Manual impdp command copied to clipboard!", parent=dialog)
+
+        ttk.Button(btn_box, text="📋 Copy Command", style="Primary.TButton", command=_copy_cmd).pack(side="left", padx=5)
+        ttk.Button(btn_box, text="Close", command=dialog.destroy).pack(side="right", padx=5)
 
 

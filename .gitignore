@@ -1,0 +1,27 @@
+# Local settings (contain passwords) - the template is config/default_config.json
+/config.json
+/dist/config.json
+
+# Logs
+logs/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# PyInstaller output (download the exe from GitHub Releases instead)
+/build/OracleDBTool/
+/dist/
+
+# Keep the build script and spec in build/
+!/build/build.bat
+!/build/OracleDBTool.spec
+
+# Release packages
+/release/
+
+# Archives
+dist.zip

@@ -36,7 +36,7 @@ def set_windows_dpi_awareness():
 
         try:
             # Set Windows AppUserModelID for proper taskbar icon grouping
-            app_id = "oracle.docker.dbtool.v1"
+            app_id = "tufu.dbtools.oracle.v1"
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
         except Exception:
             pass
@@ -49,10 +49,13 @@ def main():
     root = tk.Tk()
 
     # Load application icon if present
-    icon_path = get_resource_dir() / "assets" / "icon.ico"
+    icon_path = get_resource_dir() / "assets" / "image" / "TUFU-DB-Tools-app.ico"
+    if not icon_path.exists():
+        icon_path = get_resource_dir() / "assets" / "icon.ico"
     if icon_path.exists():
         try:
-            root.iconbitmap(str(icon_path))
+            # default= applies the icon to every dialog window too
+            root.iconbitmap(default=str(icon_path))
         except Exception:
             pass
 

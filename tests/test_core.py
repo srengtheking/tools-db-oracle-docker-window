@@ -150,7 +150,8 @@ class TestOracleDBToolCore(unittest.TestCase):
         options = {
             "mode": "SCHEMA",
             "schemas": "HR,SCOTT",
-            "remap_schema": "HR:HR_NEW",
+            "remap_schema": "hr : hr_new",
+            "remap_tablespace": "tbs_data : users",
             "table_exists_action": "REPLACE",
             "skip_statistics": True
         }
@@ -161,8 +162,69 @@ class TestOracleDBToolCore(unittest.TestCase):
         self.assertIn("LOGFILE=TEST.LOG", cmd)
         self.assertIn("SCHEMAS=HR,SCOTT", cmd)
         self.assertIn("REMAP_SCHEMA=HR:HR_NEW", cmd)
+        self.assertIn("REMAP_TABLESPACE=TBS_DATA:USERS", cmd)
         self.assertIn("TABLE_EXISTS_ACTION=REPLACE", cmd)
         self.assertIn("EXCLUDE=STATISTICS", cmd)
+
+    def test_remap_schema_validation(self):
+        # Valid separate old and new schema arguments without any colons!
+        res_sep = self.restore_mgr.sanitize_remap_schema("CON_SYSTEM", "VBANX")
+        self.assertEqual(res_sep, "CON_SYSTEM:VBANX")
+
+        # Valid with lowercase and extra spaces
+        res_sep_spaces = self.restore_mgr.sanitize_remap_schema("  con_system  ", "  vbanx  ")
+        self.assertEqual(res_sep_spaces, "CON_SYSTEM:VBANX")
+
+        # Valid single pair with colon
+        res = self.restore_mgr.sanitize_remap_schema("  vbanx : con_system  ")
+        self.assertEqual(res, "VBANX:CON_SYSTEM")
+
+        # Valid multiple pairs
+        res2 = self.restore_mgr.sanitize_remap_schema("hr:hr_new, scott:scott_new")
+        self.assertEqual(res2, "HR:HR_NEW,SCOTT:SCOTT_NEW")
+
+        # Invalid when only one is provided without colon
+        with self.assertRaises(ValueError):
+            self.restore_mgr.sanitize_remap_schema("VBANX")
+
+        with self.assertRaises(ValueError):
+            self.restore_mgr.sanitize_remap_schema("", "VBANX")
+
+    def test_remap_tablespace_validation(self):
+        # Valid separate old and new tablespace arguments
+        res_sep = self.restore_mgr.sanitize_remap_tablespace("DATA_TBS", "USERS")
+        self.assertEqual(res_sep, "DATA_TBS:USERS")
+
+        # Valid single pair
+        res = self.restore_mgr.sanitize_remap_tablespace(" data_tbs : users ")
+        self.assertEqual(res, "DATA_TBS:USERS")
+
+        # Invalid when only one is provided without colon
+        with self.assertRaises(ValueError):
+            self.restore_mgr.sanitize_remap_tablespace("DATA_TBS")
+
+    def test_send_file_to_docker_validation(self):
+        # Create a dummy dump file
+        dummy_file = Path(self.temp_dir) / "MANUAL_TEST.DMP"
+        dummy_file.write_bytes(b"DUMMY_DATA" * 100)
+
+        profile = {
+            "container": "test_oracle_ctr",
+            "container_dump_path": "/opt/oracle/dpdump",
+            "username": "system",
+            "password": "123",
+            "service": "ORCL"
+        }
+
+        # Test with non-existent file
+        ok, msg, cmd = self.restore_mgr.send_file_to_docker(profile, "C:\\non_existent_file_xyz.dmp")
+        self.assertFalse(ok)
+        self.assertIn("not found", msg.lower())
+
+        # Test with non-running container
+        ok2, msg2, cmd2 = self.restore_mgr.send_file_to_docker(profile, str(dummy_file))
+        self.assertFalse(ok2)
+        # It should report container status or docker not running
 
 
 if __name__ == "__main__":
