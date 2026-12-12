@@ -52,7 +52,7 @@ EXIT;
 """
         code, stdout, stderr = self.docker_mgr.execute_in_container_pipe(
             container_name=container,
-            command_args=["sqlplus", "-s", conn_str],
+            command_args=["sqlplus", "-s", "-L", conn_str],
             stdin_text=formatted_sql,
             timeout=45,
             password_to_mask=profile.get("password")
@@ -87,6 +87,14 @@ EXIT;
 
         if code != 0 or err:
             err_msg = f"Oracle Connection Failed:\n{err or output}"
+            if re.search(r"ORA-12514|ORA-12154|ORA-12505|ORA-12545|timed out", err or output, re.IGNORECASE):
+                services = self.list_listener_services(container)
+                if services:
+                    err_msg += (
+                        f"\n\nThe service name '{profile.get('service', '')}' is not known to this container.\n"
+                        f"Services available: {', '.join(services)}\n"
+                        f"Set one of these as the Service in the profile."
+                    )
             return False, {}, err_msg
 
         # Parse output for DB Name | Open Mode
@@ -126,6 +134,23 @@ EXIT;
 
         return False, {}, f"Unable to parse database status:\n{output}"
 
+    def list_listener_services(self, container: str) -> list:
+        """Service names registered with the listener inside the container (for helpful errors)."""
+        code, out, _err = self.docker_mgr.run_docker_command(
+            ["exec", container, "bash", "-lc", "lsnrctl status"], timeout=30
+        )
+        if code != 0 or not out:
+            return []
+        names = re.findall(r'Service "([^"]+)" has', out)
+        skip = ("XDB", "PLSEXTPROC", "CLRExtProc")
+        result = []
+        for n in names:
+            if any(n.upper().endswith(s.upper()) for s in skip) or re.fullmatch(r"[0-9a-fA-F]{32}", n.split(".")[0]):
+                continue
+            if n not in result:
+                result.append(n)
+        return result
+
     def ensure_oracle_directory(
         self,
         profile: Dict[str, Any],
@@ -135,7 +160,14 @@ EXIT;
         Verify and create Oracle DIRECTORY objects (both custom DPDUMP and standard DATA_PUMP_DIR)
         pointing to the container dump path.
         """
-        container_dump_path = profile.get("container_dump_path", "/opt/oracle/oradata/dpdump").strip()
+        container_dump_path = (profile.get("container_dump_path") or "").strip()
+        if not container_dump_path:
+            msg = (
+                "Container dump folder is unknown. Map a Windows folder into the container "
+                "(docker run -v \"C:\\OracleDump:/opt/oracle/dpdump\") and click Auto-detect in the profile."
+            )
+            logger.error(msg)
+            return False, msg
         username = profile.get("username", "system").strip().upper()
         dir_name = directory_name.strip().upper()
         safe_path = container_dump_path.replace("'", "''")

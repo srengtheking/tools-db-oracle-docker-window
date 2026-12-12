@@ -7,8 +7,8 @@
             "username": "system",
             "password": "123",
             "port": 1521,
-            "windows_dump_path": "D:\\Oracle12cData\\dpdump",
-            "container_dump_path": "/opt/oracle/oradata/dpdump",
+            "windows_dump_path": "",
+            "container_dump_path": "",
             "last_backup": "",
             "last_restore": ""
         },
@@ -18,8 +18,8 @@
             "username": "system",
             "password": "123",
             "port": 1521,
-            "windows_dump_path": "D:\\Oracle19cData\\dpdump",
-            "container_dump_path": "/opt/oracle/oradata/dpdump",
+            "windows_dump_path": "",
+            "container_dump_path": "",
             "last_backup": "",
             "last_restore": ""
         }

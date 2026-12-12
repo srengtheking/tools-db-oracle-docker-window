@@ -193,14 +193,19 @@ When deploying `OracleDBTool.exe` to a new computer:
      ```cmd
      docker run -d -p 1521:1521 -v D:\OracleData\dpdump:/opt/oracle/oradata/dpdump --name oracle_test container-registry.oracle.com/database/enterprise:12.2.0.1-slim
      ```
+   Any Windows folder and any container path work; the tool reads the mapping from the container.
 2. **Copy `OracleDBTool.exe`** to any directory on the new machine (e.g., `C:\Tools\OracleDBTool.exe`).
 3. Launch `OracleDBTool.exe`.
-4. Go to the **Settings** or **Profiles** tab:
-   - Update **Docker Container** to match the container name on the new computer.
-   - Update **Windows Dump Folder** to the host path on the new machine (e.g. `E:\Backups\dpdump`).
-   - Update **Container Dump Folder** (e.g. `/opt/oracle/oradata/dpdump`).
-   - Click **Save Settings**.
-5. Click **Test Docker**, **Test Oracle**, and **Check Mount** to verify the environment.
+4. In the **Profiles** tab, set **Docker Container**, **Service**, **Username** and **Password**, then save.
+   - **Windows Dump Folder** and **Container Dump Folder** can stay empty. On startup (and before every
+     backup/restore) the tool finds the folder mapped into the container, fills both fields in, checks that
+     a file written on Windows is visible and writable inside the container, and points the Oracle
+     `DPDUMP` directory at it.
+   - Click **🔎 Auto-detect** to fill them in by hand. If the container has several Windows folders mapped,
+     enter the Windows folder to use and click Auto-detect.
+   - A profile copied from another computer with paths that don't exist here is corrected the same way.
+5. Click **Test Oracle**. If the service name is wrong, the error lists the services the container offers.
+6. Click **Check Mount** to see the detected mapping.
 
 ---
 

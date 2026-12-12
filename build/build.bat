@@ -37,7 +37,7 @@ echo [3/4] Running PyInstaller build...
 pyinstaller --clean build\OracleDBTool.spec
 if %errorlevel% neq 0 (
     echo [WARNING] Spec build failed. Falling back to direct CLI command...
-    pyinstaller --onefile --windowed --name OracleDBTool --icon=assets\icon.ico --add-data "config\default_config.json;config" --add-data "assets\icon.ico;assets" main.py
+    pyinstaller --onefile --windowed --name OracleDBTool --icon=assets\image\TUFU-DB-Tools-app.ico --add-data "config\default_config.json;config" --add-data "assets\icon.ico;assets" --add-data "assets\image\TUFU-DB-Tools-app.ico;assets\image" --add-data "assets\image\TUFU-DB-Tools-64.png;assets\image" main.py
 )
 
 if %errorlevel% neq 0 (

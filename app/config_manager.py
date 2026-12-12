@@ -19,8 +19,8 @@ DEFAULT_CONFIG: Dict[str, Any] = {
             "username": "system",
             "password": "123",
             "port": 1521,
-            "windows_dump_path": "D:\\Oracle12cData\\dpdump",
-            "container_dump_path": "/opt/oracle/oradata/dpdump",
+            "windows_dump_path": "",
+            "container_dump_path": "",
             "docker_path": "docker",
             "last_backup": "",
             "last_restore": ""
@@ -95,8 +95,8 @@ class ConfigManager:
                 "username": "system",
                 "password": "",
                 "port": 1521,
-                "windows_dump_path": r"D:\Oracle12cData\dpdump",
-                "container_dump_path": "/opt/oracle/oradata/dpdump",
+                "windows_dump_path": "",
+                "container_dump_path": "",
                 "docker_path": "docker",
                 "last_backup": "",
                 "last_restore": ""

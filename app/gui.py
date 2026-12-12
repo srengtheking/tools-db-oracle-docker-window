@@ -20,7 +20,7 @@ from app.oracle_manager import OracleManager
 from app.backup_manager import BackupManager
 from app.restore_manager import RestoreManager
 from app.logger import logger
-from app.utils import mask_password, sanitize_windows_path, format_bytes, get_base_dir
+from app.utils import mask_password, sanitize_windows_path, format_bytes, get_base_dir, get_resource_dir
 
 
 class OracleDBToolGUI:
@@ -30,7 +30,7 @@ class OracleDBToolGUI:
 
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("Oracle Docker DB Tool")
+        self.root.title("TUFU DB Tools - Oracle Docker DB Tool")
         self.root.geometry("1020x720")
         self.root.minsize(880, 620)
 
@@ -121,10 +121,19 @@ class OracleDBToolGUI:
         header_frame = ttk.Frame(self.root, padding="12 10 12 6")
         header_frame.pack(fill="x", side="top")
 
+        # Logo
+        logo_path = get_resource_dir() / "assets" / "image" / "TUFU-DB-Tools-64.png"
+        if logo_path.exists():
+            try:
+                self.logo_img = tk.PhotoImage(file=str(logo_path))  # keep a reference
+                ttk.Label(header_frame, image=self.logo_img).pack(side="left", padx=(0, 10))
+            except Exception:
+                pass
+
         # Title & Subtitle
         title_box = ttk.Frame(header_frame)
         title_box.pack(side="left", fill="y")
-        ttk.Label(title_box, text="⚡ Oracle Docker DB Tool", style="Header.TLabel").pack(anchor="w")
+        ttk.Label(title_box, text="TUFU DB Tools", style="Header.TLabel").pack(anchor="w")
         ttk.Label(title_box, text="Orchestrate Oracle Database operations inside Docker seamlessly", style="SubHeader.TLabel").pack(anchor="w")
 
         # Profile Selector Bar
@@ -698,6 +707,13 @@ class OracleDBToolGUI:
         ttk.Label(r7, text="Container Dump Folder:", width=18).pack(side="left")
         self.form_ctr_dump = tk.StringVar()
         ttk.Entry(r7, textvariable=self.form_ctr_dump, width=32).pack(side="left", padx=5)
+        ttk.Button(r7, text="🔎 Auto-detect", command=self._autodetect_dump_paths).pack(side="left")
+        ttk.Label(
+            parent,
+            text="Tip: map a Windows folder into the container (docker run -v \"C:\\OracleDump:/opt/oracle/dpdump\"),\n"
+                 "then click Auto-detect. Both folders are also detected automatically when they are left empty.",
+            style="SubHeader.TLabel",
+        ).pack(anchor="w", pady=(0, 3))
 
         # Docker CLI Path
         r8 = ttk.Frame(parent)
@@ -1188,12 +1204,10 @@ class OracleDBToolGUI:
             # 4. Mount
             mount_status = "UNKNOWN"
             if dock_ok and ctr_stat == "running":
-                m_stat, m_msg, _ = self.docker_mgr.validate_mount_path(
-                    container,
-                    profile.get("windows_dump_path", ""),
-                    profile.get("container_dump_path", "")
-                )
-                mount_status = m_stat
+                m_ok, resolved, _m_msg = self.docker_mgr.resolve_profile_paths(profile, strict=True)
+                mount_status = "OK" if m_ok else "WARNING"
+                if m_ok:
+                    self._run_on_ui(self._save_resolved_paths, resolved)
 
             self.task_queue.put(("REFRESH_STATUS_RESULT", dock_ok, dock_ver, ctr_stat, ora_ok, ora_info, mount_status))
 
@@ -1299,19 +1313,73 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
         def _worker():
             prof = self.profile_mgr.get_active_profile_data()
             container = prof.get("container", "")
-            win_path = prof.get("windows_dump_path", "")
-            ctr_path = prof.get("container_dump_path", "")
-
-            status, msg, mounts = self.docker_mgr.validate_mount_path(container, win_path, ctr_path)
+            ok, resolved, msg = self.docker_mgr.resolve_profile_paths(prof)
+            _s, _m, mounts = self.docker_mgr.validate_mount_path(container, "", "")
             mount_details = "\n".join(f"• [{m['type']}] {m['source']} -> {m['destination']} ({m['mode']})" for m in mounts)
-            full_res = f"Status: {status}\n\n{msg}\n\nContainer Mounts:\n{mount_details or 'None found'}"
+            if ok:
+                full_res = (
+                    f"Windows folder:   {resolved.get('windows_dump_path')}\n"
+                    f"Container folder: {resolved.get('container_dump_path')}\n\n"
+                    f"{msg}\n\nContainer Mounts:\n{mount_details or 'None found'}"
+                )
+            else:
+                full_res = f"{msg}\n\nContainer Mounts:\n{mount_details or 'None found'}"
 
             def _done():
                 self.set_busy(False, "Mount inspection complete.")
-                if status == "OK":
+                if ok:
+                    self._save_resolved_paths(resolved)
                     messagebox.showinfo("Mount Check: OK", full_res, parent=self.root)
                 else:
-                    messagebox.showwarning(f"Mount Check: {status}", full_res, parent=self.root)
+                    messagebox.showwarning("Mount Check: Problem", full_res, parent=self.root)
+            self._run_on_ui(_done)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _save_resolved_paths(self, resolved: dict):
+        """Store auto-detected dump folders in the active profile when they changed."""
+        name = self.profile_mgr.get_active_profile_name()
+        current = self.profile_mgr.get_active_profile_data()
+        win_new = resolved.get("windows_dump_path", "")
+        ctr_new = resolved.get("container_dump_path", "")
+        if not win_new or not ctr_new:
+            return
+        if current.get("windows_dump_path") == win_new and current.get("container_dump_path") == ctr_new:
+            return
+        data = dict(current)
+        data["windows_dump_path"] = win_new
+        data["container_dump_path"] = ctr_new
+        ok, _msg = self.profile_mgr.save_profile(name, data)
+        if ok:
+            logger.info(f"Profile '{name}' dump folders updated from container mapping: {win_new} -> {ctr_new}")
+
+    def _autodetect_dump_paths(self):
+        """Fill the profile form's dump folders from the container's folder mapping."""
+        container = self.form_container.get().strip()
+        if not container:
+            messagebox.showwarning("Auto-detect", "Enter the container name first.", parent=self.root)
+            return
+        if self.is_busy:
+            return
+        win_hint = self.form_win_dump.get().strip()
+        self.set_busy(True, f"Detecting folders mapped into '{container}'...")
+
+        def _worker():
+            ok, info, msg = self.docker_mgr.resolve_dump_mount(container, win_hint)
+            if not ok and win_hint:
+                # The typed folder isn't mapped: try to find the mapping on its own
+                ok, info, msg2 = self.docker_mgr.resolve_dump_mount(container, "")
+                if ok:
+                    msg = f"'{win_hint}' is not mapped into the container, so the mapped folder was used instead.\n{msg2}"
+
+            def _done():
+                self.set_busy(False, "Auto-detect finished.")
+                if ok:
+                    self.form_win_dump.set(info["windows_path"])
+                    self.form_ctr_dump.set(info["container_path"])
+                    messagebox.showinfo("Auto-detect", f"{msg}\n\nClick 'Save Profile Changes' to keep it.", parent=self.root)
+                else:
+                    messagebox.showwarning("Auto-detect", msg, parent=self.root)
             self._run_on_ui(_done)
 
         threading.Thread(target=_worker, daemon=True).start()
@@ -1702,7 +1770,7 @@ Last Import (Restore):{prof.get('last_restore') or 'Never'}
 
         prof = self.profile_mgr.get_active_profile_data()
         container = prof.get("container", "").strip()
-        ctr_dump = prof.get("container_dump_path", "/opt/oracle/oradata/dpdump").strip()
+        ctr_dump = (prof.get("container_dump_path") or "/opt/oracle/oradata/dpdump").strip()
 
         # Check if a file is selected in treeview
         selected_file_path = ""

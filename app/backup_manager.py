@@ -52,7 +52,7 @@ class BackupManager:
         pwd = profile.get("password", "").strip()
         svc = profile.get("service", "ORCL").strip()
         win_folder_str = profile.get("windows_dump_path", "").strip()
-        ctr_dump_path = profile.get("container_dump_path", "/opt/oracle/oradata/dpdump").strip()
+        ctr_dump_path = (profile.get("container_dump_path") or "/opt/oracle/oradata/dpdump").strip()
 
         def _update_progress(status_text: str, percent: float):
             if progress_callback:
@@ -80,6 +80,13 @@ class BackupManager:
         status, stat_msg = self.docker_mgr.check_container_status(container)
         if status != "running":
             return False, f"Container '{container}' is not running ({status}).", None
+
+        # 3b. Work out the shared folder from the container's folder mapping
+        paths_ok, profile, paths_msg = self.docker_mgr.resolve_profile_paths(profile)
+        if not paths_ok:
+            return False, f"Dump folder mapping problem:\n{paths_msg}", None
+        win_folder = Path(profile["windows_dump_path"])
+        ctr_dump_path = profile["container_dump_path"]
 
         # 4. Check Oracle DB Connection
         _update_progress("4/6 Testing Oracle connection...", 45)

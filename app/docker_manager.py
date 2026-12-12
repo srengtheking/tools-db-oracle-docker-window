@@ -4,7 +4,10 @@ Handles Docker daemon status, container inspection, mount validation, and safe c
 """
 
 import os
+import re
 import json
+import uuid
+import ntpath
 import subprocess
 import threading
 from pathlib import Path
@@ -128,6 +131,190 @@ class DockerManager:
             return True, mounts, ""
         except json.JSONDecodeError as e:
             return False, [], f"Failed to parse inspect output: {e}"
+
+    # ------------------------------------------------------------------
+    # Automatic Windows folder <-> container path resolution
+    # ------------------------------------------------------------------
+    @staticmethod
+    def host_source_to_windows(src: str) -> str:
+        """
+        Convert a bind-mount Source as Docker reports it into a Windows path, or "" if it
+        is not a Windows host path. Docker Desktop reports sources in several forms:
+        'C:\\data', 'C:/data', '/run/desktop/mnt/host/c/data', '/host_mnt/c/data', '/mnt/c/data', '/c/data'.
+        """
+        s = (src or "").strip().replace("\\", "/")
+        if re.match(r"^[a-zA-Z]:(/|$)", s):
+            return ntpath.normpath(s)
+        m = re.match(r"^(?:/run/desktop/mnt/host|/host_mnt|/mnt/host|/mnt|/mnt/wsl/docker-desktop-bind-mounts/[^/]+)?/([a-zA-Z])(/.*)?$", s)
+        if m:
+            return ntpath.normpath(f"{m.group(1).upper()}:{m.group(2) or '/'}")
+        return ""
+
+    @staticmethod
+    def _win_key(path: str) -> str:
+        return ntpath.normcase(ntpath.normpath(path)).rstrip("\\")
+
+    def resolve_dump_mount(
+        self,
+        container_name: str,
+        windows_path: str = ""
+    ) -> Tuple[bool, Dict[str, str], str]:
+        """
+        Find where a Windows folder appears inside the container, using the container's bind mounts.
+        - windows_path given: the mount that contains it (the deepest one) is used, sub-folders included.
+        - windows_path empty: the only bind mount from a Windows drive is used (or the one whose
+          container path looks like a dump folder).
+        Returns (ok, {"windows_path", "container_path", "mount_source", "mount_destination"}, message).
+        """
+        ok, mounts, err = self.inspect_container_mounts(container_name)
+        if not ok:
+            return False, {}, f"Could not inspect container '{container_name}': {err}"
+
+        binds = []
+        for m in mounts:
+            if m.get("Type") != "bind":
+                continue
+            win_src = self.host_source_to_windows(m.get("Source", ""))
+            if win_src:
+                binds.append((win_src, m.get("Destination", "").rstrip("/") or "/", m))
+
+        if not binds:
+            return False, {}, (
+                f"Container '{container_name}' has no folder mapped from Windows.\n"
+                f"Recreate it with a bind mount, for example:\n"
+                f'  docker run ... -v "C:\\OracleDump:/opt/oracle/dpdump" ...'
+            )
+
+        win_clean = sanitize_windows_path(windows_path) if windows_path.strip() else ""
+        chosen = None
+        rel = ""
+        if win_clean:
+            key = self._win_key(win_clean)
+            best_len = -1
+            for win_src, dst, m in binds:
+                src_key = self._win_key(win_src)
+                if key == src_key or key.startswith(src_key + "\\"):
+                    if len(src_key) > best_len:
+                        best_len = len(src_key)
+                        chosen = (win_src, dst, m)
+                        rel = win_clean[len(ntpath.normpath(win_src).rstrip("\\")):].strip("\\/")
+            if not chosen:
+                mapped = "\n".join(f"  {w}  ->  {d}" for w, d, _ in binds)
+                return False, {}, (
+                    f"Windows folder '{win_clean}' is not mapped into container '{container_name}'.\n"
+                    f"Folders mapped into the container:\n{mapped}\n\n"
+                    f"Set the Windows Dump Folder in the profile to one of these (or a sub-folder)."
+                )
+        else:
+            if len(binds) == 1:
+                chosen = binds[0]
+            else:
+                dumpish = [b for b in binds if re.search(r"dump|dpdump|backup|export|import", b[1], re.I)]
+                if len(dumpish) == 1:
+                    chosen = dumpish[0]
+            if not chosen:
+                mapped = "\n".join(f"  {w}  ->  {d}" for w, d, _ in binds)
+                return False, {}, (
+                    f"Container '{container_name}' has several folders mapped from Windows:\n{mapped}\n\n"
+                    f"Set the Windows Dump Folder in the profile to the one to use."
+                )
+            win_clean = ntpath.normpath(chosen[0])
+
+        win_src, dst, _ = chosen
+        ctr_path = dst if not rel else f"{dst.rstrip('/')}/{rel.replace(chr(92), '/')}"
+        info = {
+            "windows_path": win_clean,
+            "container_path": ctr_path,
+            "mount_source": win_src,
+            "mount_destination": dst,
+        }
+        return True, info, f"'{win_clean}' is mapped to '{container_name}:{ctr_path}'."
+
+    def verify_shared_folder(self, container_name: str, windows_path: str, container_path: str) -> Tuple[bool, str]:
+        """
+        Prove the mapping works: write a probe file on Windows and look for it inside the container.
+        Also creates the folder inside the container if needed and checks it is writable there.
+        """
+        win_dir = Path(sanitize_windows_path(windows_path))
+        try:
+            win_dir.mkdir(parents=True, exist_ok=True)
+        except Exception as e:
+            return False, f"Cannot create Windows folder '{win_dir}': {e}"
+
+        probe = f".oradbtool_probe_{uuid.uuid4().hex[:8]}"
+        probe_win = win_dir / probe
+        try:
+            probe_win.write_text("probe", encoding="utf-8")
+        except Exception as e:
+            return False, f"Cannot write to Windows folder '{win_dir}': {e}"
+
+        try:
+            ctr_probe = f"{container_path.rstrip('/')}/{probe}"
+            code, out, err = self.run_docker_command(
+                ["exec", container_name, "sh", "-c",
+                 f"test -f '{ctr_probe}' && echo SEEN; test -w '{container_path}' && echo WRITABLE"],
+                timeout=20,
+            )
+        finally:
+            try:
+                probe_win.unlink()
+            except Exception:
+                pass
+
+        if "SEEN" not in out:
+            return False, (
+                f"A file written to '{win_dir}' is not visible at '{container_name}:{container_path}'.\n"
+                f"The folder mapping is not working. Check Docker Desktop file sharing for this drive."
+            )
+        if "WRITABLE" not in out:
+            # Make the shared folder writable for the oracle user inside the container
+            self.run_docker_command(["exec", "-u", "0", container_name, "chmod", "777", container_path], timeout=15)
+            code, out, err = self.run_docker_command(
+                ["exec", container_name, "sh", "-c", f"test -w '{container_path}' && echo WRITABLE"], timeout=15
+            )
+            if "WRITABLE" not in out:
+                return False, f"Folder '{container_path}' is not writable inside container '{container_name}'."
+        return True, "Shared folder verified (Windows -> container visible and writable)."
+
+    def resolve_profile_paths(self, profile: Dict[str, Any], strict: bool = False) -> Tuple[bool, Dict[str, Any], str]:
+        """
+        Return a copy of the profile whose windows_dump_path / container_dump_path come from the
+        container's actual folder mapping, so the tool works on any computer without editing paths.
+        Falls back to the configured paths (with a warning) when nothing can be resolved.
+        """
+        resolved = dict(profile)
+        container = profile.get("container", "").strip()
+        win_cfg = profile.get("windows_dump_path", "").strip()
+        ctr_cfg = profile.get("container_dump_path", "").strip()
+
+        ok, info, msg = self.resolve_dump_mount(container, win_cfg)
+        if not ok and win_cfg:
+            # e.g. a profile copied from another computer: use the container's own mapping
+            ok2, info2, _msg2 = self.resolve_dump_mount(container, "")
+            if ok2:
+                logger.warning(
+                    f"Windows folder '{win_cfg}' is not mapped into '{container}'; "
+                    f"using the mapped folder '{info2['windows_path']}' instead."
+                )
+                ok, info, msg = ok2, info2, _msg2
+        if not ok:
+            if win_cfg and ctr_cfg and not strict:
+                logger.warning(f"{msg}\nUsing configured container path '{ctr_cfg}'.")
+                return True, resolved, msg
+            logger.error(msg)
+            return False, resolved, msg
+
+        if ctr_cfg and ctr_cfg.rstrip("/") != info["container_path"].rstrip("/"):
+            logger.info(f"Container dump path auto-corrected: '{ctr_cfg}' -> '{info['container_path']}' (from folder mapping).")
+        resolved["windows_dump_path"] = info["windows_path"]
+        resolved["container_dump_path"] = info["container_path"]
+
+        v_ok, v_msg = self.verify_shared_folder(container, info["windows_path"], info["container_path"])
+        if not v_ok:
+            logger.error(v_msg)
+            return False, resolved, v_msg
+        logger.info(msg)
+        return True, resolved, msg
 
     def validate_mount_path(
         self,

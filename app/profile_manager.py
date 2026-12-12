@@ -67,10 +67,8 @@ class ProfileManager:
         except (ValueError, TypeError):
             return False, "Oracle port must be a valid integer."
 
-        if not data.get("windows_dump_path", "").strip():
-            return False, "Windows dump path cannot be empty."
-        if not data.get("container_dump_path", "").strip():
-            return False, "Container dump path cannot be empty."
+        # Dump paths may be left empty: they are detected from the container's
+        # folder mapping (see DockerManager.resolve_profile_paths).
 
         return True, ""
 
@@ -106,8 +104,8 @@ class ProfileManager:
             "username": "system",
             "password": "",
             "port": 1521,
-            "windows_dump_path": r"D:\Oracle12cData\dpdump",
-            "container_dump_path": "/opt/oracle/oradata/dpdump",
+            "windows_dump_path": "",
+            "container_dump_path": "",
             "docker_path": "docker",
             "last_backup": "",
             "last_restore": ""

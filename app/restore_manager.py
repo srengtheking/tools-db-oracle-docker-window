@@ -274,6 +274,13 @@ class RestoreManager:
         logger.info(f"Schemas found in dump: {', '.join(result)}")
         return result
 
+    def _resolve_paths(self, profile: Dict[str, Any]) -> Tuple[bool, Dict[str, Any], str]:
+        """Use the container's real folder mapping for the dump paths (works on any computer)."""
+        ok, resolved, msg = self.docker_mgr.resolve_profile_paths(profile)
+        if not ok:
+            return False, resolved, f"Dump folder mapping problem:\n{msg}"
+        return True, resolved, msg
+
     def build_impdp_command(
         self,
         profile: Dict[str, Any],
@@ -361,6 +368,10 @@ class RestoreManager:
         Execute impdp restore inside Docker container.
         Automatically handles decompressing .dmp.gz and .zip archives.
         """
+        paths_ok, profile, paths_msg = self._resolve_paths(profile)
+        if not paths_ok:
+            logger.error(paths_msg)
+            return False, paths_msg
         container = profile.get("container", "").strip()
         pwd = profile.get("password", "").strip()
         win_folder_str = profile.get("windows_dump_path", "").strip()
@@ -576,6 +587,10 @@ class RestoreManager:
         Validate a DMP dump file using Data Pump SQLFILE mode without altering database objects.
         Automatically handles .dmp.gz and .zip archives.
         """
+        paths_ok, profile, paths_msg = self._resolve_paths(profile)
+        if not paths_ok:
+            logger.error(paths_msg)
+            return False, {}, paths_msg
         container = profile.get("container", "").strip()
         user = profile.get("username", "system").strip()
         pwd = profile.get("password", "").strip()
@@ -709,11 +724,16 @@ class RestoreManager:
 
         Returns (success: bool, status_message: str, manual_impdp_command: str).
         """
+        if not target_container_path:
+            # Prefer the mapped folder; fall back to configured path if there is no mapping
+            _ok, resolved, _msg = self.docker_mgr.resolve_profile_paths(profile)
+            if _ok:
+                profile = resolved
         container = profile.get("container", "").strip()
         user = profile.get("username", "system").strip()
         pwd = profile.get("password", "").strip()
         svc = profile.get("service", "ORCL").strip()
-        ctr_dump_dir = (target_container_path or profile.get("container_dump_path", "/opt/oracle/oradata/dpdump")).strip()
+        ctr_dump_dir = (target_container_path or profile.get("container_dump_path") or "/opt/oracle/oradata/dpdump").strip()
 
         def _update_progress(status_text: str, percent: float):
             if progress_callback:
