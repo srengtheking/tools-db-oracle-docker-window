@@ -215,6 +215,65 @@ class RestoreManager:
 
         return ""
 
+    # Schemas that are never the "content" of a user export (they show up in grants etc.)
+    _SYSTEM_SCHEMAS = {
+        "SYS", "SYSTEM", "PUBLIC", "XDB", "MDSYS", "CTXSYS", "ORDSYS", "OUTLN", "DBSNMP",
+        "WMSYS", "OLAPSYS", "LBACSYS", "DVSYS", "AUDSYS", "GSMADMIN_INTERNAL", "APEX_PUBLIC_USER",
+    }
+
+    def detect_dump_schemas(self, profile: Dict[str, Any], dmp_filename: str) -> Optional[List[str]]:
+        """
+        List the schemas contained in a dump file, without changing the database.
+        Runs impdp in SQLFILE mode (metadata only) and parses the generated DDL.
+        Returns a sorted list of schema names, or None if detection failed.
+        """
+        container = profile.get("container", "").strip()
+        user = profile.get("username", "system").strip()
+        pwd = profile.get("password", "").strip()
+        svc = profile.get("service", "ORCL").strip()
+
+        dir_path = self.oracle_mgr.get_directory_path(profile, "DPDUMP")
+        if not dir_path:
+            logger.warning("Could not resolve DPDUMP directory path; skipping dump schema detection.")
+            return None
+
+        stem = re.sub(r"[^A-Za-z0-9_]", "_", Path(dmp_filename).stem)
+        sql_file = f"_SCHEMAS_{stem}.SQL"
+        log_file = f"_SCHEMAS_{stem}.LOG"
+        sql_path = f"{dir_path.rstrip('/')}/{sql_file}"
+        log_path = f"{dir_path.rstrip('/')}/{log_file}"
+
+        cmd = (
+            f"impdp {user}/{pwd}@{svc} DIRECTORY=DPDUMP DUMPFILE={dmp_filename} "
+            f"SQLFILE={sql_file} LOGFILE={log_file} >/dev/null 2>&1; "
+            f"cat '{sql_path}' 2>/dev/null; rm -f '{sql_path}' '{log_path}'"
+        )
+        logger.info(f"Detecting schemas inside {dmp_filename} (metadata only)...")
+        code, out, err = self.docker_mgr.run_docker_command(
+            ["exec", container, "bash", "-lc", cmd], timeout=900, password_to_mask=pwd
+        )
+        if code != 0 or not out:
+            logger.warning(f"Dump schema detection failed: {err or 'no output'}")
+            return None
+
+        schemas = set(re.findall(r'CREATE USER "([A-Z0-9_$#]+)"', out))
+        if not schemas:
+            # Exports made by the schema owner itself carry no CREATE USER: use object owners
+            schemas = set(re.findall(
+                r'CREATE (?:OR REPLACE )?(?:(?:NON)?EDITIONABLE )?(?:UNIQUE )?'
+                r'(?:TABLE|VIEW|SEQUENCE|PACKAGE|PROCEDURE|FUNCTION|TRIGGER|TYPE|SYNONYM|INDEX)'
+                r'(?: BODY)? "([A-Z0-9_$#]+)"\.',
+                out,
+            ))
+        schemas -= self._SYSTEM_SCHEMAS
+        if not schemas:
+            logger.warning("No schemas found in dump metadata.")
+            return None
+
+        result = sorted(schemas)
+        logger.info(f"Schemas found in dump: {', '.join(result)}")
+        return result
+
     def build_impdp_command(
         self,
         profile: Dict[str, Any],
@@ -377,28 +436,69 @@ class RestoreManager:
         if not dir_ok:
             return False, f"Oracle DIRECTORY setup failed: {dir_msg}"
 
-        # 5b. Handle optional Drop Schema CASCADE before restore & Ensure user exists
-        # When REMAP_SCHEMA is used (e.g. VBANX:CON_SYSTEM), target schemas to drop/create are the destination schemas (CON_SYSTEM),
-        # preserving the source schemas (VBANX).
-        target_schemas_to_manage: List[str] = []
-        if opts.get("remap_schema"):
-            for pair in opts["remap_schema"].split(","):
-                if ":" in pair:
-                    tgt = pair.split(":")[1].strip().upper()
-                    if tgt and tgt not in target_schemas_to_manage:
-                        target_schemas_to_manage.append(tgt)
-        elif opts.get("schemas"):
-            for s in opts["schemas"].split(","):
-                clean_s = s.strip().upper()
-                if clean_s and clean_s not in target_schemas_to_manage:
-                    target_schemas_to_manage.append(clean_s)
+        # 5b. Check the requested schemas against what the dump actually contains,
+        # BEFORE anything is dropped or created.
+        mode = str(opts.get("mode", "FULL")).upper()
+        remap_pairs: List[Tuple[str, str]] = []
+        for pair in (opts.get("remap_schema") or "").split(","):
+            if ":" in pair:
+                src, tgt = (p.strip().upper() for p in pair.split(":", 1))
+                if src and tgt:
+                    remap_pairs.append((src, tgt))
+        requested = [s.strip().upper() for s in (opts.get("schemas") or "").split(",") if s.strip()]
 
-        # If still empty, try extracting from DMP filename prefix if applicable
-        if not target_schemas_to_manage:
-            dmp_base = Path(effective_dmp_name).stem
-            match = re.match(r"^([a-zA-Z0-9_]+?)(?:_\d+.*|\d+.*)?$", dmp_base)
-            if match and len(match.group(1)) > 2:
-                target_schemas_to_manage.append(match.group(1).upper())
+        _update_progress("Reading schema list from dump file...", 70)
+        # Reuse a list the caller already read from this same file (plain .dmp only)
+        known = opts.get("dump_schemas")
+        if known and not was_extracted:
+            dump_schemas = [str(x).upper() for x in known]
+        else:
+            dump_schemas = self.detect_dump_schemas(profile, effective_dmp_name)
+
+        if dump_schemas is not None:
+            missing = []
+            if mode == "SCHEMA":
+                missing += [s for s in requested if s not in dump_schemas]
+            missing += [src for src, _ in remap_pairs if src not in dump_schemas and src not in missing]
+            if missing:
+                found = ", ".join(dump_schemas)
+                example_src = dump_schemas[0]
+                example_tgt = remap_pairs[0][1] if remap_pairs else (requested[0] if requested else example_src)
+                err = (
+                    f"Schema(s) {', '.join(missing)} not found in '{effective_dmp_name}'.\n"
+                    f"The dump contains: {found}\n\n"
+                    f"To restore it under its own name, set Old Schema = {example_src}.\n"
+                    f"To restore it under another name, set Old Schema = {example_src} "
+                    f"and New Schema = {example_tgt}.\n\n"
+                    f"Nothing was dropped or imported."
+                )
+                logger.error(err.replace("\n\n", " ").replace("\n", " "))
+                self._cleanup_extracted(was_extracted, target_dmp)
+                _update_progress("Restore cancelled: schema not in dump.", 100)
+                return False, err
+
+        # Schemas in the database that the import will write to (after REMAP_SCHEMA)
+        remap_map = dict(remap_pairs)
+        if mode == "SCHEMA" and requested:
+            source_schemas = requested
+        elif remap_pairs:
+            source_schemas = [src for src, _ in remap_pairs]
+        else:
+            source_schemas = list(dump_schemas or [])
+        target_schemas_to_manage: List[str] = []
+        for src in source_schemas:
+            tgt = remap_map.get(src, src)
+            if tgt not in target_schemas_to_manage:
+                target_schemas_to_manage.append(tgt)
+
+        if opts.get("drop_schema_before_restore") and dump_schemas is None:
+            err = (
+                "Could not read the schema list from the dump file, so 'Drop schema before restore' "
+                "was cancelled to avoid dropping the wrong schema. Nothing was dropped or imported."
+            )
+            logger.error(err)
+            self._cleanup_extracted(was_extracted, target_dmp)
+            return False, err
 
         if opts.get("drop_schema_before_restore"):
             for usr in target_schemas_to_manage:
@@ -424,12 +524,7 @@ class RestoreManager:
         )
 
         # Clean up temporary decompressed DMP if we extracted it from archive
-        if was_extracted:
-            try:
-                target_dmp.unlink()
-                logger.info(f"Cleaned up temporary extracted file: {target_dmp.name}")
-            except Exception:
-                pass
+        self._cleanup_extracted(was_extracted, target_dmp)
 
         # Check outcome
         has_fatal = bool(re.search(r"Job \".*\" stopped due to fatal error", full_output, re.IGNORECASE))
@@ -457,6 +552,17 @@ class RestoreManager:
             logger.error(err)
             _update_progress("Restore failed.", 100)
             return False, err
+
+    @staticmethod
+    def _cleanup_extracted(was_extracted: bool, target_dmp: Path):
+        """Delete a DMP that was temporarily extracted from a .gz/.zip archive."""
+        if not was_extracted:
+            return
+        try:
+            target_dmp.unlink()
+            logger.info(f"Cleaned up temporary extracted file: {target_dmp.name}")
+        except Exception:
+            pass
 
     def validate_dump_file(
         self,
@@ -604,6 +710,9 @@ class RestoreManager:
         Returns (success: bool, status_message: str, manual_impdp_command: str).
         """
         container = profile.get("container", "").strip()
+        user = profile.get("username", "system").strip()
+        pwd = profile.get("password", "").strip()
+        svc = profile.get("service", "ORCL").strip()
         ctr_dump_dir = (target_container_path or profile.get("container_dump_path", "/opt/oracle/oradata/dpdump")).strip()
 
         def _update_progress(status_text: str, percent: float):
@@ -661,10 +770,6 @@ class RestoreManager:
             )
         except Exception:
             pass
-
-        user = profile.get("username", "system").strip()
-        pwd = profile.get("password", "").strip()
-        svc = profile.get("service", "ORCL").strip()
 
         manual_cmd = (
             f"docker exec -it {container} bash -c "

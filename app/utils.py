@@ -51,9 +51,17 @@ def mask_password(text: str, password: Optional[str] = None) -> str:
         suffix = match.group(3) or ""
         return f"{user}/********{suffix}"
 
-    # Match user/pass[@conn] or user/pass [as sysdba]
+    # Match user/pass@conn. The @service part is required so that ordinary text
+    # such as "1/6 Verifying" or "/opt/oracle/oradata" is not masked.
     text = re.sub(
-        r"([a-zA-Z0-9_\$#]+)/([^@\s\"'\\]+)(@[a-zA-Z0-9_\.\-\:\/]+)?",
+        r"(?<![/\w])([a-zA-Z][a-zA-Z0-9_\$#]*)/([^@\s\"'\\/]+)(@[a-zA-Z0-9_\.\-\:\/]+)",
+        _sub_conn,
+        text,
+        flags=re.IGNORECASE,
+    )
+    # Match user/pass as sysdba (no service)
+    text = re.sub(
+        r"(?<![/\w])([a-zA-Z][a-zA-Z0-9_\$#]*)/([^@\s\"'\\/]+)(\s+as\s+sys\w+)",
         _sub_conn,
         text,
         flags=re.IGNORECASE,
