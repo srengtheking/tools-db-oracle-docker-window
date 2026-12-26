@@ -1,7 +1,7 @@
-"""
-Oracle Docker DB Tool
-A Windows desktop application for managing Oracle Database operations via Docker.
-"""
+"""TUFU DB Tools - Oracle Management Studio (Oracle in Docker, on Windows)."""
 
-__version__ = "1.0.0"
-__author__ = "Oracle DB Tool Team"
+__version__ = "2.0.0-beta.1"
+__author__ = "TUFU-DEV"
+APP_NAME = "TUFU DB Tools"
+APP_SUBTITLE = "Oracle Management Studio"
+BRAND = "TUFU-DEV"

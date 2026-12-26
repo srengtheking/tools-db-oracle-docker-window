@@ -6,8 +6,9 @@ and manage Oracle DIRECTORY objects for Data Pump.
 
 import re
 from typing import Dict, Any, Tuple, Optional
-from app.docker_manager import DockerManager
+from app.docker_manager import DockerManager, connect_string
 from app.logger import logger
+from app.security.validate import generate_password, ident, oracle_password
 
 
 class OracleManager:
@@ -18,18 +19,12 @@ class OracleManager:
     def __init__(self, docker_manager: DockerManager):
         self.docker_mgr = docker_manager
 
-    def _build_conn_string(self, profile: Dict[str, Any]) -> str:
-        """Construct username/password@service connection string."""
-        user = profile.get("username", "system").strip()
-        pwd = profile.get("password", "").strip()
-        svc = profile.get("service", "ORCL").strip()
-        return f"{user}/{pwd}@{svc}"
-
     def run_sqlplus_command(
         self,
         profile: Dict[str, Any],
         sql_statement: str,
-        as_sysdba: bool = False
+        as_sysdba: bool = False,
+        timeout: int = 45
     ) -> Tuple[int, str, str]:
         """
         Execute a SQL statement inside the container via sqlplus using direct stdin piping.
@@ -39,22 +34,30 @@ class OracleManager:
         if not container:
             return -1, "", "Container name is empty."
 
-        conn_str = self._build_conn_string(profile)
+        try:
+            conn_str = connect_string(profile)
+        except ValueError as e:
+            return -1, "", str(e)
         if as_sysdba:
             conn_str += " as sysdba"
 
+        # CONNECT goes through stdin so the password is not visible in any process list.
         formatted_sql = f"""
+SET DEFINE OFF
 SET PAGESIZE 500
 SET LINESIZE 500
 SET FEEDBACK OFF
+WHENEVER SQLERROR EXIT 1
+CONNECT {conn_str}
+WHENEVER SQLERROR CONTINUE
 {sql_statement.strip()}
 EXIT;
 """
         code, stdout, stderr = self.docker_mgr.execute_in_container_pipe(
             container_name=container,
-            command_args=["sqlplus", "-s", "-L", conn_str],
+            command_args=["bash", "-lc", "exec sqlplus -s /nolog"],
             stdin_text=formatted_sql,
-            timeout=45,
+            timeout=timeout,
             password_to_mask=profile.get("password")
         )
 
@@ -168,8 +171,8 @@ EXIT;
             )
             logger.error(msg)
             return False, msg
-        username = profile.get("username", "system").strip().upper()
-        dir_name = directory_name.strip().upper()
+        username = ident(profile.get("username", "system"), "username")
+        dir_name = ident(directory_name, "directory name")
         safe_path = container_dump_path.replace("'", "''")
 
         # The primary directory (DPDUMP) is required: impdp/expdp reference it.
@@ -259,15 +262,48 @@ END;
                 return line[len("DIRPATH="):].strip() or None
         return None
 
-    def ensure_user_exists(self, profile: Dict[str, Any], username: str) -> Tuple[bool, str]:
+    def stop_datapump_job(self, profile: Dict[str, Any], job_name: str) -> Tuple[bool, str]:
+        """Stop a running Data Pump job inside the database and drop its master table."""
+        job, owner = ident(job_name, "job name"), ident(profile.get("username", "system"), "username")
+        code, out, err = self.run_sqlplus_command(profile, f"""
+DECLARE h NUMBER;
+BEGIN
+  h := DBMS_DATAPUMP.ATTACH('{job}', '{owner}');
+  DBMS_DATAPUMP.STOP_JOB(h, 1, 0);
+END;
+/
+""", timeout=60)
+        return code == 0 and not err, err or out
+
+    def user_exists(self, profile: Dict[str, Any], username: str) -> Optional[bool]:
+        """True/False, or None when the check itself failed."""
+        user = ident(username, "username")
+        code, out, err = self.run_sqlplus_command(
+            profile, f"SET HEADING OFF\nSELECT 'USERCOUNT=' || COUNT(*) FROM all_users WHERE username = '{user}';")
+        m = re.search(r"USERCOUNT=(\d+)", out or "")
+        return None if (code != 0 or err or not m) else m.group(1) != "0"
+
+    def ensure_user_exists(self, profile: Dict[str, Any], username: str,
+                           password: str = "", grant_dba: bool = False) -> Tuple[bool, str]:
         """
         Verify and pre-create schema user in Oracle if it doesn't already exist.
         Handles multitenant CDB$ROOT container local users via _ORACLE_SCRIPT=true.
+
+        A new user gets the given password (a random one if empty) and only CONNECT, RESOURCE and
+        tablespace quota. DBA is granted only when grant_dba is set.
         """
         if not username or username.upper() in ["SYSTEM", "SYS"]:
             return True, "Default administrative user exists."
 
-        clean_user = username.strip().upper()
+        clean_user = ident(username, "username")
+        exists = self.user_exists(profile, clean_user)
+        if exists:
+            return True, f"Schema user '{clean_user}' already exists."
+        random_password = not password
+        password = oracle_password(password or generate_password())
+        logger.register_secret(password)
+        roles = "CONNECT, RESOURCE, DBA, UNLIMITED TABLESPACE" if grant_dba else "CONNECT, RESOURCE, UNLIMITED TABLESPACE"
+        pwd_sql = password.replace("'", "''")
         sql = f"""
 DECLARE
   v_cnt NUMBER;
@@ -282,8 +318,8 @@ BEGIN
   END;
   SELECT COUNT(*) INTO v_cnt FROM all_users WHERE username = '{clean_user}';
   IF v_cnt = 0 THEN
-    EXECUTE IMMEDIATE 'CREATE USER {clean_user} IDENTIFIED BY 123 DEFAULT TABLESPACE USERS TEMPORARY TABLESPACE TEMP';
-    EXECUTE IMMEDIATE 'GRANT CONNECT, RESOURCE, DBA, UNLIMITED TABLESPACE TO {clean_user}';
+    EXECUTE IMMEDIATE 'CREATE USER {clean_user} IDENTIFIED BY "{pwd_sql}" DEFAULT TABLESPACE USERS TEMPORARY TABLESPACE TEMP';
+    EXECUTE IMMEDIATE 'GRANT {roles} TO {clean_user}';
   END IF;
 END;
 /
@@ -295,7 +331,9 @@ END;
             return False, err or out
 
         logger.success(f"Schema user '{clean_user}' is ready.")
-        return True, f"Schema user '{clean_user}' verified."
+        note = (" with a random password - set your own in Users and Schemas before logging in"
+                if random_password else " with the password you gave")
+        return True, f"Schema user '{clean_user}' was created{note}{', with the DBA role' if grant_dba else ', without the DBA role'}."
 
     def drop_schema_cascade(self, profile: Dict[str, Any], username: str) -> Tuple[bool, str]:
         """
@@ -304,7 +342,7 @@ END;
         if not username or username.upper() in ["SYSTEM", "SYS", "PUBLIC", "OUTLN", "CTXSYS", "MDSYS", "DVSYS"]:
             return False, f"Cannot drop critical system schema '{username}'."
 
-        clean_user = username.strip().upper()
+        clean_user = ident(username, "username")
         sql = f"""
 DECLARE
   v_cnt NUMBER;

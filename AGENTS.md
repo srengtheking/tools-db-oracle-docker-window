@@ -1,0 +1,43 @@
+# Instructions for coding agents
+
+TUFU DB Tools: a Windows desktop application for Oracle databases in Docker. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first and [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for what is proven and what is not.
+
+## Commands
+
+- Run: `python main.py`
+- Tests: `python -m unittest discover -s tests`
+- Build: `build.bat` in the root folder (`build.bat nopause` in scripts). Never a manual PyInstaller command
+- Live test on a throwaway database: [docs/TESTING.md](docs/TESTING.md)
+
+## Security rules
+
+- Never show unmasked passwords in GUI logs, command previews or log files. Call `logger.register_secret()` for every password.
+- Never put a password in a command line, `config.json`, a template, an export or Git. Use standard input and `ctx.config`.
+- Never put user input into SQL or a shell without `app/security/validate.py`. Use bind variables. Call Docker with argument lists only.
+- New containers listen on `127.0.0.1` unless the user chooses otherwise.
+
+## Data protection rules
+
+- Never create a database in storage that is not empty.
+- Removing a container must never remove volumes or folders, and must never use force.
+- Dropping, truncating or replacing needs a confirmation that names the target; losing a schema or database needs the typed name.
+- Never grant DBA, drop a schema, change a character set, or delete archive logs and datafiles on your own.
+- Retention may only delete files that match the schedule's own prefix, and only after a successful backup.
+- Never repeat a refused password automatically.
+
+## Conventions
+
+- No Docker or SQL logic in `app/ui`. No Qt in `app/services`, `app/core`, `app/security`.
+- Nothing slow on the UI thread: `Page.run` or `ctx.jobs.submit`.
+- Colours only from `theme.C`; new buttons through `button()`; tables through `DataTable`.
+- Show a percentage only if it was measured. Say "unknown" when something could not be read.
+- Error messages say what happened and what to do next, in simple English.
+- Text in `t("...")` can be translated in `app/ui/i18n.py`.
+
+## Keep what works
+
+- The `*_manager.py` files are the version 1 engine and still do every backup and restore. Extend them; do not rewrite them.
+- `python main.py --classic` must keep starting. The version 1 `config.json` must stay importable and must not be modified.
+- After changing the engine, run the live test. Unit tests cannot prove Data Pump behaviour.
+- After adding a dependency, build the EXE: its hidden start finds modules that PyInstaller missed.
+- Do not call something finished unless it was tested. Update PROJECT_STATUS.md with how it was tested.

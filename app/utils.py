@@ -51,6 +51,12 @@ def mask_password(text: str, password: Optional[str] = None) -> str:
         suffix = match.group(3) or ""
         return f"{user}/********{suffix}"
 
+    # Quoted password: user/"p@ss"@service
+    text = re.sub(r'(?<![/\w])([a-zA-Z][\w$#]*)/"[^"\r\n]*"', r"\1/********", text)
+
+    # Printed by the official Oracle image while it creates a database
+    text = re.sub(r"(ORACLE PASSWORD FOR [^:\r\n]*:\s*)\S+", r"\1********", text, flags=re.IGNORECASE)
+
     # Match user/pass@conn. The @service part is required so that ordinary text
     # such as "1/6 Verifying" or "/opt/oracle/oradata" is not masked.
     text = re.sub(
@@ -69,7 +75,7 @@ def mask_password(text: str, password: Optional[str] = None) -> str:
 
     # Match IDENTIFIED BY <pwd>
     text = re.sub(
-        r"(IDENTIFIED\s+BY\s+)(['\"]?[^;\s\"']+['\"]?)",
+        r"(IDENTIFIED\s+BY\s+)(\"[^\"]*\"|'[^']*'|[^;\s\"']+)",
         r"\1********",
         text,
         flags=re.IGNORECASE,
@@ -77,7 +83,7 @@ def mask_password(text: str, password: Optional[str] = None) -> str:
 
     # Match password=<pwd> or ORACLE_PWD=<pwd>
     text = re.sub(
-        r"((?:password|oracle_pwd)\s*=\s*)(['\"]?[^\s\"']+['\"]?)",
+        r"((?:password|passwd|oracle_pwd)\s*=\s*)(['\"]?[^\s\"']+['\"]?)",
         r"\1********",
         text,
         flags=re.IGNORECASE,
@@ -94,6 +100,15 @@ def mask_password(text: str, password: Optional[str] = None) -> str:
 
     return text
 
+
+
+def oracle_errors(output: str, limit: int = 3) -> str:
+    """The first Oracle error lines of a tool's output, so a failure message says what is wrong."""
+    seen = []
+    for line in re.findall(r"^\s*((?:ORA|UDE|UDI|LRM|SP2)-\d{4,5}: .+)$", output or "", re.M):
+        if line.strip() not in seen:
+            seen.append(line.strip()[:300])
+    return "\n".join(seen[:limit])
 
 
 def format_bytes(size_bytes: Union[int, float]) -> str:

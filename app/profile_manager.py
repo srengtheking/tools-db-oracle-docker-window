@@ -54,8 +54,8 @@ class ProfileManager:
 
     def validate_profile_data(self, data: Dict[str, Any]) -> tuple[bool, str]:
         """Validate profile attributes."""
-        if not data.get("container", "").strip():
-            return False, "Docker container name cannot be empty."
+        if not data.get("container", "").strip() and not data.get("host", "").strip():
+            return False, "Enter a Docker container name, or a host for a remote database."
         if not data.get("service", "").strip():
             return False, "Oracle service name cannot be empty."
         if not data.get("username", "").strip():

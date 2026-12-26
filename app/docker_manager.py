@@ -13,7 +13,20 @@ import threading
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple, Callable
 from app.logger import logger
+from app.security.validate import ident
 from app.utils import mask_password, sanitize_windows_path
+
+
+def connect_string(profile: Dict[str, Any]) -> str:
+    """user/"password"@service for SQL*Plus and Data Pump inside the container."""
+    user = ident(profile.get("username") or "system", "username")
+    pwd = profile.get("password", "")
+    service = (profile.get("service") or "ORCL").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_.$#:/-]+", service):
+        raise ValueError(f"'{service}' is not a valid Oracle service name.")
+    if re.search(r'["\r\n\x00]', pwd):
+        raise ValueError('The Oracle password cannot contain " or line breaks.')
+    return f'{user}/"{pwd}"@{service}'
 
 
 class DockerManager:
@@ -252,7 +265,7 @@ class DockerManager:
             ctr_probe = f"{container_path.rstrip('/')}/{probe}"
             code, out, err = self.run_docker_command(
                 ["exec", container_name, "sh", "-c",
-                 f"test -f '{ctr_probe}' && echo SEEN; test -w '{container_path}' && echo WRITABLE"],
+                 'test -f "$1" && echo SEEN; test -w "$2" && echo WRITABLE', "sh", ctr_probe, container_path],
                 timeout=20,
             )
         finally:
@@ -270,7 +283,7 @@ class DockerManager:
             # Make the shared folder writable for the oracle user inside the container
             self.run_docker_command(["exec", "-u", "0", container_name, "chmod", "777", container_path], timeout=15)
             code, out, err = self.run_docker_command(
-                ["exec", container_name, "sh", "-c", f"test -w '{container_path}' && echo WRITABLE"], timeout=15
+                ["exec", container_name, "sh", "-c", 'test -w "$1" && echo WRITABLE', "sh", container_path], timeout=15
             )
             if "WRITABLE" not in out:
                 return False, f"Folder '{container_path}' is not writable inside container '{container_name}'."
@@ -457,6 +470,80 @@ class DockerManager:
                 output_callback(err)
             return -2, err
 
+    # The parameter file is read from stdin into a private temp file inside the container, so the
+    # password never appears in a process list and no user text is ever interpreted by a shell.
+    _DATAPUMP_SCRIPT = (
+        'umask 077; f=$(mktemp) || exit 90; trap \'rm -f "$f"\' EXIT; '
+        'cat > "$f"; "$1" parfile="$f" 2>&1'
+    )
+
+    def run_datapump(
+        self,
+        container_name: str,
+        tool: str,
+        profile: Dict[str, Any],
+        params: List[str],
+        output_callback: Optional[Callable[[str], None]] = None,
+        stop_event: Optional[threading.Event] = None,
+        on_stop: Optional[Callable[[], None]] = None,
+    ) -> Tuple[int, str]:
+        """
+        Run expdp/impdp in the container with a parameter file. Returns (exit_code, masked output).
+        on_stop is called once when stop_event is set, to stop the job inside the database.
+        """
+        if tool not in ("expdp", "impdp"):
+            raise ValueError(f"Unknown Data Pump tool: {tool}")
+        for line in params:
+            if "\n" in line or "\r" in line:
+                raise ValueError("Data Pump parameters cannot contain line breaks.")
+        pwd = profile.get("password", "")
+        parfile = "\n".join([f"USERID={connect_string(profile)}"] + params) + "\n"
+        cmd = [self.docker_path, "exec", "-i", container_name, "bash", "-lc",
+               self._DATAPUMP_SCRIPT, "datapump", tool]
+        logger.info(f"{tool} in '{container_name}': " + mask_password("  ".join(params), pwd))
+
+        lines: List[str] = []
+        try:
+            process = subprocess.Popen(
+                cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, encoding="utf-8", errors="replace", bufsize=1,
+                creationflags=self._get_subprocess_flags())
+        except OSError as e:
+            return -1, f"Cannot run Docker: {e}"
+
+        finished = threading.Event()
+
+        def _watch():
+            while not finished.wait(0.3):
+                if stop_event is not None and stop_event.is_set():
+                    logger.warning("Stopping the Data Pump job...")
+                    if on_stop:
+                        try:
+                            on_stop()
+                        except Exception as e:
+                            logger.error(f"Could not stop the Data Pump job in the database: {e}")
+                    if not finished.wait(30):
+                        process.terminate()
+                    return
+
+        threading.Thread(target=_watch, daemon=True).start()
+        try:
+            process.stdin.write(parfile)
+            process.stdin.close()
+            for line in iter(process.stdout.readline, ""):
+                clean = mask_password(line.rstrip("\r\n"), pwd)
+                if clean:
+                    lines.append(clean)
+                    (output_callback or logger.info)(clean)
+            process.stdout.close()
+            process.wait()
+        except OSError as e:
+            lines.append(f"Lost contact with Docker: {e}")
+            process.kill()
+        finally:
+            finished.set()
+        return (process.returncode if process.returncode is not None else -2), "\n".join(lines)
+
     def execute_in_container_pipe(
         self,
         container_name: str,
@@ -531,7 +618,8 @@ class DockerManager:
         # 1. Pre-create target directory and remove existing file with root privileges (UID 0)
         try:
             self.run_docker_command(
-                ["exec", "-u", "0", container_name, "sh", "-c", f"mkdir -p '{target_dir}' && chmod 777 '{target_dir}' && rm -f '{target_file}'"],
+                ["exec", "-u", "0", container_name, "sh", "-c",
+                 'mkdir -p "$1" && chmod 777 "$1" && rm -f "$2"', "sh", target_dir, target_file],
                 timeout=15
             )
         except Exception:
@@ -565,7 +653,7 @@ class DockerManager:
         try:
             cmd = [
                 self.docker_path, "exec", "-i", "-u", "0", container_name,
-                "sh", "-c", f"cat > '{target_file}' && chmod 777 '{target_file}'"
+                "sh", "-c", 'cat > "$1" && chmod 777 "$1"', "sh", target_file
             ]
 
             with open(clean_win_path, "rb") as f_src:

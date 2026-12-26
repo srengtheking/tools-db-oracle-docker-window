@@ -8,7 +8,9 @@ import threading
 import datetime
 from pathlib import Path
 from typing import Callable, List, Optional
-from app.utils import mask_password, get_base_dir
+from collections import deque
+from app.core.paths import log_dir
+from app.utils import mask_password
 
 
 class Logger:
@@ -32,10 +34,11 @@ class Logger:
             return
         self._initialized = True
         self._listeners: List[Callable[[str, str], None]] = []
-        self._history: List[tuple[str, str, str]] = []  # (timestamp_str, level, message)
+        self._history: deque = deque(maxlen=10000)  # (timestamp_str, level, message)
         self._history_lock = threading.Lock()
-        self._log_dir = get_base_dir() / "logs"
+        self._log_dir = log_dir()
         self._current_password: Optional[str] = None
+        self._secrets: set = set()
 
         try:
             self._log_dir.mkdir(parents=True, exist_ok=True)
@@ -45,6 +48,19 @@ class Logger:
     def set_active_password(self, password: Optional[str]):
         """Set the active password to ensure it is always masked in logs."""
         self._current_password = password
+        self.register_secret(password)
+
+    def register_secret(self, secret: Optional[str]):
+        """Mask this value in every log line from now on."""
+        if secret and len(secret) >= 3:
+            self._secrets.add(secret)
+
+    def scrub(self, text: str) -> str:
+        """Remove every known password from the text."""
+        text = mask_password(str(text), self._current_password)
+        for secret in sorted(self._secrets, key=len, reverse=True):
+            text = mask_password(text, secret)
+        return text
 
     def subscribe(self, callback: Callable[[str, str], None]):
         """Register a callback (message: str, level: str) -> None for GUI updates."""
@@ -68,7 +84,7 @@ class Logger:
         date_str = now.strftime("%Y-%m-%d")
 
         # Mask passwords
-        sanitized_msg = mask_password(str(message), self._current_password)
+        sanitized_msg = self.scrub(message)
         formatted_entry = f"[{timestamp}] [{level.upper()}] {sanitized_msg}"
 
         with self._history_lock:
@@ -98,7 +114,9 @@ class Logger:
         self.log(message, "ERROR")
 
     def debug(self, message: str):
-        self.log(message, "DEBUG")
+        # Every Docker call: useful when troubleshooting, noise otherwise
+        if os.environ.get("TUFU_DEBUG"):
+            self.log(message, "DEBUG")
 
     def _write_to_file(self, date_str: str, formatted_entry: str):
         try:

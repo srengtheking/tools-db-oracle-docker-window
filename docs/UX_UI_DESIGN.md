@@ -1,0 +1,11 @@
+# Interface design
+
+- **Colours**: dark navy (background `#0B1120`, sidebar `#101929`, cards `#152136`, primary `#2563EB`, accent `#60A5FA`, text `#F1F5F9`, secondary `#94A3B8`, borders `#334155`, warning `#F59E0B`, error `#EF4444`) and a light theme. All in `app/ui/theme.py`; pages never use fixed colours.
+- **State is always written, never colour only** (for example "running", "fail").
+- **Every page**: title, one line that explains it, actions at the top right, empty states that say what to do next.
+- **Dangerous actions**: a plain confirmation that names the target; for data loss, the user types the object's name. SQL that changes the database is shown before it runs.
+- **Progress** is shown as a percentage only when it is real (Oracle's DBCA, file copies). Otherwise the bar only shows activity.
+- **Production** connections have a red border in the header.
+- **Low resources**: pages are created when first opened, monitors stop when hidden, lists are loaded in pages.
+- **Keyboard**: Ctrl+1 to Ctrl+6 pages, F6 refresh, Ctrl+B sidebar, Ctrl+Enter run statement, F5 run script.
+- **Languages**: English and Khmer. Khmer covers the navigation and common words only and needs a review by a native speaker.

@@ -4,16 +4,18 @@ Handles pre-flight checks, expdp command construction, directory setup,
 streaming execution, compression (Oracle Native / GZIP / ZIP), and post-backup validation.
 """
 
+import datetime
 import os
 import re
 import threading
 from pathlib import Path
-from typing import Dict, Any, Tuple, Optional, Callable
+from typing import Dict, Any, List, Tuple, Optional, Callable
 from app.docker_manager import DockerManager
 from app.oracle_manager import OracleManager
 from app.config_manager import ConfigManager
 from app.logger import logger
-from app.utils import generate_backup_filename, format_bytes, format_timestamp, sanitize_windows_path
+from app.security.validate import file_name, ident
+from app.utils import oracle_errors, generate_backup_filename, format_bytes, format_timestamp, sanitize_windows_path
 
 
 class BackupManager:
@@ -31,6 +33,59 @@ class BackupManager:
         self.oracle_mgr = oracle_manager
         self.config_mgr = config_manager
 
+    @staticmethod
+    def build_expdp_params(dmp_file: str, log_file: str, backup_type: str = "FULL", target: str = "",
+                           compress_format: str = "", extra: Optional[Dict[str, Any]] = None) -> List[str]:
+        """
+        Data Pump export parameters, one per line of the parameter file (credentials excluded).
+        extra: content, parallel, filesize, consistent, include, exclude, version, job_name
+        """
+        x = extra or {}
+        split = bool(x.get("filesize")) or int(x.get("parallel") or 1) > 1
+        dump = re.sub(r"\.DMP$", "_%U.DMP", dmp_file, flags=re.I) if split else dmp_file
+        params = ["DIRECTORY=DPDUMP", f"DUMPFILE={file_name(dump)}", f"LOGFILE={file_name(log_file)}"]
+        names = [n.strip() for n in target.split(",") if n.strip()]
+        if backup_type == "SCHEMA":
+            if not names:
+                raise ValueError("Choose at least one schema to back up.")
+            params.append("SCHEMAS=" + ",".join(ident(n, "schema name") for n in names))
+        elif backup_type == "TABLES":
+            if not names:
+                raise ValueError("Choose at least one table to back up.")
+            params.append("TABLES=" + ",".join(
+                ".".join(ident(part, "table name") for part in n.split(".", 1)) for n in names))
+        else:
+            params.append("FULL=YES")
+        if compress_format == "ORACLE_NATIVE":
+            params.append("COMPRESSION=ALL")
+        elif compress_format == "METADATA_ONLY":
+            params.append("COMPRESSION=METADATA_ONLY")
+        content = (x.get("content") or "ALL").upper()
+        if content not in ("ALL", "DATA_ONLY", "METADATA_ONLY"):
+            raise ValueError(f"Unknown content option '{content}'.")
+        if content != "ALL":
+            params.append(f"CONTENT={content}")
+        if int(x.get("parallel") or 1) > 1:
+            params.append(f"PARALLEL={int(x['parallel'])}")
+        if x.get("filesize"):
+            if not re.fullmatch(r"\d+[KMGT]?B?", str(x["filesize"]).upper()):
+                raise ValueError("File size must look like 2G or 500M.")
+            params.append(f"FILESIZE={str(x['filesize']).upper()}")
+        if x.get("consistent"):
+            params.append("FLASHBACK_TIME=SYSTIMESTAMP")
+        if x.get("version"):
+            if not re.fullmatch(r"[\d.]+|COMPATIBLE|LATEST", str(x["version"]).upper()):
+                raise ValueError("VERSION must look like 12.2.")
+            params.append(f"VERSION={x['version']}")
+        for key in ("include", "exclude"):
+            for item in filter(None, (i.strip() for i in (x.get(key) or "").split(";"))):
+                if "\n" in item or "\r" in item:
+                    raise ValueError("Filters cannot contain line breaks.")
+                params.append(f"{key.upper()}={item}")
+        if x.get("job_name"):
+            params.append(f"JOB_NAME={ident(x['job_name'], 'job name')}")
+        return params
+
     def execute_backup(
         self,
         profile: Dict[str, Any],
@@ -41,16 +96,15 @@ class BackupManager:
         custom_target: str = "",     # schema names or table names
         custom_prefix: str = "ORACLE_BACKUP",
         compress: bool = True,
-        compress_format: str = "GZIP"  # GZIP, ZIP, ORACLE_NATIVE, METADATA_ONLY
+        compress_format: str = "GZIP",  # GZIP, ZIP, ORACLE_NATIVE, METADATA_ONLY
+        extra: Optional[Dict[str, Any]] = None,  # see build_expdp_params
+        profile_name: str = ""
     ) -> Tuple[bool, str, Optional[Path]]:
         """
         Run Oracle expdp backup with optional compression.
         Returns (success: bool, message: str, generated_dmp_path: Optional[Path]).
         """
         container = profile.get("container", "").strip()
-        user = profile.get("username", "system").strip()
-        pwd = profile.get("password", "").strip()
-        svc = profile.get("service", "ORCL").strip()
         win_folder_str = profile.get("windows_dump_path", "").strip()
         ctr_dump_path = (profile.get("container_dump_path") or "/opt/oracle/oradata/dpdump").strip()
 
@@ -104,54 +158,36 @@ class BackupManager:
         dmp_file, log_file = generate_backup_filename(custom_prefix)
         _update_progress(f"6/6 Starting expdp backup -> {dmp_file}...", 70)
 
-        # Build expdp parameter arguments
-        expdp_args = [
-            f"{user}/{pwd}@{svc}",
-            "DIRECTORY=DPDUMP",
-            f"DUMPFILE={dmp_file}",
-            f"LOGFILE={log_file}"
-        ]
+        x = dict(extra or {})
+        x.setdefault("job_name", f"TUFU_EXP_{datetime.datetime.now():%H%M%S}_{os.getpid() % 10000}")
+        native = compress_format if compress and compress_format in ("ORACLE_NATIVE", "METADATA_ONLY") else ""
+        try:
+            params = self.build_expdp_params(dmp_file, log_file, backup_type, custom_target, native, x)
+        except ValueError as e:
+            return False, str(e), None
 
-        if backup_type == "SCHEMA" and custom_target.strip():
-            expdp_args.append(f"SCHEMAS={custom_target.strip()}")
-        elif backup_type == "TABLES" and custom_target.strip():
-            expdp_args.append(f"TABLES={custom_target.strip()}")
-        else:
-            expdp_args.append("FULL=YES")
-
-        # Native Oracle COMPRESSION parameter if selected
-        if compress and compress_format == "ORACLE_NATIVE":
-            expdp_args.append("COMPRESSION=ALL")
-        elif compress and compress_format == "METADATA_ONLY":
-            expdp_args.append("COMPRESSION=METADATA_ONLY")
-
-        expdp_cmd = f"expdp {' '.join(expdp_args)}"
+        def _run(run_params):
+            return self.docker_mgr.run_datapump(
+                container, "expdp", profile, run_params, output_callback, stop_event,
+                on_stop=lambda: self.oracle_mgr.stop_datapump_job(profile, x["job_name"]))
 
         logger.info(f"Starting Data Pump Export: {dmp_file}")
+        exit_code, full_output = _run(params)
 
-        # Stream expdp execution inside container
-        exit_code, full_output = self.docker_mgr.execute_in_container_stream(
-            container_name=container,
-            command_str=expdp_cmd,
-            output_callback=output_callback,
-            stop_event=stop_event,
-            password_to_mask=pwd
-        )
-
-        # Handle Oracle Standard Edition license limitation (ORA-00439) with smart auto-fallback
+        # Standard Edition has no native compression (ORA-00439): retry without it, then GZIP the file
         if "ORA-00439" in full_output and compress_format == "ORACLE_NATIVE":
-            logger.warning("Oracle Standard Edition does not support native COMPRESSION=ALL (ORA-00439). Retrying with universal GZIP compression...")
-            _update_progress("Standard Edition detected (ORA-00439). Auto-switching to GZIP compression...", 72)
-            fallback_args = [a for a in expdp_args if not a.startswith("COMPRESSION=")]
-            fallback_cmd = f"expdp {' '.join(fallback_args)}"
-            exit_code, full_output = self.docker_mgr.execute_in_container_stream(
-                container_name=container,
-                command_str=fallback_cmd,
-                output_callback=output_callback,
-                stop_event=stop_event,
-                password_to_mask=pwd
-            )
+            _update_progress("Standard Edition detected (ORA-00439). Switching to GZIP compression...", 72)
+            exit_code, full_output = _run([p for p in params if not p.startswith("COMPRESSION=")])
             compress_format = "GZIP"
+
+        if stop_event is not None and stop_event.is_set():
+            return False, "Backup cancelled. An incomplete dump file may remain in the folder.", None
+
+        # With %U the first piece is _01; the others sit next to it
+        if any("_%U." in p for p in params):
+            dmp_file = re.sub(r"\.DMP$", "_01.DMP", dmp_file, flags=re.I)
+            if compress_format in ("GZIP", "ZIP"):
+                compress = False  # a multi-part set must stay together as plain files
 
         # Inspect Data Pump output for success or fatal errors
         # expdp return codes: 0 = success, 5 = completed with warnings
@@ -186,11 +222,10 @@ class BackupManager:
                         final_filename = zip_path.name
                         savings_note = f"\nCompression: {savings_str}"
 
-            import datetime
             now_formatted = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             
             # Update last_backup in profile
-            active_profile_name = self.config_mgr.get_active_profile_name()
+            active_profile_name = profile_name or self.config_mgr.get_active_profile_name()
             self.config_mgr.update_timestamp(active_profile_name, "last_backup", now_formatted)
 
             final_size_str = format_bytes(final_file_path.stat().st_size) if final_file_path.exists() else file_size_str
@@ -207,7 +242,7 @@ class BackupManager:
         else:
             err_msg = (
                 f"Backup failed or encountered errors (Exit Code: {exit_code}).\n"
-                f"Please review the logs for detailed Data Pump error codes."
+                + (oracle_errors(full_output) or "Please review the logs for detailed Data Pump error codes.")
             )
             logger.error(err_msg)
             _update_progress("Backup failed.", 100)
@@ -242,7 +277,10 @@ class BackupManager:
         ratio = (1 - (compressed_size / total_size)) * 100 if total_size > 0 else 0
         savings_str = f"{format_bytes(total_size)} -> {format_bytes(compressed_size)} ({ratio:.1f}% saved)"
         
-        # Remove raw uncompressed file to save disk space
+        # Read the archive back (this checks its CRC) before removing the original
+        with gzip.open(target_gz, "rb") as check:
+            while check.read(chunk_size):
+                pass
         try:
             source_file.unlink()
         except Exception:
@@ -264,6 +302,9 @@ class BackupManager:
         logger.info(f"ZIP compressing {source_file.name} ({format_bytes(total_size)})...")
         with zipfile.ZipFile(target_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
             zf.write(source_file, arcname=source_file.name)
+        with zipfile.ZipFile(target_zip) as zf:
+            if zf.testzip():
+                raise OSError(f"The archive {target_zip.name} is damaged; the original dump was kept.")
 
         compressed_size = target_zip.stat().st_size
         ratio = (1 - (compressed_size / total_size)) * 100 if total_size > 0 else 0

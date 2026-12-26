@@ -3,7 +3,9 @@ Configuration management module for Oracle Docker DB Tool.
 Handles loading, saving, validating, and updating JSON configuration and database profiles.
 """
 
+import copy
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Dict, Any, Optional
@@ -17,7 +19,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
             "container": "oracle12c",
             "service": "ORCL",
             "username": "system",
-            "password": "123",
+            "password": "",
             "port": 1521,
             "windows_dump_path": "",
             "container_dump_path": "",
@@ -62,10 +64,10 @@ class ConfigManager:
                 logger.info(f"Loaded configuration from {self.config_path}")
             except Exception as e:
                 logger.error(f"Error reading {self.config_path}: {e}. Restoring defaults.")
-                self.data = DEFAULT_CONFIG.copy()
+                self.data = copy.deepcopy(DEFAULT_CONFIG)
                 self.save()
         else:
-            self.data = DEFAULT_CONFIG.copy()
+            self.data = copy.deepcopy(DEFAULT_CONFIG)
             self.save()
 
         self._validate_and_normalize()
@@ -74,10 +76,10 @@ class ConfigManager:
     def _validate_and_normalize(self):
         """Ensure necessary keys and profile structures exist."""
         if not isinstance(self.data, dict):
-            self.data = DEFAULT_CONFIG.copy()
+            self.data = copy.deepcopy(DEFAULT_CONFIG)
 
         if "profiles" not in self.data or not isinstance(self.data["profiles"], dict) or not self.data["profiles"]:
-            self.data["profiles"] = DEFAULT_CONFIG["profiles"].copy()
+            self.data["profiles"] = copy.deepcopy(DEFAULT_CONFIG["profiles"])
 
         if "active_profile" not in self.data or self.data["active_profile"] not in self.data["profiles"]:
             # Pick first profile as active
@@ -105,13 +107,18 @@ class ConfigManager:
                 if k not in prof_data:
                     prof_data[k] = v
 
+    def _data_for_disk(self) -> Dict[str, Any]:
+        return self.data
+
     def save(self) -> bool:
         """Save current configuration state to config.json."""
         try:
             # Ensure parent dir exists
             self.config_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(self.config_path, "w", encoding="utf-8") as f:
-                json.dump(self.data, f, indent=4)
+            tmp = self.config_path.with_suffix(".tmp")
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self._data_for_disk(), f, indent=4, ensure_ascii=False)
+            os.replace(tmp, self.config_path)
             return True
         except Exception as e:
             logger.error(f"Failed to save configuration to {self.config_path}: {e}")
@@ -145,7 +152,7 @@ class ConfigManager:
                 self.data["active_profile"] = active_name
                 profile = profiles[active_name]
             else:
-                self.data = DEFAULT_CONFIG.copy()
+                self.data = copy.deepcopy(DEFAULT_CONFIG)
                 profile = self.data["profiles"]["Oracle 12c Local"]
         return profile
 
@@ -184,3 +191,81 @@ class ConfigManager:
         if profile and key in ["last_backup", "last_restore"]:
             profile[key] = timestamp_str
             self.save()
+
+
+class SecureConfigManager(ConfigManager):
+    """
+    Same configuration, but passwords live in a credential store and never in config.json.
+    In memory each profile still has its "password", so every existing service works unchanged.
+
+    legacy_path: a version 1.x config.json to import on the first run. It is read, never modified.
+    """
+
+    def __init__(self, config_file_path: Path, store, legacy_path: Optional[Path] = None):
+        self.store = store
+        self.imported_from: Optional[Path] = None
+        self.unsaved_passwords: list = []
+        if not config_file_path.exists() and legacy_path and legacy_path.exists():
+            try:
+                old = json.loads(legacy_path.read_text(encoding="utf-8-sig"))
+                self._import(old, config_file_path)
+                self.imported_from = legacy_path
+            except (OSError, ValueError, AttributeError) as e:
+                logger.error(f"Could not import {legacy_path}: {e}")
+        super().__init__(config_file_path)
+
+    def _import(self, old: Dict[str, Any], target: Path):
+        for name, prof in (old.get("profiles") or {}).items():
+            if isinstance(prof, dict) and prof.get("password"):
+                self._remember(name, prof["password"])
+        self.data = old
+        self.config_path = target
+        if not self.save():
+            raise OSError("the new configuration could not be written")
+
+    def _remember(self, name: str, password: str):
+        logger.register_secret(password)
+        try:
+            if self.store.get(name) != password:
+                self.store.set(name, password)
+            if name in self.unsaved_passwords:
+                self.unsaved_passwords.remove(name)
+        except Exception as e:
+            if name not in self.unsaved_passwords:
+                self.unsaved_passwords.append(name)
+            logger.error(f"The password of '{name}' is kept for this session only: {e}")
+
+    def load(self) -> Dict[str, Any]:
+        super().load()
+        found_plaintext = False
+        for name, prof in self.data["profiles"].items():
+            if prof.get("password"):
+                self._remember(name, prof["password"])
+                found_plaintext = True
+            else:
+                prof["password"] = self.store.get(name) or ""
+                logger.register_secret(prof["password"])
+        if found_plaintext:
+            self.save()
+        return self.data
+
+    def _data_for_disk(self) -> Dict[str, Any]:
+        clean = copy.deepcopy(self.data)
+        for prof in (clean.get("profiles") or {}).values():
+            if isinstance(prof, dict):
+                prof["password"] = ""
+        return clean
+
+    def save_profile(self, name: str, profile_data: Dict[str, Any]) -> bool:
+        name = (name or "").strip()
+        if name and profile_data.get("password"):
+            self._remember(name, profile_data["password"])
+        elif name:
+            self.store.delete(name)
+        return super().save_profile(name, profile_data)
+
+    def delete_profile(self, name: str) -> bool:
+        ok = super().delete_profile(name)
+        if ok:
+            self.store.delete(name)
+        return ok

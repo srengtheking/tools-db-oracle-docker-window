@@ -4,6 +4,7 @@ Tests configuration persistence, profile switching, password scrubbing,
 command generation, and file formatting without requiring a live Oracle instance.
 """
 
+import helpers  # noqa: F401  (first: isolates settings and credentials)
 import os
 import shutil
 import tempfile

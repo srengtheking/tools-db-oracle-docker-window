@@ -1,61 +1,58 @@
 @echo off
-setlocal enabledelayedexpansion
+setlocal
 
 echo ===================================================
-echo     Oracle Docker DB Tool - Build Single EXE
+echo     TUFU DB Tools - Build Single EXE
 echo ===================================================
 echo.
 
 cd /d "%~dp0\.."
 
-:: Check if Python is available
 python --version >nul 2>&1
-if %errorlevel% neq 0 (
-    echo [ERROR] Python is not found in PATH!
-    echo Please ensure Python 3.8+ is installed and added to your system PATH.
-    pause
-    exit /b 1
+if errorlevel 1 (
+    echo [ERROR] Python is not found in PATH. Install Python 3.10 or newer.
+    goto :failed
 )
 
-echo [1/4] Installing / Verifying requirements...
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-if %errorlevel% neq 0 (
-    echo [ERROR] Failed to install requirements.
-    pause
-    exit /b 1
-)
+echo [1/4] Installing / verifying requirements...
+python -m pip install --disable-pip-version-check -q -r requirements.txt
+if errorlevel 1 goto :failed
 
 echo.
-echo [2/4] Generating application icon if missing...
-if not exist "assets\icon.ico" (
-    python assets\generate_icon.py
-)
+echo [2/4] Running the unit tests...
+python -m unittest discover -s tests
+if errorlevel 1 goto :failed
 
 echo.
-echo [3/4] Running PyInstaller build...
-pyinstaller --clean build\OracleDBTool.spec
-if %errorlevel% neq 0 (
-    echo [WARNING] Spec build failed. Falling back to direct CLI command...
-    pyinstaller --onefile --windowed --name OracleDBTool --icon=assets\image\TUFU-DB-Tools-app.ico --add-data "config\default_config.json;config" --add-data "assets\icon.ico;assets" --add-data "assets\image\TUFU-DB-Tools-app.ico;assets\image" --add-data "assets\image\TUFU-DB-Tools-64.png;assets\image" main.py
-)
-
-if %errorlevel% neq 0 (
-    echo [ERROR] PyInstaller build failed!
-    pause
-    exit /b 1
-)
+echo [3/4] Running PyInstaller...
+python -m PyInstaller --noconfirm --clean --log-level WARN "build\TUFU-DB-Tools.spec"
+if errorlevel 1 goto :failed
 
 echo.
-echo [4/4] Copying default config template next to EXE...
-if not exist "dist\config" mkdir "dist\config"
-copy /y "config\default_config.json" "dist\config\" >nul
-if not exist "dist\config.json" copy /y "config.json" "dist\" >nul
+echo [4/4] Checking the EXE (opens every page without a window)...
+set "TUFU_DATA_DIR=%TEMP%\tufu-build-check"
+set "TUFU_MEMORY_CREDENTIALS=1"
+if not exist "%TUFU_DATA_DIR%" mkdir "%TUFU_DATA_DIR%"
+if exist "%TUFU_DATA_DIR%\report.txt" del "%TUFU_DATA_DIR%\report.txt"
+start "" /wait "dist\TUFU-DB-Tools.exe" --self-test "%TUFU_DATA_DIR%\report.txt"
+set "RESULT=%errorlevel%"
+if exist "%TUFU_DATA_DIR%\report.txt" type "%TUFU_DATA_DIR%\report.txt"
+echo.
+if not "%RESULT%"=="0" goto :failed
 
 echo.
 echo ===================================================
-echo  BUILD SUCCESSFUL!
-echo  Executable created: dist\OracleDBTool.exe
+echo  BUILD SUCCESSFUL
+echo    dist\TUFU-DB-Tools.exe    portable, one file
+echo    dist\TUFU-DB-Tools\       starts faster, used by installer\install.ps1
+echo  Settings are not copied: they stay in
+echo  %%LOCALAPPDATA%%\TUFU-DEV\TUFU DB Tools
 echo ===================================================
+if /i not "%~1"=="nopause" pause
+exit /b 0
+
+:failed
 echo.
-pause
+echo [ERROR] The build failed. See the messages above.
+if /i not "%~1"=="nopause" pause
+exit /b 1

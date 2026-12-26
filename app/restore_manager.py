@@ -8,6 +8,8 @@ and confirmation workflows.
 import os
 import re
 import gzip
+import shutil
+import uuid
 import zipfile
 import datetime
 import threading
@@ -17,7 +19,8 @@ from app.docker_manager import DockerManager
 from app.oracle_manager import OracleManager
 from app.config_manager import ConfigManager
 from app.logger import logger
-from app.utils import generate_restore_log_filename, format_bytes, format_timestamp, sanitize_windows_path
+from app.security.validate import file_name, ident
+from app.utils import oracle_errors, generate_restore_log_filename, format_bytes, format_timestamp, sanitize_windows_path
 
 
 class RestoreManager:
@@ -81,6 +84,15 @@ class RestoreManager:
         return results
 
     @staticmethod
+    def _temp_name(name: str) -> str:
+        """
+        Name for a dump extracted from an archive. Always unique: the extracted copy is deleted after
+        the restore, so it must never share a name with a dump the user already has in the folder.
+        """
+        clean = re.sub(r"[^A-Za-z0-9_.-]", "_", Path(name).name)
+        return f"TUFUTMP_{uuid.uuid4().hex[:8]}_{clean}"
+
+    @staticmethod
     def decompress_if_needed(
         win_folder: Path,
         filename: str,
@@ -94,10 +106,8 @@ class RestoreManager:
         lower_name = filename.lower()
 
         if lower_name.endswith(".gz"):
-            # Target extracted DMP name
-            extracted_name = filename[:-3] if lower_name.endswith(".dmp.gz") or lower_name.endswith(".gz") else f"{filename}.dmp"
-            if not extracted_name.lower().endswith(".dmp"):
-                extracted_name += ".dmp"
+            stem = filename[:-3]
+            extracted_name = RestoreManager._temp_name(stem if stem.lower().endswith(".dmp") else stem + ".dmp")
             dest_path = win_folder / extracted_name
             if progress_callback:
                 progress_callback(f"Decompressing {filename} (GZIP)...", 15)
@@ -121,9 +131,11 @@ class RestoreManager:
                 dmp_members = [m for m in zf.namelist() if m.lower().endswith(".dmp")]
                 if not dmp_members:
                     raise ValueError(f"No .DMP file found inside ZIP archive '{filename}'.")
-                extracted_name = Path(dmp_members[0]).name
-                zf.extract(dmp_members[0], path=win_folder)
-            dest_path = win_folder / extracted_name
+                extracted_name = RestoreManager._temp_name(Path(dmp_members[0]).name)
+                dest_path = win_folder / extracted_name
+                # Copy the data ourselves: folders stored in the archive are ignored
+                with zf.open(dmp_members[0]) as f_in, open(dest_path, "wb") as f_out:
+                    shutil.copyfileobj(f_in, f_out, 4 * 1024 * 1024)
             logger.success(f"Extracted to: {extracted_name} ({format_bytes(dest_path.stat().st_size)})")
             return extracted_name, True
 
@@ -228,9 +240,6 @@ class RestoreManager:
         Returns a sorted list of schema names, or None if detection failed.
         """
         container = profile.get("container", "").strip()
-        user = profile.get("username", "system").strip()
-        pwd = profile.get("password", "").strip()
-        svc = profile.get("service", "ORCL").strip()
 
         dir_path = self.oracle_mgr.get_directory_path(profile, "DPDUMP")
         if not dir_path:
@@ -243,15 +252,19 @@ class RestoreManager:
         sql_path = f"{dir_path.rstrip('/')}/{sql_file}"
         log_path = f"{dir_path.rstrip('/')}/{log_file}"
 
-        cmd = (
-            f"impdp {user}/{pwd}@{svc} DIRECTORY=DPDUMP DUMPFILE={dmp_filename} "
-            f"SQLFILE={sql_file} LOGFILE={log_file} >/dev/null 2>&1; "
-            f"cat '{sql_path}' 2>/dev/null; rm -f '{sql_path}' '{log_path}'"
-        )
         logger.info(f"Detecting schemas inside {dmp_filename} (metadata only)...")
+        try:
+            dumpfile = self.dumpfile_param(dmp_filename)
+        except ValueError as e:
+            logger.warning(str(e))
+            return None
+        self.docker_mgr.run_datapump(
+            container, "impdp", profile,
+            ["DIRECTORY=DPDUMP", dumpfile, f"SQLFILE={sql_file}", f"LOGFILE={log_file}"],
+            output_callback=lambda line: None)
         code, out, err = self.docker_mgr.run_docker_command(
-            ["exec", container, "bash", "-lc", cmd], timeout=900, password_to_mask=pwd
-        )
+            ["exec", container, "sh", "-c", 'cat "$1" 2>/dev/null; rm -f "$1" "$2"', "sh", sql_path, log_path],
+            timeout=300)
         if code != 0 or not out:
             logger.warning(f"Dump schema detection failed: {err or 'no output'}")
             return None
@@ -280,6 +293,72 @@ class RestoreManager:
         if not ok:
             return False, resolved, f"Dump folder mapping problem:\n{msg}"
         return True, resolved, msg
+
+    @staticmethod
+    def dumpfile_param(dmp_filename: str) -> str:
+        """DUMPFILE=... ; accepts several names separated by commas and the %U wildcard."""
+        names = [file_name(n) for n in dmp_filename.split(",") if n.strip()]
+        for n in names:
+            if not re.fullmatch(r"[^\s'()]+", n):
+                raise ValueError(f"Rename '{n}' first: Data Pump cannot read names with spaces, quotes or brackets.")
+        if not names:
+            raise ValueError("Choose a dump file.")
+        return "DUMPFILE=" + ",".join(names)
+
+    def build_impdp_params(self, dmp_filename: str, log_filename: str,
+                           options: Optional[Dict[str, Any]] = None) -> List[str]:
+        """Validated import parameters, one per line of the parameter file (credentials excluded)."""
+        o = options or {}
+        params = ["DIRECTORY=DPDUMP", self.dumpfile_param(dmp_filename), f"LOGFILE={file_name(log_filename)}"]
+        mode = (o.get("mode") or "FULL").upper()
+        schemas = [ident(x, "schema name") for x in (o.get("schemas") or "").split(",") if x.strip()]
+        tables = [".".join(ident(part, "table name") for part in t.strip().split(".", 1))
+                  for t in (o.get("tables") or "").split(",") if t.strip()]
+        if mode == "SCHEMA" and schemas:
+            params.append("SCHEMAS=" + ",".join(schemas))
+        elif mode == "TABLES":
+            if not tables:
+                raise ValueError("Enter at least one table to restore.")
+            params.append("TABLES=" + ",".join(tables))
+        else:
+            params.append("FULL=YES")
+        for key, old, new, clean, what in (
+            ("remap_schema", "remap_schema_old", "remap_schema_new", self.sanitize_remap_schema, "schema name"),
+            ("remap_tablespace", "remap_tbs_old", "remap_tbs_new", self.sanitize_remap_tablespace, "tablespace name"),
+        ):
+            value = clean(o.get(old, ""), o.get(new, "")) if (o.get(old) or o.get(new)) else clean(o.get(key) or "")
+            for pair in filter(None, value.split(",")):
+                params.append(f"{key.upper()}=" + ":".join(ident(x, what) for x in pair.split(":")))
+        for pair in filter(None, (x.strip() for x in (o.get("remap_datafile") or "").split(";"))):
+            if not re.fullmatch(r"'[^'\r\n]+':'[^'\r\n]+'", pair):
+                raise ValueError("REMAP_DATAFILE must look like '/old/file.dbf':'/new/file.dbf'")
+            params.append(f"REMAP_DATAFILE={pair}")
+        action = (o.get("table_exists_action") or "").strip().upper()
+        if action and action != "DEFAULT":
+            if action not in ("SKIP", "APPEND", "TRUNCATE", "REPLACE"):
+                raise ValueError(f"Unknown TABLE_EXISTS_ACTION '{action}'.")
+            params.append(f"TABLE_EXISTS_ACTION={action}")
+        content = (o.get("content") or "ALL").upper()
+        if content not in ("ALL", "DATA_ONLY", "METADATA_ONLY"):
+            raise ValueError(f"Unknown content option '{content}'.")
+        if content != "ALL":
+            params.append(f"CONTENT={content}")
+        if int(o.get("parallel") or 1) > 1:
+            params.append(f"PARALLEL={int(o['parallel'])}")
+        if o.get("disable_constraints"):
+            params.append("TRANSFORM=DISABLE_CONSTRAINTS:Y")
+        if o.get("skip_statistics"):
+            params.append("EXCLUDE=STATISTICS")
+        for key in ("include", "exclude"):
+            for item in filter(None, (i.strip() for i in (o.get(key) or "").split(";"))):
+                if "\n" in item or "\r" in item:
+                    raise ValueError("Filters cannot contain line breaks.")
+                params.append(f"{key.upper()}={item}")
+        if o.get("sqlfile"):
+            params.append(f"SQLFILE={file_name(o['sqlfile'])}")
+        if o.get("job_name"):
+            params.append(f"JOB_NAME={ident(o['job_name'], 'job name')}")
+        return params
 
     def build_impdp_command(
         self,
@@ -362,7 +441,8 @@ class RestoreManager:
         restore_options: Optional[Dict[str, Any]] = None,
         output_callback: Optional[Callable[[str], None]] = None,
         progress_callback: Optional[Callable[[str, float], None]] = None,
-        stop_event: Optional[threading.Event] = None
+        stop_event: Optional[threading.Event] = None,
+        profile_name: str = ""
     ) -> Tuple[bool, str]:
         """
         Execute impdp restore inside Docker container.
@@ -398,14 +478,21 @@ class RestoreManager:
             logger.error(err)
             return False, err
 
+        # Reject bad names and options before touching any file or the database
+        opts.setdefault("job_name", f"TUFU_IMP_{datetime.datetime.now():%H%M%S}_{os.getpid() % 10000}")
+        try:
+            self.build_impdp_params("CHECK.DMP", "CHECK.LOG", opts)
+        except ValueError as ve:
+            return False, str(ve)
+
         # 1. Verify DMP file exists on Windows & Decompress if archive (.gz / .zip)
         _update_progress("1/6 Verifying DMP file...", 10)
         win_folder = Path(sanitize_windows_path(win_folder_str))
-        target_src = win_folder / dmp_filename
-        if not target_src.exists():
-            err = f"Selected dump file '{dmp_filename}' not found in '{win_folder}'."
-            logger.error(err)
-            return False, err
+        for part in dmp_filename.split(","):
+            if "%U" not in part.upper() and not (win_folder / part.strip()).exists():
+                err = f"Selected dump file '{part.strip()}' not found in '{win_folder}'."
+                logger.error(err)
+                return False, err
 
         # Auto-decompress if archive
         effective_dmp_name = dmp_filename
@@ -418,7 +505,7 @@ class RestoreManager:
             return False, err
 
         target_dmp = win_folder / effective_dmp_name
-        if not target_dmp.exists():
+        if was_extracted and not target_dmp.exists():
             err = f"Effective dump file '{effective_dmp_name}' not found after extraction."
             logger.error(err)
             return False, err
@@ -514,51 +601,60 @@ class RestoreManager:
         if opts.get("drop_schema_before_restore"):
             for usr in target_schemas_to_manage:
                 _update_progress(f"Dropping target schema '{usr}' CASCADE...", 70)
-                self.oracle_mgr.drop_schema_cascade(profile, usr)
+                drop_ok, drop_msg = self.oracle_mgr.drop_schema_cascade(profile, usr)
+                if not drop_ok:
+                    self._cleanup_extracted(was_extracted, target_dmp)
+                    return False, f"{drop_msg}\nThe import was not started."
 
+        user_notes: List[str] = []
         for usr in target_schemas_to_manage:
-            self.oracle_mgr.ensure_user_exists(profile, usr)
+            u_ok, u_msg = self.oracle_mgr.ensure_user_exists(
+                profile, usr, opts.get("new_user_password", ""), bool(opts.get("new_user_dba")))
+            if "was created" in u_msg or not u_ok:
+                user_notes.append(u_msg)
 
         # 6. Execute impdp
         log_filename = generate_restore_log_filename(effective_dmp_name)
-        impdp_cmd = self.build_impdp_command(profile, effective_dmp_name, log_filename, opts)
+        params = self.build_impdp_params(effective_dmp_name, log_filename, opts)
 
         _update_progress(f"6/6 Running impdp from {effective_dmp_name}...", 80)
         logger.info(f"Starting Data Pump Import: {effective_dmp_name}")
 
-        exit_code, full_output = self.docker_mgr.execute_in_container_stream(
-            container_name=container,
-            command_str=impdp_cmd,
-            output_callback=output_callback,
-            stop_event=stop_event,
-            password_to_mask=pwd
-        )
+        exit_code, full_output = self.docker_mgr.run_datapump(
+            container, "impdp", profile, params, output_callback, stop_event,
+            on_stop=lambda: self.oracle_mgr.stop_datapump_job(profile, opts["job_name"]))
 
         # Clean up temporary decompressed DMP if we extracted it from archive
         self._cleanup_extracted(was_extracted, target_dmp)
 
+        if stop_event is not None and stop_event.is_set():
+            return False, "Restore cancelled. Objects imported before the stop remain in the database."
+
         # Check outcome
+        error_lines = re.findall(r"ORA-\d{5}[^\r\n]*", full_output)
         has_fatal = bool(re.search(r"Job \".*\" stopped due to fatal error", full_output, re.IGNORECASE))
         has_completed = bool(re.search(r"Job \".*\" completed", full_output, re.IGNORECASE))
 
         if (exit_code in [0, 5] or has_completed) and not has_fatal:
             now_formatted = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            active_profile_name = self.config_mgr.get_active_profile_name()
+            active_profile_name = profile_name or self.config_mgr.get_active_profile_name()
             self.config_mgr.update_timestamp(active_profile_name, "last_restore", now_formatted)
 
             _update_progress("Restore completed successfully!", 100)
             msg = (
-                f"Database restore finished successfully!\n"
+                f"Database restore finished{f' with {len(error_lines)} error message(s) - review the log' if error_lines else ' successfully!'}\n"
                 f"Source File: {dmp_filename}\n"
                 f"Log File: {log_filename}\n"
                 f"Exit Code: {exit_code}"
             )
+            if user_notes:
+                msg += "\n" + "\n".join(user_notes)
             logger.success(f"Restore finished for {dmp_filename}")
             return True, msg
         else:
             err = (
                 f"Restore completed with errors or failed (Exit Code: {exit_code}).\n"
-                f"Please review the log for specific ORA errors."
+                + (oracle_errors(full_output) or "Please review the log for specific ORA errors.")
             )
             logger.error(err)
             _update_progress("Restore failed.", 100)
@@ -646,22 +742,16 @@ class RestoreManager:
         sql_out_file = f"VALIDATE_{Path(effective_dmp_name).stem}.SQL"
         log_out_file = f"VALIDATE_{Path(effective_dmp_name).stem}.LOG"
 
-        impdp_cmd = (
-            f"impdp {user}/{pwd}@{svc} "
-            f"DIRECTORY=DPDUMP "
-            f"DUMPFILE={effective_dmp_name} "
-            f"SQLFILE={sql_out_file} "
-            f"LOGFILE={log_out_file}"
-        )
-
         logger.info(f"Validating Data Pump file with SQLFILE extraction: {effective_dmp_name}")
-        exit_code, full_output = self.docker_mgr.execute_in_container_stream(
-            container_name=container,
-            command_str=impdp_cmd,
-            output_callback=output_callback,
-            stop_event=stop_event,
-            password_to_mask=pwd
-        )
+        try:
+            dumpfile = self.dumpfile_param(effective_dmp_name)
+        except ValueError as e:
+            self._cleanup_extracted(was_extracted, target_dmp)
+            return False, {}, str(e)
+        exit_code, full_output = self.docker_mgr.run_datapump(
+            container, "impdp", profile,
+            ["DIRECTORY=DPDUMP", dumpfile, f"SQLFILE={sql_out_file}", f"LOGFILE={log_out_file}"],
+            output_callback, stop_event)
 
         # Clean up temporary decompressed DMP
         if was_extracted:
@@ -785,7 +875,8 @@ class RestoreManager:
         try:
             admin_dpdump = f"/opt/oracle/admin/{svc}/dpdump"
             self.docker_mgr.run_docker_command(
-                ["exec", "-u", "0", container, "sh", "-c", f"mkdir -p '{admin_dpdump}' && ln -sf '{dest_container_path}' '{admin_dpdump}/{win_file.name}' && chmod -R 777 '{admin_dpdump}'"],
+                ["exec", "-u", "0", container, "sh", "-c",
+                 'mkdir -p "$1" && ln -sf "$2" "$1/" && chmod 777 "$1"', "sh", admin_dpdump, dest_container_path],
                 timeout=15
             )
         except Exception:
@@ -793,7 +884,7 @@ class RestoreManager:
 
         manual_cmd = (
             f"docker exec -it {container} bash -c "
-            f"\"impdp {user}/{pwd}@{svc} DIRECTORY=DPDUMP DUMPFILE={win_file.name} FULL=YES\""
+            f"\"impdp {user}@{svc} DIRECTORY=DPDUMP DUMPFILE={win_file.name} FULL=YES\""
         )
 
         _update_progress("File copied to Docker container successfully!", 100)
