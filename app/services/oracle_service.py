@@ -47,7 +47,7 @@ def _login_key(profile: Dict[str, Any]):
 
 def connect(profile: Dict[str, Any]):
     if not profile.get("password"):
-        raise OracleError("No password is saved for this connection. Enter it in Database Connections.")
+        raise OracleError("No password is saved for this connection. Enter it in Connections.")
     try:
         key = _login_key(profile)
     except (ValueError, TypeError) as e:

@@ -12,7 +12,7 @@ from app.services import export
 from app.services import oracle_service as ora
 from app.ui.theme import C, icon, status_color
 from app.ui.widgets import (Card, DataTable, Dialog, LogView, Page, PasswordEdit, PathEdit, ask_text, button, combo, confirm, confirm_sql,
-                            confirm_typed, form, label, row, scroll, show_error, show_info, text_dialog, toast)
+                            confirm_typed, form, label, menu_button, row, with_actions, EmptyState, Section, show_error, show_info, text_dialog, toast)
 from app.utils import format_bytes
 
 date = lambda v: v.strftime("%Y-%m-%d %H:%M") if v else ""
@@ -20,34 +20,33 @@ ENVIRONMENTS = ["Local", "Development", "Testing", "UAT", "Production"]
 
 
 class ConnectionsPage(Page):
-    title, subtitle = "Database Connections", "Passwords are kept in Windows Credential Manager, not in the configuration file"
+    title, subtitle = "Connections", "Passwords are kept in Windows Credential Manager"
 
     def build(self):
-        self.action("Import…", self._import, icon_name="import")
-        self.action("Export…", self._export, icon_name="file")
-        self.action("New", lambda: self._new(), "primary", "add")
+        self.actions.addWidget(menu_button("Import or export", ("Import connections…", self._import), ("Export connections…", self._export)))
+        self.action("New connection", lambda: self._new(), "primary", "add")
         split = QSplitter()
-        self.table = DataTable([("Connection", "name"), ("Environment", "environment"), ("Oracle", "oracle_version"), ("Address", "address"), ("Active", "active")],
-                               empty="No connections.")
+        self.table = DataTable([("Connection", "name"), ("In use", "active")],
+                               empty="No connections.", fit=True)
         self.table.selected.connect(self._selected)
         self.table.activated.connect(lambda r: self._activate())
         split.addWidget(self.table)
         inner = QWidget()
         v = QVBoxLayout(inner)
-        v.setContentsMargins(12, 0, 6, 0)
-        c = Card("Connection")
+        v.setContentsMargins(0, 0, 6, 0)
+        v.setSpacing(14)
+        c = Card()
         self.f_name, self.host, self.service, self.user, self.pwd = QLineEdit(), QLineEdit(), QLineEdit(), QLineEdit(), PasswordEdit()
         self.port, self.timeout = QSpinBox(), QSpinBox()
         self.port.setRange(1, 65535), self.timeout.setRange(2, 120), self.timeout.setSuffix(" s")
         self.by, self.role, self.env = combo([("Service name", "SERVICE"), ("SID", "SID")]), combo([("Normal", ""), "SYSDBA"]), combo(ENVIRONMENTS)
         self.ver = combo([("Detect", ""), "11g", "12c", "18c", "19c", "21c", "23ai"])
-        self.ro = QCheckBox("Read-only protection (blocks changes from this application)")
-        c.add(form(("Name", self.f_name), ("Environment", self.env), ("Oracle version", self.ver), ("Host", self.host), ("Port", self.port),
-                   ("Connect by", self.by), ("Service name or SID", self.service), ("Username", self.user), ("Password", self.pwd), ("Role", self.role),
-                   ("Timeout", self.timeout), ("", self.ro)))
+        self.ro = QCheckBox("Read-only: this app cannot change data")
+        c.add(form(("Name", self.f_name), ("Host", self.host), ("Port", self.port), ("Service name or SID", self.service),
+                   ("Username", self.user), ("Password", self.pwd), ("Environment", self.env), ("", self.ro)))
         self.env.currentTextChanged.connect(lambda e: self.ro.setChecked(True) if e == "Production" else None)
         v.addWidget(c)
-        d = Card("Docker container (needed for backup and restore)")
+        d = Section("Docker container and dump folder", "Needed for backup and restore")
         self.container = combo([])
         self.container.setEditable(True)
         self.win_dump, self.ctr_dump = PathEdit(), QLineEdit()
@@ -55,19 +54,29 @@ class ConnectionsPage(Page):
         d.add(row(button("Detect folder", self._detect, tip="Reads the folder mapping of the container and tests it")))
         d.add(label("Leave the folders empty to detect them automatically.", "muted", True))
         v.addWidget(d)
+        a = Section("More options", "Oracle version, SID, SYSDBA, timeout")
+        a.add(form(("Oracle version", self.ver), ("Connect by", self.by), ("Role", self.role), ("Timeout", self.timeout)))
+        v.addWidget(a)
+        v.addStretch(1)
         self.result = label("", "", True)
         self.result.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        v.addWidget(self.result)
-        v.addLayout(row(button("Save", self._save, "primary"), button("Test connection", self._test, icon_name="plug"), button("Connect", self._activate, tip="Make this the active connection"),
-                        button("Duplicate", self._dup), button("Delete", self._delete, "danger", "trash")))
-        v.addStretch(1)
-        split.addWidget(scroll(inner))
-        split.setSizes([520, 620])
+        right = with_actions(inner, button("Save", self._save, "primary"), button("Test connection", self._test, icon_name="plug"),
+                             button("Use this connection", self._activate, tip="Make this the active connection"), None,
+                             menu_button("More", ("Duplicate", self._dup), None, ("Delete…", self._delete)))
+        right.layout().setContentsMargins(12, 0, 0, 0)
+        right.layout().insertWidget(1, self.result)
+        split.addWidget(right)
+        split.setSizes([320, 810])
         self.add(split, 1)
         self.original = ""
 
-    def on_show(self, new=None, name="", **kw):
+    def on_show(self, new=None, name="", password=False, **kw):
         self.refresh()
+        if password:
+            self._select(self.ctx.active_name)
+            self.pwd.setFocus()
+            self.result.setStyleSheet("")
+            self.result.setText("Enter the password, then press Save.")
         self.run(lambda: [c["name"] for c in self.ctx.docker.containers() if c["oracle"]], self._containers, lambda e: None)
         if new:
             self._new(name, new)
@@ -85,9 +94,12 @@ class ConnectionsPage(Page):
                          "address": f"{p.get('host') or 'localhost'}:{p.get('port')}/{p.get('service')}"})
         self.table.set_rows(rows)
         if not self.table.current():
-            for i in range(self.table.table.rowCount()):
-                if self.table._row_data(i)["name"] == self.ctx.active_name:
-                    self.table.table.selectRow(i)
+            self._select(self.ctx.active_name)
+
+    def _select(self, name):
+        for i in range(self.table.table.rowCount()):
+            if self.table._row_data(i)["name"] == name:
+                self.table.table.selectRow(i)
 
     def _selected(self):
         r = self.table.current()
@@ -227,13 +239,36 @@ class OraclePage(Page):
         def work():
             with ora.session(prof, 120) as s:
                 return fn(s)
-        self.run(work, ok, fail or (lambda e: self.problem(e)))
+        self.run(work, lambda r: (self.fine(), ok(r)), fail or (lambda e: self.problem(e)))
+
+    ready = None       # the connection this page has already read from
+    is_blocked = False
 
     def problem(self, e):
-        self.sub.setText(f"{self.ctx.active_name}: {str(e).splitlines()[0]}")
-        self.sub.setStyleSheet(f"color: {C['error']};")
+        name, text = self.ctx.active_name, str(e).splitlines()[0]
+        if self.ready == name:   # keep what is on screen: only this one request failed
+            self.sub.setText(f"{name}: {text}")
+            self.sub.setStyleSheet(f"color: {C['error']};")
+            return
+        if not hasattr(self, "blocked"):
+            self.blocked = EmptyState("plug")
+            self.blocked.buttons.addWidget(button("Open connection", lambda: self.win.go("connections", password=not self.ctx.profile().get("password")), "primary", "plug"))
+            self.blocked.buttons.addWidget(button("Try again", self.refresh, icon_name="refresh"))
+            self.layout().addWidget(self.blocked, 1)
+        no_password = not self.ctx.profile().get("password")
+        self.blocked.show_("Enter your password to continue" if no_password else "Not connected to the database",
+                           f"No password is saved for '{name}'. It is kept in Windows Credential Manager, so you enter it only once." if no_password else f"{name}: {text}")
+        self._block(True)
+
+    def _block(self, on):
+        if on != self.is_blocked:
+            self.is_blocked = on
+            self.blocked.setVisible(on), self.content.setVisible(not on), self.actions_box.setVisible(not on)
+            self.sub.setVisible(not on)
 
     def fine(self):
+        self.ready = self.ctx.active_name
+        self._block(False)
         self.sub.setStyleSheet("")
         self.sub.setText(f"{self.subtitle} · {self.ctx.active_name}")
 
@@ -246,7 +281,7 @@ class OraclePage(Page):
 
 
 class ExplorerPage(OraclePage):
-    title, subtitle = "Database Explorer", "Read-only browsing of schemas and objects"
+    title, subtitle = "Explorer", "Read-only browsing of schemas and objects"
     LEAF = ["TABLE", "VIEW", "MATERIALIZED VIEW"]
 
     def build(self):
@@ -272,7 +307,7 @@ class ExplorerPage(OraclePage):
         rv = QVBoxLayout(right)
         rv.setContentsMargins(8, 0, 0, 0)
         self.what = label("Select an object", "heading")
-        rv.addLayout(row(self.what, None, button("Copy name", self._copy), button("Generate SELECT", self._select), button("Export data…", self._export), stretch=False))
+        rv.addLayout(row(self.what, None, button("Generate SELECT", self._select, icon_name="sql"), button("Export data…", self._export, icon_name="file"), button("Copy name", self._copy), stretch=False))
         self.tabs = QTabWidget()
         self.cols = DataTable([("#", "column_id"), ("Column", "column_name"), ("Type", "data_type"), ("Null", "nullable"), ("Comment", "comments")], search=False, empty="No columns.")
         self.cons = DataTable([("Constraint", "constraint_name"), ("Kind", "kind"), ("Columns", "columns"), ("Refers to", "refers_to"), ("Status", "status")], search=False, empty="No constraints.")
@@ -294,7 +329,7 @@ class ExplorerPage(OraclePage):
         self.obj, self.loaded = None, set()
 
     def on_show(self, **kw):
-        if self.tree.topLevelItemCount() == 0 or getattr(self, "seen", "") != self.ctx.active_name:
+        if self.is_blocked or self.tree.topLevelItemCount() == 0 or getattr(self, "seen", "") != self.ctx.active_name:
             self.refresh()
 
     def _node(self, parent, text, data, icon_name, children=True):
@@ -465,8 +500,14 @@ class UsersPage(OraclePage):
         split = QSplitter(Qt.Vertical)
         split.addWidget(self.table), split.addWidget(self.priv)
         split.setSizes([400, 220])
-        self.add(row(button("Change password", self._password), button("Lock", lambda: self._lock(True)), button("Unlock", lambda: self._lock(False)),
-                     button("Tablespaces and quota", self._space), button("Grant…", self._grant), button("Revoke selected", self._revoke), button("Drop…", self._drop, "danger", "trash")))
+        own = lambda r: r["oracle_maintained"] != "Y"
+        pwd, grant = button("Change password…", self._password), button("Grant…", self._grant)
+        more = menu_button("More", ("Lock", lambda: self._lock(True)), ("Unlock", lambda: self._lock(False)), ("Tablespaces and quota…", self._space), None, ("Drop user…", self._drop))
+        self.table.tools(pwd, grant, more)
+        self.table.needs(pwd, more), self.table.needs(grant, when=own)
+        revoke = button("Revoke…", self._revoke)
+        self.priv.bar.insertWidget(0, label("Privileges", "heading"))
+        self.priv.tools(revoke), self.priv.needs(revoke)
         self.add(split, 1)
         self.rows, self.ts = [], []
 
@@ -585,7 +626,7 @@ class TablespacesPage(OraclePage):
         self.alert.hide()
         b = format_bytes
         self.table = DataTable([("Tablespace", "name"), ("Contents", "contents"), ("Used", "used", b), ("Free", "free", b), ("Allocated", "allocated", b), ("Maximum", "max_size", b),
-                                ("% of maximum", "percent", lambda v: f"{v:.1f}%"), ("Autoextend", "autoextend"), ("Files", "files"), ("Status", "status")], empty="No tablespaces.")
+                                ("% of maximum", "percent", lambda v: f"{v:.1f}%"), ("Autoextend", "autoextend"), ("Status", "status")], empty="No tablespaces.")
         self.table.selected.connect(self._details)
         self.files = DataTable([("Datafile", "file_name"), ("Size", "bytes", b), ("Maximum", "maxbytes", b), ("Autoextend", "autoextensible"), ("Status", "status")], search=False, empty="Select a tablespace.")
         self.owners = DataTable([("Schema", "owner"), ("Size", "bytes", b), ("Segments", "segments")], search=False, empty="No segments.")
@@ -594,7 +635,9 @@ class TablespacesPage(OraclePage):
         split = QSplitter(Qt.Vertical)
         split.addWidget(self.table), split.addWidget(tabs)
         split.setSizes([380, 230])
-        self.add(row(button("Add datafile", self._add), button("Resize datafile", self._resize), button("Autoextend…", self._auto)))
+        add, size, auto = button("Add datafile…", self._add), button("Resize…", self._resize), button("Autoextend…", self._auto)
+        self.table.tools(add), self.table.needs(add)
+        self.files.tools(size, auto), self.files.needs(size, auto)
         self.add(split, 1)
 
     def refresh(self):
@@ -683,7 +726,7 @@ class HealthPage(OraclePage):
 
 
 class DbMonitorPage(OraclePage):
-    title, subtitle = "Oracle Database Monitor", "Uses only views that need no extra Oracle license pack"
+    title, subtitle = "Database Monitor", "Uses only views that need no extra Oracle license pack"
     TABS = ["sessions", "storage", "archive", "performance"]
 
     def build(self):
@@ -750,7 +793,7 @@ class DbMonitorPage(OraclePage):
 
 
 class CharsetPage(OraclePage):
-    title, subtitle = "Character Set and Unicode", "Check that this database stores Khmer correctly"
+    title, subtitle = "Khmer and Unicode", "Check that this database stores Khmer correctly"
 
     def build(self):
         self.action("Refresh", self.refresh, icon_name="refresh")
@@ -770,7 +813,7 @@ class CharsetPage(OraclePage):
         self.out = d.add(label("", "", True))
         self.out.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.add(d)
-        h = Card("If Khmer looks wrong")
+        h = Section("If Khmer looks wrong", "Boxes, question marks or wrong symbols")
         h.add(label("• Boxes instead of letters: the font is missing, but the data is fine. Install the Khmer font in Windows > Optional features.\n"
                     "• Question marks (? or ¿): the text was converted to a character set without Khmer. The original text is lost and must be entered again.\n"
                     "• Wrong symbols: the program that saved the text used another NLS_LANG. Use  .AL32UTF8  in every client.\n"

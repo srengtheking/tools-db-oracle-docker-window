@@ -1,13 +1,13 @@
 # Troubleshooting
 
-*Error Diagnostics* explains Oracle and Docker errors from pasted text and can check the active connection.
+*Error Help* explains Oracle and Docker errors from pasted text and can check the active connection.
 
 | Problem | What to do |
 |---|---|
 | Docker is not running | Start Docker Desktop. If it is in an unusual folder, set the Docker command in Settings |
 | Creation stops at "if Docker Desktop asks to share a folder" | Answer Docker's question with Yes, or add the folder in Docker Desktop > Settings > Resources > File sharing |
 | Port is already in use | Use the suggested port |
-| ORA-01017 | Correct the password in Database Connections and press Test connection |
+| ORA-01017 | Correct the password in Connections and press Test connection |
 | ORA-28000 | The account is locked. An administrator runs `ALTER USER name ACCOUNT UNLOCK` |
 | ORA-12514 | Wrong service name, or the database is still starting |
 | ORA-39002, ORA-39070 | Oracle cannot write to the dump folder. Press *Detect folder* |

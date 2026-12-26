@@ -15,7 +15,7 @@ from app.services import dumpfiles, migration, scheduler
 from app.services import oracle_service as ora
 from app.ui.pages.dashboard import when
 from app.ui.theme import C
-from app.ui.widgets import (Card, DataTable, Dialog, JobPanel, LogView, Page, PasswordEdit, PathEdit, ask_text, button, combo, confirm, confirm_typed, form, label,
+from app.ui.widgets import (Card, DataTable, Dialog, JobPanel, LogView, Page, PasswordEdit, PathEdit, ask_text, button, combo, confirm, confirm_typed, form, label, menu_button, with_actions, Section,
                             open_folder, row, scroll, show_error, show_info, text_dialog, toast)
 from app.utils import format_bytes
 
@@ -29,15 +29,6 @@ def need_container(page) -> bool:
     show_error(page, "Backup and restore run inside the database's Docker container. This connection has none, so its dump files are on the remote server "
                      "and cannot be reached from this computer.", "Not available for this connection")
     return False
-
-
-def with_actions(inner, *buttons):
-    """A scrolling form with its buttons always in view below it."""
-    w = QWidget()
-    v = QVBoxLayout(w)
-    v.setContentsMargins(0, 0, 0, 0)
-    v.addWidget(scroll(inner), 1), v.addLayout(row(*buttons))
-    return w
 
 
 class NamePicker(QWidget):
@@ -76,7 +67,7 @@ class NamePicker(QWidget):
 
 
 class BackupPage(Page):
-    title, subtitle = "Backup Database", "Oracle Data Pump export (EXPDP)"
+    title, subtitle = "Back Up", "Save the database, or a part of it, to a dump file"
 
     def build(self):
         self.action("Open folder", lambda: self.guard(open_folder, self.ctx.profile().get("windows_dump_path")), icon_name="folder")
@@ -84,17 +75,18 @@ class BackupPage(Page):
         inner = QWidget()
         v = QVBoxLayout(inner)
         v.setContentsMargins(0, 0, 8, 0)
+        v.setSpacing(14)
         c = Card("What to back up")
         self.who = c.add(label("", "muted", True))
         self.mode = combo([("Full database", "FULL"), ("Schemas", "SCHEMA"), ("Tables", "TABLES")])
         self.target = NamePicker(self, lambda: self.mode.currentData())
         self.content = combo([("Structure and data", "ALL"), ("Structure only", "METADATA_ONLY"), ("Data only", "DATA_ONLY")])
         self.prefix, self.compress = QLineEdit("ORACLE_BACKUP"), combo(COMPRESS)
-        self.mode.currentIndexChanged.connect(lambda _: self.target.setEnabled(self.mode.currentData() != "FULL"))
-        self.target.setEnabled(False)
-        c.add(form(("Backup", self.mode), ("Names", self.target), ("Content", self.content), ("File name starts with", self.prefix), ("Compression", self.compress)))
+        f = c.add(form(("Back up", self.mode), ("Names", self.target), ("File name starts with", self.prefix), ("Compression", self.compress)))
+        self.mode.currentIndexChanged.connect(lambda _: f.setRowVisible(self.target, self.mode.currentData() != "FULL"))
+        f.setRowVisible(self.target, False)
         v.addWidget(c)
-        a = Card("Options")
+        a = Section("More options", "The defaults suit most backups")
         self.consistent = QCheckBox("Consistent: all data as of the start of the backup")
         self.consistent.setChecked(True)
         self.parallel, self.split_size, self.version = QSpinBox(), QLineEdit(), QLineEdit()
@@ -103,7 +95,7 @@ class BackupPage(Page):
         self.include, self.exclude = QLineEdit(), QLineEdit()
         self.include.setPlaceholderText("TABLE:\"IN ('A','B')\"  - separate several with ;"), self.exclude.setPlaceholderText("STATISTICS; GRANT")
         a.add(self.consistent)
-        a.add(form(("Parallel workers", self.parallel), ("Split files at", self.split_size), ("For older version", self.version), ("Include only", self.include), ("Exclude", self.exclude)))
+        a.add(form(("Content", self.content), ("Parallel workers", self.parallel), ("Split files at", self.split_size), ("For older version", self.version), ("Include only", self.include), ("Exclude", self.exclude)))
         a.add(label("More than one worker needs Enterprise Edition. Split backups are kept as plain files. Use either Include or Exclude.", "muted", True))
         v.addWidget(a)
         v.addStretch(1)
@@ -113,7 +105,7 @@ class BackupPage(Page):
         rv.setContentsMargins(8, 0, 0, 0)
         self.panel = JobPanel(self.ctx)
         self.panel.finished.connect(self._done)
-        self.files = DataTable([("Backup", "name"), ("Size", "size", format_bytes), ("Modified", "modified")], empty="No dump files in the dump folder yet.")
+        self.files = DataTable([("Existing backups", "name"), ("Size", "size", format_bytes), ("Modified", "modified")], empty="No dump files in the dump folder yet.", fit=True)
         rv.addWidget(self.panel, 1), rv.addWidget(self.files, 1)
         split.addWidget(right)
         split.setSizes([560, 560])
@@ -175,21 +167,22 @@ class BackupPage(Page):
 
 
 class RestorePage(Page):
-    title, subtitle = "Restore Database", "Oracle Data Pump import (IMPDP)"
+    title, subtitle = "Restore", "Choose a dump file on the left, then what to do with it on the right"
 
     def build(self):
         self.action("Refresh", self.on_show, icon_name="refresh")
-        self.action("Copy dump file into folder…", self._copy_in, icon_name="import")
+        self.action("Add dump file…", self._copy_in, icon_name="import")
         self.schemas, self.busy = {}, False
         split = QSplitter()
         left = QWidget()
         v = QVBoxLayout(left)
         v.setContentsMargins(0, 0, 8, 0)
-        self.files = DataTable([("Dump file", "name"), ("Size", "size", format_bytes), ("Modified", "modified")], empty="No dump files in the dump folder.", multi=True)
+        self.files = DataTable([("Dump file", "name"), ("Size", "size", format_bytes), ("Modified", "modified")], empty="No dump files in the dump folder.", multi=True, fit=True)
         self.files.selected.connect(self._picked)
         v.addWidget(self.files, 1)
-        v.addLayout(row(button("Read contents", self._detect, icon_name="search", tip="Lists the schemas in the dump. Changes nothing."),
-                        button("Validate file", self._validate, icon_name="check"), button("Extract SQL…", self._sqlfile, icon_name="file")))
+        read, more = button("Read contents", self._detect, icon_name="search", tip="Lists the schemas in the dump. Changes nothing."), menu_button("More", ("Validate file", self._validate), ("Extract SQL…", self._sqlfile))
+        self.files.needs(read, more)
+        v.addLayout(row(read, more))
         self.found = label("", "muted", True)
         v.addWidget(self.found)
         self.panel = JobPanel(self.ctx)
@@ -198,31 +191,32 @@ class RestorePage(Page):
         split.addWidget(left)
         inner = QWidget()
         r = QVBoxLayout(inner)
-        r.setContentsMargins(8, 0, 8, 0)
+        r.setContentsMargins(0, 0, 8, 0)
+        r.setSpacing(14)
         c = Card("What to restore")
         self.who = c.add(label("", "muted", True))
         self.mode, self.names = combo([("Everything in the dump", "FULL"), ("Schemas", "SCHEMA"), ("Tables", "TABLES")]), QLineEdit()
-        self.names.setEnabled(False)
-        self.mode.currentIndexChanged.connect(lambda _: self.names.setEnabled(self.mode.currentData() != "FULL"))
+        self.names.setPlaceholderText("Separate several names with a comma")
         self.content = combo([("Structure and data", "ALL"), ("Structure only", "METADATA_ONLY"), ("Data only", "DATA_ONLY")])
         self.s_old, self.s_new, self.t_old, self.t_new = (QLineEdit() for _ in range(4))
         for w, p in ((self.s_old, "Name in the dump"), (self.s_new, "New name"), (self.t_old, "Name in the dump"), (self.t_new, "New name")):
             w.setPlaceholderText(p)
-        c.add(form(("Restore", self.mode), ("Names", self.names), ("Content", self.content), ("Rename schema", row(self.s_old, label("→"), self.s_new, stretch=False)),
-                   ("Rename tablespace", row(self.t_old, label("→"), self.t_new, stretch=False))))
+        f = c.add(form(("Restore", self.mode), ("Names", self.names), ("Rename schema", row(self.s_old, label("→"), self.s_new, stretch=False))))
+        self.mode.currentIndexChanged.connect(lambda _: f.setRowVisible(self.names, self.mode.currentData() != "FULL"))
+        f.setRowVisible(self.names, False)
         r.addWidget(c)
         e = Card("If a table already exists")
         self.actions_ = {}
-        for key, text in (("SKIP", "Skip it (safe: existing tables are not touched)"), ("APPEND", "Append: add the rows of the dump to the existing rows"),
-                          ("TRUNCATE", "Truncate: delete existing rows, then load"), ("REPLACE", "Replace: drop the existing table, then create and load it"),
-                          ("DROP", "Drop the whole target schema first, then restore")):
+        for key, text in (("SKIP", "Skip it (safe, nothing is changed)"), ("APPEND", "Add the rows of the dump to it"),
+                          ("TRUNCATE", "Delete its rows, then load"), ("REPLACE", "Drop the table, then create it again"),
+                          ("DROP", "Drop the whole schema first")):
             self.actions_[key] = e.add(QRadioButton(text))
         self.actions_["SKIP"].setChecked(True)
         self.danger = e.add(label("", "warning", True))
         for b in self.actions_.values():
             b.toggled.connect(lambda _: self._explain())
         r.addWidget(e)
-        o = Card("Options")
+        o = Section("More options", "New schema password, tablespaces, filters")
         self.no_stats, self.no_cons, self.dba = QCheckBox("Skip optimizer statistics"), QCheckBox("Disable constraints while loading data"), QCheckBox("Give a newly created schema the DBA role (not recommended)")
         self.new_pwd, self.parallel = PasswordEdit(), QSpinBox()
         self.new_pwd.setPlaceholderText("Used only if the schema does not exist yet")
@@ -230,13 +224,15 @@ class RestorePage(Page):
         self.include, self.exclude, self.datafile = QLineEdit(), QLineEdit(), QLineEdit()
         self.datafile.setPlaceholderText("'/old/file.dbf':'/new/file.dbf'")
         o.add(self.no_stats), o.add(self.no_cons)
-        o.add(form(("Password for a new schema", self.new_pwd)))
+        o.add(form(("Password for a new schema", self.new_pwd), ("Content", self.content), ("Rename tablespace", row(self.t_old, label("→"), self.t_new, stretch=False))))
         o.add(self.dba)
         o.add(form(("Parallel workers", self.parallel), ("Include only", self.include), ("Exclude", self.exclude), ("Remap datafile", self.datafile)))
         r.addWidget(o)
         r.addStretch(1)
-        split.addWidget(with_actions(inner, button("Start restore", self._start, "primary", "restore"), button("Preview command", self._preview), button("Drop a schema…", self._drop, "danger")))
-        split.setSizes([540, 580])
+        right = with_actions(inner, button("Start restore", self._start, "primary", "restore"), button("Preview command", self._preview), None, menu_button("More", ("Drop a schema…", self._drop)))
+        right.layout().setContentsMargins(12, 0, 0, 0)
+        split.addWidget(right)
+        split.setSizes([470, 650])
         self.add(split, 1)
 
     def _explain(self):
@@ -404,7 +400,7 @@ class RestorePage(Page):
             j.log(msg)
             # ORA-31684 for USER is expected: the target user is created before the import
             if [x for x in j.lines if re.match(r"\s*ORA-\d{5}", x) and not re.match(r"\s*ORA-31684: Object type USER", x)]:
-                j.warn("The import finished with errors. Open Error Diagnostics from Job History to see what they mean.")
+                j.warn("The import finished with errors. Press 'Explain errors' in Job History to see what they mean.")
             j.status("Checking the restored schemas")
             for t in targets:
                 try:
@@ -421,7 +417,7 @@ class RestorePage(Page):
     def _copy_in(self):
         folder = self.ctx.profile().get("windows_dump_path")
         if not folder:
-            return show_error(self, "Set the dump folder of this connection first ('Detect folder' in Database Connections).")
+            return show_error(self, "Set the dump folder of this connection first ('Detect folder' in Connections).")
         p = QFileDialog.getOpenFileName(self, "Choose a dump file", "", "Dump files (*.dmp *.gz *.zip);;All files (*)")[0]
         if p:
             self.panel.watch(self.ctx.jobs.submit(f"Copy {Path(p).name}", "file transfer", lambda j: j.log(
@@ -438,13 +434,13 @@ class RestorePage(Page):
 
 
 class DumpsPage(Page):
-    title, subtitle = "Dump File Manager", "Dump, log and SQL files in the dump folders of your connections"
+    title, subtitle = "Dump Files", "Dump, log and SQL files in the dump folders of your connections"
 
     def build(self):
         self.action("Refresh", self.refresh, icon_name="refresh")
         self.action("Add folder…", self._add_folder, icon_name="folder")
-        self.table = DataTable([("File", "name"), ("Kind", "kind"), ("Size", "size", format_bytes), ("Modified", "modified"), ("Created", "created"), ("Connection", "profile"), ("Folder", "folder")],
-                               empty="No files found. Set a dump folder in Database Connections, or add a folder.")
+        self.table = DataTable([("File", "name"), ("Kind", "kind"), ("Size", "size", format_bytes), ("Modified", "modified"), ("Connection", "profile"), ("Folder", "folder")],
+                               empty="No files found. Set a dump folder in Connections, or add a folder.")
         self.table.menu_builder = lambda m, r: [m.addAction(n, f) for n, f in (("Restore…", self._restore), ("View log", self._view), ("Open folder", self._open), ("Rename…", self._rename),
                                                                                ("Copy to…", self._copy), ("Move to…", lambda: self._copy(True)), ("Checksum (SHA-256)", self._sum), ("Delete…", self._delete))]
         self.table.activated.connect(lambda r: self._view() if r["kind"] in ("LOG", "SQL") else self._restore())
@@ -454,8 +450,10 @@ class DumpsPage(Page):
         self.total = label("", "muted")
         self.table.bar.addWidget(self.total)
         self.add(self.table, 2)
-        self.add(row(button("Restore…", self._restore, "primary", "restore"), button("View", self._view, icon_name="log"), button("Open folder", self._open, icon_name="folder"), button("Rename…", self._rename),
-                     button("Copy to…", self._copy), button("Move to…", lambda: self._copy(True)), button("Checksum", self._sum), button("Delete…", self._delete, "danger", "trash")))
+        restore, view, folder = button("Restore…", self._restore, "primary", "restore"), button("View log", self._view, icon_name="log"), button("Open folder", self._open, icon_name="folder")
+        more = menu_button("More", ("Rename…", self._rename), ("Copy to…", self._copy), ("Move to…", lambda: self._copy(True)), ("Checksum (SHA-256)", self._sum), None, ("Delete…", self._delete))
+        self.table.tools(restore, view, folder, more)
+        self.table.needs(restore, when=lambda r: r["kind"].startswith("Dump")), self.table.needs(view, when=lambda r: r["kind"] in ("LOG", "SQL")), self.table.needs(folder, more)
         self.panel = JobPanel(self.ctx)
         self.panel.finished.connect(lambda _: self.refresh())
         self.add(self.panel, 1)
@@ -545,6 +543,7 @@ class MigrationPage(Page):
         inner = QWidget()
         v = QVBoxLayout(inner)
         v.setContentsMargins(0, 0, 8, 0)
+        v.setSpacing(14)
         c = Card("Databases")
         self.src, self.dst = combo([]), combo([])
         self.src.currentTextChanged.connect(lambda _: (self.list.set_rows([]), self._changed()))
@@ -562,14 +561,14 @@ class MigrationPage(Page):
         d.add(form(("New names", self.map), ("Password for new schemas", self.pwd)))
         v.addWidget(d)
         self.start = button("Start migration", self._start, "primary", "migrate")
-        v.addLayout(row(button("1. Check compatibility", self._check, icon_name="check"), self.start))
+        v.addLayout(row(button("Check compatibility", self._check, icon_name="check"), self.start))
         v.addWidget(label("The source is only read. Existing target tables are never overwritten. Both databases must run in containers on this computer: remote databases are not supported yet.", "muted", True))
         v.addStretch(1)
         split.addWidget(scroll(inner))
         right = QWidget()
         rv = QVBoxLayout(right)
         rv.setContentsMargins(8, 0, 0, 0)
-        self.checks = DataTable([("Check", "t"), ("Result", "s"), ("Details", "d")], search=False, status_keys=["s"], empty="No check yet.")
+        self.checks = DataTable([("Check", "t"), ("Result", "s"), ("Details", "d")], search=False, status_keys=["s"], empty="Choose schemas, then press 'Check compatibility'.")
         rv.addWidget(self.checks, 1)
         self.panel = JobPanel(self.ctx)
         self.panel.finished.connect(self._done)
@@ -644,18 +643,19 @@ class MigrationPage(Page):
 
 
 class SchedulerPage(Page):
-    title, subtitle = "Backup Scheduler", "Uses Windows Task Scheduler"
+    title, subtitle = "Schedules", "Back up automatically with Windows Task Scheduler"
 
     def build(self):
         self.action("Refresh", self.refresh, icon_name="refresh")
         self.action("New schedule", lambda: self._edit(None), "primary", "add")
-        self.add(label(scheduler.EXPLANATION, "warning", True))
+        self.add(label(scheduler.EXPLANATION, "muted", True))
         self.table = DataTable([("Name", "name"), ("Connection", "profile"), ("When", "when"), ("Next run", "next"), ("Last run", "last_run", when), ("Last result", "last_result"), ("Keep", "keep", lambda v: f"newest {v}" if v else "all"),
                                 ("Windows task", "task")], status_keys=["last_result", "task"], empty="No schedules. Create one to back up automatically.")
         self.table.activated.connect(self._edit)
+        run, edit = button("Run now", self._run, icon_name="play"), button("Edit…", lambda: self._edit(self.table.current()))
+        more = menu_button("More", ("Turn on or off", self._toggle), ("History", lambda: self.win.go("jobs", search="scheduled")), None, ("Delete…", self._delete))
+        self.table.tools(run, edit, more), self.table.needs(run, edit, more)
         self.add(self.table, 1)
-        self.add(row(button("Edit", lambda: self._edit(self.table.current())), button("Run now", self._run, icon_name="play"), button("Turn on or off", self._toggle), button("History", lambda: self.win.go("jobs", search="scheduled")),
-                     button("Delete", self._delete, "danger", "trash")))
         self.panel = JobPanel(self.ctx)
         self.panel.finished.connect(lambda _: self.refresh())
         self.add(self.panel, 1)
@@ -753,7 +753,10 @@ class JobsPage(Page):
         v.setContentsMargins(0, 6, 0, 0)
         self.view, self.live = LogView(), JobPanel(self.ctx)
         self.live.finished.connect(lambda _: self.refresh())
-        v.addLayout(row(button("Explain errors", self._explain, icon_name="alert"), button("Copy log", lambda: QApplication.clipboard().setText(self.view.toPlainText()))))
+        why, copy = button("Explain errors", self._explain, icon_name="alert"), button("Copy log", lambda: QApplication.clipboard().setText(self.view.toPlainText()))
+        self.table.needs(why, copy)
+        self.view.setPlaceholderText("Select a job to read its log.")
+        v.addLayout(row(label("Log", "heading"), None, why, copy, stretch=False))
         v.addWidget(self.view, 1), v.addWidget(self.live, 1)
         split.addWidget(box)
         split.setSizes([330, 300])

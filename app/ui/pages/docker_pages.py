@@ -5,14 +5,15 @@ import os
 import subprocess
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QMenu, QWidget
 
 from app.core.jobs import JobFailed
 from app.security.validate import container_name, image_ref
 from app.services.container_spec import GB, ContainerSpec, compose_yaml, is_secret
 from app.services.docker_service import local_time, DockerError, summary
-from app.ui.widgets import (Card, DataTable, Dialog, JobPanel, LineChart, LogView, Page, ask_text, button, combo, confirm, confirm_typed,
+from app.ui.theme import C
+from app.ui.widgets import (Card, DataTable, Dialog, JobPanel, LineChart, Section, LogView, Page, ask_text, button, combo, confirm, confirm_typed,
                             form, label, open_folder, row, show_error, show_info, text_dialog, toast)
 from app.utils import format_bytes
 
@@ -43,22 +44,28 @@ class ContainersPage(Page):
         self.action("Refresh", self.refresh, icon_name="refresh")
         self.action("Create Container", lambda: self.win.go("create"), "primary", "add")
         self.table = DataTable([("Name", "name"), ("Status", "status"), ("Health", "health"), ("Oracle", "oracle"), ("Image", "image"),
-                                ("Ports", "ports_text"), ("CPU", "cpu"), ("Memory", "mem"), ("Database files", "storage_text"),
-                                ("Folders and volumes", "mounts_text"), ("Network", "networks"), ("Started", "started"), ("ID", "id")],
+                                ("Ports", "ports_text"), ("CPU", "cpu"), ("Memory", "mem"), ("Database files", "storage_text")],
                                status_keys=["status", "health"], empty="No containers. Create an Oracle container to begin.")
         self.table.menu_builder = self._menu
         self.table.activated.connect(self.logs)
-        self.only = QCheckBox("Oracle only")
-        self.only.toggled.connect(lambda _: self._fill())
-        self.table.bar.insertWidget(1, self.only)
+        self.table.selected.connect(self._details)
+        self.others = QCheckBox("Show other containers")
+        self.others.toggled.connect(lambda _: self._fill())
+        self.table.bar.insertWidget(1, self.others)
         self.warn = label("", "warning", True)
         self.warn.hide()
         self.add(self.warn)
-        self.add(row(button("Start", lambda: self._do("start"), icon_name="play"), button("Stop", lambda: self._do("stop"), icon_name="stop"),
-                     button("Restart", lambda: self._do("restart"), icon_name="refresh"), button("Logs", self.logs, icon_name="log"),
-                     button("Test Oracle", self.test, icon_name="plug"), button("SQL*Plus", self.sqlplus, icon_name="sql"),
-                     button("More…", self._more)))
+        start, stop, again = (button("Start", lambda: self._do("start"), icon_name="play"), button("Stop", lambda: self._do("stop"), icon_name="stop"),
+                              button("Restart", lambda: self._do("restart"), icon_name="refresh"))
+        logs, more = button("Logs", self.logs, icon_name="log"), button("More…", self._more)
+        self.table.tools(start, stop, again, logs, more)
+        self.table.needs(start, when=lambda c: c["status"] not in ("running", "paused"))
+        self.table.needs(stop, again, when=lambda c: c["status"] == "running")
+        self.table.needs(logs, more)
         self.add(self.table, 1)
+        self.info = self.add(label("", "muted", True))
+        self.info.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.info.hide()
         self.rows = []
 
     def on_show(self, **kw):
@@ -82,11 +89,28 @@ class ContainersPage(Page):
 
     def _fill(self, rows=None):
         self.rows = self.rows if rows is None else rows
-        self.table.set_rows([r for r in self.rows if r["oracle"] or not self.only.isChecked()])
-        risky = [r["name"] for r in self.rows if r["storage"] == "container"]
-        self.warn.setText(f"⚠ {', '.join(risky)}: the database files are stored inside the container. Removing it deletes the database. "
-                          "Make a full backup, then move to a container with a Docker volume.")
+        first = rows is not None and not self.table.data
+        others = sum(not r["oracle"] for r in self.rows)
+        self.others.setText(f"Show other containers ({others})")
+        self.others.setVisible(bool(others))
+        self.table.set_rows([r for r in self.rows if r["oracle"] or self.others.isChecked()])
+        if first and not self.table.current():   # start with the container of the active connection
+            mine = self.ctx.profile().get("container")
+            for i in range(self.table.table.rowCount()):
+                if self.table._row_data(i)["name"] == mine:
+                    self.table.table.selectRow(i)
+        # A container that never started has no database in it yet
+        risky = [r["name"] for r in self.rows if r["storage"] == "container" and r["status"] != "created"]
+        self.warn.setText(f"⚠  The database of {', '.join(risky)} is stored inside the container: removing the container deletes it. Make a full backup, "
+                          "then move it to a container with a volume.")
         self.warn.setVisible(bool(risky))
+        self._details()
+
+    def _details(self):
+        c = self.table.current()
+        self.info.setVisible(bool(c))
+        if c:
+            self.info.setText("     ".join(f"{k}: {v}" for k, v in (("Folders and volumes", c["mounts_text"] or "none"), ("Network", c["networks"]), ("Started", c["started"]), ("ID", c["id"])) if v))
 
     def _menu(self, m: QMenu, c: dict):
         run = c["status"] == "running"
@@ -98,6 +122,7 @@ class ContainersPage(Page):
         m.addSeparator()
         m.addAction("View live logs", self.logs)
         m.addAction("Open terminal", self.terminal).setEnabled(run)
+        m.addAction("Test Oracle", self.test).setEnabled(run and bool(c["oracle"]))
         m.addAction("Open SQL*Plus", self.sqlplus).setEnabled(run and bool(c["oracle"]))
         m.addAction("Inspect", lambda: self._inspect(c))
         folders = [x["source"] for x in c["mounts"] if x["type"] == "bind" and x["source"][1:2] == ":"]
@@ -288,7 +313,7 @@ class LogWindow(QWidget):
 
 
 class ImagesPage(Page):
-    title, subtitle = "Docker Images", "Images on this computer. An image that is already here is never downloaded again."
+    title, subtitle = "Images", "An image that is already on this computer is never downloaded again"
 
     def build(self):
         self.action("Refresh", self.refresh, icon_name="refresh")
@@ -383,8 +408,9 @@ class _SimpleList(Page):
         self.action(f"New {self.what}", self._new, "primary", "add")
         self.table = DataTable(self.columns, empty=f"No {self.what}s.")
         self.table.menu_builder = lambda m, r: m.addAction("Remove…", self._remove)
+        remove = button("Remove…", self._remove, "danger", "trash")
+        self.table.tools(remove), self.table.needs(remove)
         self.add(self.table, 1)
-        self.add(row(button("Remove", self._remove, "danger", "trash")))
 
     def on_show(self, **kw):
         self.refresh()
@@ -426,17 +452,22 @@ class NetworksPage(_SimpleList):
 
 
 class EnginePage(Page):
-    title, subtitle = "Docker Settings", "Docker Desktop, engine and WSL2"
+    title, subtitle = "Docker Status", "Is Docker ready for Oracle?"
 
     def build(self):
         self.action("Refresh", self.refresh, icon_name="refresh")
         self.action("Open Docker Desktop", self._start, "primary", "play")
-        c = Card("Docker engine")
+        c = Card()
+        self.state = c.add(label("Checking…", "title"))
+        self.facts = {k: label("", "", True) for k in ("Version", "Processors for Docker", "Memory for Docker", "Problem")}
+        self.form = c.add(form(*self.facts.items()))
+        self.add(c)
+        self.more = Section("Technical details", "Paths, disk use and WSL")
         self.view = LogView()
         self.view.setMinimumHeight(260)
-        c.add(self.view)
-        self.add(c, 1)
-        h = Card("If Docker does not answer")
+        self.more.add(self.view)
+        self.add(self.more)
+        self.help = h = Section("If Docker does not answer", "What to try")
         h.add(label("1. Open Docker Desktop and wait for 'Engine running'. The first start can take a few minutes.\n"
                     "2. If it stays on 'Starting', quit Docker Desktop from the tray icon and open it again.\n"
                     "3. Check WSL2: run  wsl --status  in PowerShell. Docker Desktop needs WSL2 or Hyper-V.\n"
@@ -444,9 +475,24 @@ class EnginePage(Page):
                     "5. Memory and CPU limits are in Docker Desktop > Settings > Resources, or in the .wslconfig file for WSL2.\n\n"
                     "This application never changes Docker Desktop or WSL2 settings.", "", True))
         self.add(h)
+        self.body.addStretch(1)
 
     def on_show(self, **kw):
         self.refresh()
+
+    def _show(self, r):
+        i, text = r
+        up = i["running"]
+        self.state.setText("Docker is running" if up else "Docker is not running")
+        self.state.setStyleSheet(f"color: {C['ok' if up else 'error']};")
+        values = {"Version": i["version"], "Processors for Docker": str(i["cpus"]), "Memory for Docker": format_bytes(i["memory"])} if up else {"Problem": i["error"]}
+        for k, w in self.facts.items():
+            w.setText(values.get(k, ""))
+            self.form.setRowVisible(w, k in values)
+        if not up:
+            self.help.head.setChecked(True)
+        self.view.setPlainText(text)
+        self.win.set_docker_status(i)
 
     def refresh(self):
         def work():
@@ -459,7 +505,7 @@ class EnginePage(Page):
                           ("Disk use", "\n" + self.ctx.docker.call(["system", "df"], 60))]
             lines.append(("WSL distributions", "\n" + self.ctx.docker.wsl_status()))
             return i, "\n".join(f"{k + ':':<20}{v}" for k, v in lines)
-        self.run(work, lambda r: (self.view.setPlainText(r[1]), self.win.set_docker_status(r[0])))
+        self.run(work, self._show)
 
     def _start(self):
         self.guard(self.ctx.docker.start_desktop)
@@ -467,7 +513,7 @@ class EnginePage(Page):
 
 
 class DockerMonitorPage(Page):
-    title, subtitle = "Docker Resource Monitor", "Measured by 'docker stats' while this page is open"
+    title, subtitle = "Container Resources", "Measured by 'docker stats' while this page is open"
 
     def build(self):
         self.pause = self.action("Pause", self._pause, icon_name="stop")

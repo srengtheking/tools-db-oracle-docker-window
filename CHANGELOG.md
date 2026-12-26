@@ -7,6 +7,7 @@ The application is now **TUFU DB Tools**, with a new interface. The version 1 in
 ### New
 - PySide6 interface with dark and light themes, English and partial Khmer
 - Create Oracle Container wizard that reuses local images, checks everything first and connects at the end
+- Simple menu with six groups, a dashboard that names the next step, and rare options kept in closed sections
 - Containers, images (TAR import and export, pull), volumes, networks, resource monitor
 - Database explorer, users, tablespaces, SQL workspace, health, character set, sessions, archive log, performance
 - Schema migration with row count comparison, backup scheduler with retention, job history, error diagnostics

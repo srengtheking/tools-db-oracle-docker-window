@@ -4,7 +4,8 @@ import json
 import re
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLineEdit, QListWidget, QPlainTextEdit,
                                QRadioButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -34,7 +35,7 @@ def parse_pairs(text: str, sep: str) -> list:
 
 
 class WizardPage(Page):
-    title, subtitle = "Create Container", "Build an Oracle database container step by step"
+    title, subtitle = "Create Container", "A new Oracle database in 9 short steps"
 
     def build(self):
         self.action("Load template…", self._load)
@@ -46,6 +47,8 @@ class WizardPage(Page):
         for i, s in enumerate(TITLES):
             self.steps.addItem(f"{i + 1}.  {s}")
             self.steps.item(i).setFlags(Qt.ItemIsEnabled)
+            self.steps.item(i).setSizeHint(QSize(100, 38))
+        self.steps.itemClicked.connect(self._jump)
         h.addWidget(self.steps)
         self.stack = QStackedWidget()
         h.addWidget(self.stack, 1)
@@ -443,12 +446,23 @@ class WizardPage(Page):
         self.message.setText("")
         for n in range(len(TITLES)):
             it = self.steps.item(n)
-            it.setIcon(icon("check", C["ok"]) if n < i else icon("play", C["accent"]) if n == i else icon("history", C["border"]))
+            it.setText(f"  {'✓' if n < i else n + 1}   {TITLES[n]}")
+            it.setForeground(QColor(C["ok"] if n < i else C["text"] if n == i else C["muted"]))
+            it.setBackground(QColor(C["sel"]) if n == i else QBrush())
+            font = it.font()
+            font.setBold(n == i)
+            it.setFont(font)
         self.steps.setCurrentRow(i)
         self.back.setEnabled(0 < i < 8)
         self.next.setVisible(i < 8)
         self.next.setText("Create container" if i == 7 else "Next")
         self.next.setEnabled(True)
+
+    def _jump(self, item):
+        """Go back to a finished step. Going forward needs Next, which checks each step."""
+        n = self.steps.row(item)
+        if n < self.stack.currentIndex() < 8:
+            self._show(n)
 
     def _go(self, i):
         if i >= 0:

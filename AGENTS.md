@@ -29,7 +29,7 @@ TUFU DB Tools: a Windows desktop application for Oracle databases in Docker. Rea
 
 - No Docker or SQL logic in `app/ui`. No Qt in `app/services`, `app/core`, `app/security`.
 - Nothing slow on the UI thread: `Page.run` or `ctx.jobs.submit`.
-- Colours only from `theme.C`; new buttons through `button()`; tables through `DataTable`.
+- Colours only from `theme.C`; new buttons through `button()`; tables through `DataTable`. Read [docs/UX_UI_DESIGN.md](docs/UX_UI_DESIGN.md) before changing a page: few buttons, rare options closed, no empty pages.
 - Show a percentage only if it was measured. Say "unknown" when something could not be read.
 - Error messages say what happened and what to do next, in simple English.
 - Text in `t("...")` can be translated in `app/ui/i18n.py`.

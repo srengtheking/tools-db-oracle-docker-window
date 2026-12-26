@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QRunnable, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
@@ -85,6 +85,16 @@ def button(text: str, on_click=None, kind: str = "", icon_name: str = "", tip: s
     return b
 
 
+def menu_button(text: str, *items) -> QPushButton:
+    """Button that opens a short menu. items: (text, function), or None for a line."""
+    b = button(text, kind="menu")
+    m = QMenu(b)
+    for it in items:
+        m.addAction(t(it[0]), it[1]) if it else m.addSeparator()
+    b.setMenu(m)
+    return b
+
+
 def combo(items: Sequence, current: Any = None) -> QComboBox:
     """items: strings, or (text, value) pairs"""
     c = QComboBox()
@@ -93,7 +103,9 @@ def combo(items: Sequence, current: Any = None) -> QComboBox:
     if current is not None:
         i = c.findData(current)
         c.setCurrentIndex(i if i >= 0 else 0)
-    c.setMinimumWidth(170)
+    c.setMinimumWidth(150)
+    c.setMinimumContentsLength(10)
+    c.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
     return c
 
 
@@ -117,14 +129,65 @@ class Card(QFrame):
         super().__init__()
         self.setObjectName("card")
         self.box = QVBoxLayout(self)
-        self.box.setContentsMargins(16, 14, 16, 14)
-        self.box.setSpacing(10)
+        self.box.setContentsMargins(18, 16, 18, 16)
+        self.box.setSpacing(12)
         if title:
             self.box.addWidget(label(t(title), "heading"))
 
     def add(self, item):
         self.box.addWidget(item) if isinstance(item, QWidget) else self.box.addLayout(item)
         return item
+
+
+class Section(Card):
+    """Card whose content is hidden until its title is clicked. For options most people never need."""
+    def __init__(self, title: str, hint: str = "", opened: bool = False):
+        super().__init__()
+        self.head = QPushButton(t(title))
+        self.head.setObjectName("section")
+        self.head.setCheckable(True)
+        self.head.setCursor(Qt.PointingHandCursor)
+        self.head.toggled.connect(self._toggled)
+        self.hint = label(hint, "muted")
+        self.box.addLayout(row(self.head, None, self.hint, stretch=False))
+        self.inner = QWidget()
+        self.inner.setObjectName("scrollbody")
+        self.box.addWidget(self.inner)
+        self.box = QVBoxLayout(self.inner)
+        self.box.setContentsMargins(0, 0, 0, 0)
+        self.box.setSpacing(12)
+        self.head.setChecked(opened)
+        self._toggled(opened)
+
+    def _toggled(self, on):
+        self.head.setIcon(icon("down" if on else "right"))
+        self.inner.setVisible(on)
+        self.hint.setVisible(not on)
+
+
+class EmptyState(QWidget):
+    """Shown in place of a page that has nothing to work with: what is wrong, and the button that fixes it."""
+    def __init__(self, icon_name: str = "plug"):
+        super().__init__()
+        v = QVBoxLayout(self)
+        v.setSpacing(10)
+        pic = QLabel()
+        pic.setPixmap(icon(icon_name, C["accent"], 44).pixmap(44, 44))
+        self.head, self.text = label("", "title"), label("", "muted", True)
+        for w in (pic, self.head, self.text):
+            w.setAlignment(Qt.AlignCenter)
+        self.text.setFixedWidth(500)
+        self.buttons = QHBoxLayout()
+        self.buttons.setSpacing(8)
+        v.addStretch(2), v.addWidget(pic), v.addWidget(self.head), v.addWidget(self.text, 0, Qt.AlignHCenter)
+        v.addSpacing(6)
+        v.addLayout(row(None, self.buttons, None, stretch=False))
+        v.addStretch(3)
+
+    def show_(self, title: str, text: str):
+        self.head.setText(t(title)), self.text.setText(text)
+        self.text.ensurePolished()
+        self.text.setFixedHeight(self.text.heightForWidth(500) + 4)
 
 
 class PasswordEdit(QLineEdit):
@@ -192,6 +255,16 @@ def scroll(inner: QWidget) -> QScrollArea:
     return a
 
 
+def with_actions(inner: QWidget, *buttons) -> QWidget:
+    """A scrolling form with its buttons always in view below it."""
+    w = QWidget()
+    v = QVBoxLayout(w)
+    v.setContentsMargins(0, 0, 0, 0)
+    v.setSpacing(12)
+    v.addWidget(scroll(inner), 1), v.addLayout(row(*buttons, stretch=None not in buttons))
+    return w
+
+
 # ---- table -------------------------------------------------------------
 
 class _Item(QTableWidgetItem):
@@ -207,13 +280,14 @@ class _Item(QTableWidgetItem):
 class DataTable(QWidget):
     """
     columns: (title, key) or (title, key, formatter). Rows are dictionaries.
+    fit: the first column takes the free width, so a narrow table never scrolls sideways.
     Keys listed in status_keys are coloured by their meaning (and always keep their text).
     """
     activated = Signal(dict)
     selected = Signal()
 
     def __init__(self, columns: Sequence, search: bool = True, empty: str = "Nothing to show yet.", status_keys: Sequence[str] = (),
-                 multi: bool = False):
+                 multi: bool = False, fit: bool = False):
         super().__init__()
         self.columns, self.status_keys, self.data = [tuple(c) + (None,) * (3 - len(c)) for c in columns], set(status_keys), []
         self.menu_builder: Optional[Callable[[QMenu, dict], None]] = None
@@ -226,21 +300,29 @@ class DataTable(QWidget):
         self.filter.textChanged.connect(self._apply_filter)
         self.bar = QHBoxLayout()
         self.bar.addWidget(self.filter)
+        self.bar.setSpacing(8)
         self.bar.addStretch(1)
-        if search:
-            v.addLayout(self.bar)
+        self.search, self._needs = search, []
+        self.filter.hide()   # appears when the list is long enough to need it
+        v.setSpacing(10)
+        v.addLayout(self.bar)
         self.table = QTableWidget(0, len(self.columns))
         self.table.setHorizontalHeaderLabels([t(c[0]) for c in self.columns])
         self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(34)
+        self.table.verticalHeader().setDefaultSectionSize(38)
         self.table.setShowGrid(False)
+        self.table.setWordWrap(False)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.ExtendedSelection if multi else QAbstractItemView.SingleSelection)
         self.table.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
         head = self.table.horizontalHeader()
         head.setSectionResizeMode(QHeaderView.Interactive)
-        head.setStretchLastSection(True)
+        head.setStretchLastSection(not fit)
+        if fit:
+            head.setSectionResizeMode(QHeaderView.ResizeToContents)
+            head.setSectionResizeMode(0, QHeaderView.Stretch)
+        self.fit = fit
         head.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         head.setSortIndicatorClearable(True)
         head.setSortIndicator(-1, Qt.AscendingOrder)  # keep the given order until a header is clicked
@@ -248,15 +330,45 @@ class DataTable(QWidget):
         self.table.customContextMenuRequested.connect(self._menu)
         self.table.itemDoubleClicked.connect(lambda i: self.activated.emit(self._row_data(i.row())))
         self.table.itemSelectionChanged.connect(self.selected)
+        self.table.itemSelectionChanged.connect(self._sync)
         v.addWidget(self.table, 1)
         self._empty_text = empty
         # "No users." would be a false statement before anything was read
         self.empty = label("Not loaded yet." if empty.startswith("No ") else empty, "muted", True)
         self.empty.setAlignment(Qt.AlignCenter)
-        self.empty.setMinimumHeight(60)
-        v.addWidget(self.empty)
+        self.empty.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.empty.setParent(self.table.viewport())
+        self.table.viewport().installEventFilter(self)
         self._sized = False
+        self._fit()
         self._apply_filter()
+
+    def eventFilter(self, obj, e):
+        if e.type() == QEvent.Resize:
+            self.empty.setGeometry(obj.rect().adjusted(16, 4, -16, -4))
+        return False
+
+    def tools(self, *widgets):
+        """Put buttons at the right end of the bar above the table."""
+        for w in widgets:
+            self.bar.addWidget(w)
+
+    def needs(self, *buttons, when: Callable[[dict], bool] = None):
+        """These buttons work only while a row is selected, and only if when(row) is true."""
+        self._needs += [(b, when) for b in buttons]
+        self._sync()
+
+    def _sync(self):
+        r = self.current() if self._needs else None
+        for b, when in self._needs:
+            b.setEnabled(bool(r) and (when is None or bool(when(r))))
+
+    def _fit(self):
+        if self.fit:
+            return
+        self.table.resizeColumnsToContents()
+        for j in range(len(self.columns)):
+            self.table.setColumnWidth(j, min(460 if j == 0 else 340, max(80, self.table.columnWidth(j) + 12)))
 
     def set_rows(self, rows: List[Dict[str, Any]]):
         keep = {id_ for id_ in (self._key(r) for r in self.selection())}
@@ -279,9 +391,7 @@ class DataTable(QWidget):
         self.table.setSortingEnabled(True)
         if rows and not self._sized:
             self._sized = True
-            self.table.resizeColumnsToContents()
-            for j in range(len(self.columns)):
-                self.table.setColumnWidth(j, min(340, max(80, self.table.columnWidth(j) + 14)))
+            self._fit()
         self.table.clearSelection()
         for i in range(self.table.rowCount()):
             if self._key(self._row_data(i)) in keep:
@@ -301,6 +411,13 @@ class DataTable(QWidget):
             self.table.setRowHidden(i, not hit)
             shown += hit
         self.empty.setVisible(shown == 0)
+        if text and not shown:
+            self.empty.setText(f"Nothing matches '{self.filter.text()}'.")
+        elif self._sized or self.data:
+            self.empty.setText(self._empty_text)
+        if self.search:
+            self.filter.setVisible(bool(text) or self.table.rowCount() > 8)
+        self._sync()
 
     def selection(self) -> List[dict]:
         rows = sorted({i.row() for i in self.table.selectedIndexes()})
@@ -603,8 +720,8 @@ class Page(QWidget):
         self.ctx, self.win = ctx, window
         self.setObjectName("page")
         v = QVBoxLayout(self)
-        v.setContentsMargins(24, 18, 24, 16)
-        v.setSpacing(12)
+        v.setContentsMargins(28, 22, 28, 20)
+        v.setSpacing(16)
         head = QHBoxLayout()
         text = QVBoxLayout()
         text.setSpacing(2)
@@ -612,11 +729,17 @@ class Page(QWidget):
         self.sub = label(self.subtitle, "muted", True)
         text.addWidget(self.sub)
         head.addLayout(text, 1)
-        self.actions = QHBoxLayout()
+        self.actions_box = QWidget()
+        self.actions = QHBoxLayout(self.actions_box)
+        self.actions.setContentsMargins(0, 0, 0, 0)
         self.actions.setSpacing(8)
-        head.addLayout(self.actions)
+        head.addWidget(self.actions_box)
         v.addLayout(head)
-        self.body = v
+        self.content = QWidget()
+        v.addWidget(self.content, 1)
+        self.body = QVBoxLayout(self.content)
+        self.body.setContentsMargins(0, 0, 0, 0)
+        self.body.setSpacing(14)
         self.build()
 
     def build(self):
@@ -659,7 +782,7 @@ class Page(QWidget):
         if prof.get("environment") != "Production":
             return True
         if prof.get("read_only", True):
-            show_error(self, f"'{prof['name']}' is a production connection in read-only mode. Turn that off in Database Connections first.",
+            show_error(self, f"'{prof['name']}' is a production connection in read-only mode. Turn that off in Connections first.",
                        "Production is protected")
             return False
         return confirm_typed(self, "This is a PRODUCTION database", f"{action} on '{prof['name']}'.", prof["name"], "Continue")

@@ -12,12 +12,12 @@ from app.core.settings import PERFORMANCE
 from app.logger import logger
 from app.services import diagnostics
 from app.ui.theme import C
-from app.ui.widgets import Card, DataTable, LogView, Page, PathEdit, button, combo, form, label, open_folder, row, toast
+from app.ui.widgets import Card, DataTable, LogView, Page, PathEdit, button, combo, form, label, open_folder, row, toast, with_actions
 from app.utils import get_resource_dir
 
 
 class LogsPage(Page):
-    title, subtitle = "System Logs", "Passwords are always hidden"
+    title, subtitle = "Logs", "Passwords are always hidden"
 
     def build(self):
         self.action("Open log folder", lambda: self.guard(open_folder, str(logger.get_log_dir())), icon_name="folder")
@@ -54,7 +54,7 @@ class LogsPage(Page):
 
 
 class DiagnosticsPage(Page):
-    title, subtitle = "Error Diagnostics", "Paste an error or a log, or check the active connection. Checks are read-only."
+    title, subtitle = "Error Help", "Paste an error or a log, or check the active connection. Checks are read-only."
 
     def build(self):
         self.action("Check active connection", self._check, "primary", "health")
@@ -149,23 +149,27 @@ class SettingsPage(Page):
 
     def build(self):
         s = self.ctx.settings
+        inner = QWidget()
+        box = QVBoxLayout(inner)
+        box.setContentsMargins(0, 0, 8, 0)
+        box.setSpacing(14)
+        self.add(with_actions(inner, button("Save", self._save, "primary")), 1)
         c = Card("Appearance")
         self.theme, self.lang = combo([("Dark", "dark"), ("Light", "light")], s["theme"]), combo([("English", "en"), ("ភាសាខ្មែរ", "km")], s["language"])
         c.add(form(("Theme", self.theme), ("Language", self.lang)))
-        self.add(c)
+        box.addWidget(c)
         d = Card("Performance and tools")
         self.perf, self.docker, self.client = combo(list(PERFORMANCE), None), PathEdit(s["docker_path"], "open", "docker.exe (docker.exe)"), PathEdit(s["oracle_client_dir"], placeholder="Not needed for 12c and 19c")
         self.perf.setCurrentText(s["performance"])
         d.add(form(("Performance mode", self.perf), ("Docker command", self.docker), ("Oracle Client folder", self.client)))
         d.add(label("Low Resource runs one heavy job at a time and refreshes less often. An Oracle Client is only needed for databases older than 12.1 or for encrypted network connections. "
                     "Performance and Oracle Client changes take effect after a restart.", "muted", True))
-        self.add(d)
-        self.add(row(button("Save", self._save, "primary")))
+        box.addWidget(d)
         e = Card("Data")
         e.add(label(f"Settings, logs and job history: {data_dir()}\nPasswords: {'Windows Credential Manager' if self.ctx.config.store.persistent else 'this session only'}", "", True))
         e.add(row(button("Open folder", lambda: self.guard(open_folder, str(data_dir())), icon_name="folder")))
-        self.add(e)
-        self.body.addStretch(1)
+        box.addWidget(e)
+        box.addStretch(1)
 
     def _save(self):
         s = self.ctx.settings
@@ -179,7 +183,7 @@ class SettingsPage(Page):
 
 
 class AboutPage(Page):
-    title, subtitle = "About TUFU DB Tools", APP_SUBTITLE
+    title, subtitle = "About", APP_SUBTITLE
 
     def build(self):
         import platform

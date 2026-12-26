@@ -58,6 +58,59 @@ class TestInterface(unittest.TestCase):
         finally:
             self.ctx.settings.set("language", "en")
 
+    def test_menu_opens_one_group_at_a_time(self):
+        for key in ("containers", "users", "dashboard"):
+            self.win.go(key)
+            opened = [g for g in self.win.nav_groups if g.isExpanded()]
+            self.assertEqual(opened, [self.win.nav.currentItem().parent()] if key != "dashboard" else [])
+
+    def test_buttons_need_a_selection(self):
+        self.win.go("containers")
+        p = self.win.pages["containers"]
+        base = dict(oracle="12c", storage="volume", mounts_text="", networks="", started="", id="1")
+        p.table.set_rows([])
+        start, stop = (next(b for b, _ in p.table._needs if b.text() == x) for x in ("Start", "Stop"))
+        p._fill([dict(base, name="a", status="running"), dict(base, name="b", status="exited", id="2")])
+        self.assertFalse(start.isEnabled() or stop.isEnabled())
+        p.table.table.selectRow(0)
+        self.assertEqual((start.isEnabled(), stop.isEnabled()), (False, True))
+        p.table.table.selectRow(1)
+        self.assertEqual((start.isEnabled(), stop.isEnabled()), (True, False))
+
+    def test_page_without_connection_says_what_to_do(self):
+        self.win.go("users")
+        p = self.win.pages["users"]
+        self.spin(3, lambda: p.is_blocked)
+        self.assertTrue(p.is_blocked and p.blocked.isVisible())
+        self.assertFalse(p.content.isVisible())
+        p.fine()   # connected
+        self.assertTrue(p.content.isVisible() and not p.blocked.isVisible())
+        p.problem(ValueError("one request failed"))   # what was read stays on screen
+        self.assertTrue(p.content.isVisible() and "one request failed" in p.sub.text())
+
+    def test_warning_only_for_containers_that_hold_a_database(self):
+        self.win.go("containers")
+        p = self.win.pages["containers"]
+        c = dict(oracle="12c", storage="container", mounts_text="", networks="", started="", id="1", name="x")
+        p._fill([dict(c, status="created")])
+        self.assertFalse(p.warn.isVisible())
+        p._fill([dict(c, status="exited")])
+        self.assertTrue(p.warn.isVisible())
+
+    def test_dashboard_names_the_next_step(self):
+        self.win.go("dashboard")
+        p = self.win.pages["dashboard"]
+        box = {"name": "none", "status": "exited"}
+        state = lambda **k: {"engine": {"running": True}, "containers": [], "db": None, "db_error": "ORA-01017: refused", **k}
+        p._next_step(state(engine={"running": False}))
+        self.assertIn("Docker is not running", p.next_head.text())
+        p._next_step(state(containers=[box]))
+        self.assertIn("stopped", p.next_head.text())
+        p._next_step(state())
+        self.assertIn("password", p.next_head.text())
+        p._next_step(state(db={"open_mode": "READ WRITE"}))
+        self.assertEqual(p.next_button.text(), "Back up now")
+
     def test_failed_job_is_reported(self):
         def bad(job):
             raise JobFailed("it broke")

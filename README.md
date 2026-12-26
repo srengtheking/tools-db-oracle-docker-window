@@ -22,7 +22,7 @@ One EXE file. No Oracle Client, no Python, no cloud, no paid service.
 
 1. Start Docker Desktop.
 2. Start `TUFU-DB-Tools.exe`.
-3. New database: **Create Container**. Existing database: **Database Connections > New**.
+3. New database: **Create Container**. Existing database: **Oracle Database > Connections > New connection**.
 
 Upgrading from *Oracle Docker DB Tool*? Your profiles are imported. See [INSTALLATION](docs/INSTALLATION.md).
 

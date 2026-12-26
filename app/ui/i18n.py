@@ -18,6 +18,8 @@ KM = {
     "Start backup": "ចាប់ផ្តើមបម្រុងទុក", "Start restore": "ចាប់ផ្តើមស្តារ", "Open folder": "បើកថត", "Browse": "រកមើល", "Close": "បិទ",
     "Create Oracle Container": "បង្កើតកុងតឺន័រ Oracle", "Import Docker Image": "នាំចូលរូបភាព Docker", "New Backup": "បម្រុងទុកថ្មី", "Run Health Check": "ពិនិត្យសុខភាព",
     "Open Dump Folder": "បើកថត Dump", "Connect Database": "តភ្ជាប់មូលដ្ឋានទិន្នន័យ", "Start Database": "ចាប់ផ្តើមមូលដ្ឋានទិន្នន័យ", "Quick actions": "សកម្មភាពរហ័ស",
+    "Connections": "ការតភ្ជាប់", "Explorer": "រុករកទិន្នន័យ", "Khmer and Unicode": "ខ្មែរ និងយូនីកូដ", "Back Up": "បម្រុងទុក", "Restore": "ស្តារ",
+    "Dump Files": "ឯកសារ Dump", "Schedules": "កាលវិភាគ", "Docker": "Docker", "Images": "រូបភាព", "Logs": "កំណត់ហេតុ", "About": "អំពី",
     "Recent activity": "សកម្មភាពថ្មីៗ", "Language": "ភាសា", "Theme": "រូបរាង", "Active jobs": "ការងារសកម្ម",
 }
 

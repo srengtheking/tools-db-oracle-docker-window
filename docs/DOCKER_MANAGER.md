@@ -3,9 +3,9 @@
 | Page | What it does |
 |---|---|
 | Containers | Start, stop, restart, logs, test Oracle, SQL*Plus, rename, change limits, clone settings, remove |
-| Docker Images | List, inspect, tag, pull, import from TAR, export, remove |
+| Images | List, inspect, tag, pull, import from TAR, export, remove |
 | Volumes, Networks | List, create, remove when unused |
-| Docker Settings | Engine state, WSL2, resources, Oracle Listener ports. Docker's own settings are only shown |
+| Docker Status | Engine state, WSL2, resources, Oracle Listener ports. Docker's own settings are only shown |
 
 ## Protection
 

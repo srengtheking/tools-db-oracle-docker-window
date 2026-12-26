@@ -22,16 +22,15 @@ from app.utils import get_resource_dir
 
 # (title, icon, page key, arguments for the page)
 NAV = [
-    ("Overview", [("Dashboard", "dashboard", "dashboard", {})]),
-    ("Docker Management", [("Containers", "container", "containers", {}), ("Create Container", "add", "create", {}), ("Docker Images", "image", "images", {}), ("Import Image", "import", "images", {"do": "import"}),
-                           ("Pull Image", "download", "images", {"do": "pull"}), ("Volumes", "volume", "volumes", {}), ("Networks", "network", "networks", {}), ("Docker Settings", "settings", "engine", {})]),
-    ("Oracle Database", [("Database Connections", "plug", "connections", {}), ("Database Explorer", "tree", "explorer", {}), ("Users and Schemas", "users", "users", {}), ("Tablespaces", "database", "tablespaces", {}),
-                         ("SQL Workspace", "sql", "sql", {}), ("Database Health", "health", "health", {}), ("Character Set and Unicode", "text", "charset", {})]),
-    ("Backup and Restore", [("Backup Database", "backup", "backup", {}), ("Restore Database", "restore", "restore", {}), ("Dump File Manager", "file", "dumps", {}), ("Schema Migration", "migrate", "migration", {}),
-                            ("Backup Scheduler", "clock", "scheduler", {}), ("Job History", "history", "jobs", {})]),
-    ("Monitoring", [("Docker Resource Monitor", "chart", "dockermon", {}), ("Active Sessions", "session", "dbmon", {"tab": "sessions"}), ("Storage Monitor", "volume", "dbmon", {"tab": "storage"}),
-                    ("Archive Log Monitor", "archive", "dbmon", {"tab": "archive"}), ("Performance Monitor", "speed", "dbmon", {"tab": "performance"})]),
-    ("System", [("System Logs", "log", "logs", {}), ("Error Diagnostics", "alert", "diagnostics", {}), ("Notifications", "bell", "notifications", {}), ("Settings", "settings", "settings", {}), ("About TUFU DB Tools", "info", "about", {})]),
+    ("", [("Dashboard", "dashboard", "dashboard", {})]),
+    ("Oracle Database", [("Connections", "plug", "connections", {}), ("Explorer", "tree", "explorer", {}), ("SQL Workspace", "sql", "sql", {}), ("Users and Schemas", "users", "users", {}),
+                         ("Tablespaces", "database", "tablespaces", {}), ("Database Health", "health", "health", {}), ("Khmer and Unicode", "text", "charset", {})]),
+    ("Backup and Restore", [("Back Up", "backup", "backup", {}), ("Restore", "restore", "restore", {}), ("Dump Files", "file", "dumps", {}), ("Schema Migration", "migrate", "migration", {}),
+                            ("Schedules", "clock", "scheduler", {}), ("Job History", "history", "jobs", {})]),
+    ("Docker", [("Containers", "container", "containers", {}), ("Create Container", "add", "create", {}), ("Images", "image", "images", {}), ("Volumes", "volume", "volumes", {}),
+                ("Networks", "network", "networks", {}), ("Docker Status", "info", "engine", {})]),
+    ("Monitoring", [("Database Monitor", "session", "dbmon", {}), ("Container Resources", "chart", "dockermon", {})]),
+    ("System", [("Error Help", "alert", "diagnostics", {}), ("Logs", "log", "logs", {}), ("Notifications", "bell", "notifications", {}), ("Settings", "settings", "settings", {}), ("About", "info", "about", {})]),
 ]
 PAGES = {"dashboard": DashboardPage, "containers": dp.ContainersPage, "create": WizardPage, "images": dp.ImagesPage, "volumes": dp.VolumesPage, "networks": dp.NetworksPage, "engine": dp.EnginePage,
          "connections": op.ConnectionsPage, "explorer": op.ExplorerPage, "users": op.UsersPage, "tablespaces": op.TablespacesPage, "sql": SqlPage, "health": op.HealthPage, "charset": op.CharsetPage,
@@ -52,7 +51,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{APP_NAME} - {APP_SUBTITLE}")
         self.setWindowIcon(QIcon(str(get_resource_dir() / "assets" / "image" / "TUFU-DB-Tools-app.ico")))
         self.resize(1360, 840)
-        self.setMinimumSize(1000, 640)
+        self.setMinimumSize(1080, 660)
         self.bridge = JobBridge()
         self.bridge.event.connect(self._job_event, Qt.QueuedConnection)
         ctx.jobs.subscribe(lambda job, what: self.bridge.event.emit(job, what) if what != "log" else None)
@@ -104,7 +103,7 @@ class MainWindow(QMainWindow):
         f = QFrame()
         f.setObjectName("header")
         h = QHBoxLayout(f)
-        h.setContentsMargins(10, 7, 14, 7)
+        h.setContentsMargins(12, 9, 16, 9)
         h.setSpacing(10)
         h.addWidget(self._tool("menu", "Show or hide the sidebar (Ctrl+B)", self._toggle_side))
         logo = QLabel()
@@ -125,8 +124,6 @@ class MainWindow(QMainWindow):
         self.profile.setToolTip("Active database connection")
         self.profile.currentTextChanged.connect(self._profile_changed)
         h.addWidget(self.profile)
-        self.docker_dot = label("Docker: …", "muted")
-        h.addWidget(self.docker_dot)
         self.bell = self._tool("bell", "Notifications", lambda: self.go("notifications"))
         self.bell.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         h.addWidget(self.bell)
@@ -140,35 +137,44 @@ class MainWindow(QMainWindow):
         f = QFrame()
         f.setObjectName("sidebar")
         v = QVBoxLayout(f)
-        v.setContentsMargins(6, 8, 6, 8)
+        v.setContentsMargins(8, 12, 8, 8)
         self.nav = QTreeWidget()
         self.nav.setObjectName("nav")
         self.nav.setHeaderHidden(True)
-        self.nav.setIndentation(8)
+        self.nav.setRootIsDecorated(False)
+        self.nav.setIndentation(10)
         self.nav.setIconSize(QSize(18, 18))
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav_groups, self.nav_pages = [], []
         for group, items in NAV:
-            g = QTreeWidgetItem(self.nav, [t(group)])
-            g.setFlags(Qt.ItemIsEnabled)
-            font = g.font(0)
-            font.setBold(True)
-            g.setFont(0, font)
-            g.setData(0, Qt.UserRole + 1, t(group))
+            parent = self.nav
+            if group:
+                parent = QTreeWidgetItem(self.nav, [t(group)])
+                parent.setFlags(Qt.ItemIsEnabled)
+                font = parent.font(0)
+                font.setBold(True)
+                parent.setFont(0, font)
+                parent.setData(0, Qt.UserRole + 1, t(group))
+                self.nav_groups.append(parent)
             for title, ic, key, args in items:
-                it = QTreeWidgetItem(g, [t(title)])
+                it = QTreeWidgetItem(parent, [t(title)])
                 it.setIcon(0, theme.icon(ic))
                 it.setToolTip(0, t(title))
                 it.setData(0, Qt.UserRole, (key, args))
                 it.setData(0, Qt.UserRole + 1, t(title))
-            g.setExpanded(True)
+                self.nav_pages.append(it)
         self.nav.itemClicked.connect(self._nav_clicked)
         self.nav.itemActivated.connect(self._nav_clicked)
         v.addWidget(self.nav, 1)
-        self.mark = label(BRAND)
-        self.mark.setObjectName("watermark")
-        self.mark.setAlignment(Qt.AlignCenter)
-        v.addWidget(self.mark)
         return f
+
+    def _open_group(self, group):
+        """Only one group is open at a time, so the whole menu fits without scrolling."""
+        small = self.ctx.settings["sidebar_collapsed"]
+        for g in self.nav_groups:
+            on = small or g is group
+            g.setExpanded(on)
+            g.setIcon(0, QIcon() if small else theme.icon("down" if on else "right"))
 
     def _status(self):
         f = QFrame()
@@ -191,17 +197,16 @@ class MainWindow(QMainWindow):
 
     def _apply_side(self):
         small = self.ctx.settings["sidebar_collapsed"]
-        for i in range(self.nav.topLevelItemCount()):
-            g = self.nav.topLevelItem(i)
+        for g in self.nav_groups:
             g.setText(0, "" if small else g.data(0, Qt.UserRole + 1))
-            g.setSizeHint(0, QSize(10, 8) if small else QSize())
-            for j in range(g.childCount()):
-                g.child(j).setText(0, "" if small else g.child(j).data(0, Qt.UserRole + 1))
-        self.nav.setRootIsDecorated(False)
-        self.mark.setVisible(not small)
-        self.side.setMinimumWidth(58 if small else 200)
-        self.side.setMaximumWidth(58 if small else 380)
-        self.split.setSizes([58 if small else 250, 1100])
+            g.setSizeHint(0, QSize(10, 10) if small else QSize())
+        for it in self.nav_pages:
+            it.setText(0, "" if small else it.data(0, Qt.UserRole + 1))
+        cur = self.nav.currentItem()
+        self._open_group(cur.parent() if cur else None)
+        self.side.setMinimumWidth(62 if small else 200)
+        self.side.setMaximumWidth(62 if small else 380)
+        self.split.setSizes([62 if small else 230, 1130])
 
     def _toggle_theme(self):
         if self._may_rebuild():
@@ -231,7 +236,7 @@ class MainWindow(QMainWindow):
         if d:
             self.go(d[0], **d[1])
         elif not self.ctx.settings["sidebar_collapsed"]:
-            it.setExpanded(not it.isExpanded())
+            self._open_group(None if it.isExpanded() else it)
 
     def go(self, key, **args):
         """Open a page. It is created the first time it is needed."""
@@ -241,15 +246,10 @@ class MainWindow(QMainWindow):
         page = self.pages[key]
         self.stack.setCurrentWidget(page)
         self.current = (key, {k: v for k, v in args.items() if k == "tab"})
-        best = None
-        for i in range(self.nav.topLevelItemCount()):
-            for j in range(self.nav.topLevelItem(i).childCount()):
-                it = self.nav.topLevelItem(i).child(j)
-                k, a = it.data(0, Qt.UserRole)
-                if k == key and (best is None or a == self.current[1]):
-                    best = it
+        best = next((it for it in self.nav_pages if it.data(0, Qt.UserRole)[0] == key), None)
         if best:
             self.nav.setCurrentItem(best)
+            self._open_group(best.parent())
         page.on_show(**args)
 
     def _refresh(self):
@@ -271,7 +271,8 @@ class MainWindow(QMainWindow):
         if name and name != self.ctx.active_name:
             self.ctx.profiles.switch_profile(name)
             self.reload_profiles()
-            self.s_oracle.setText("Oracle: not checked")
+            self.s_oracle.setText("Oracle: checking…")
+            self.s_oracle.setStyleSheet("")
             page = self.stack.currentWidget()
             if self.current[0] not in ("sql", "create", "settings"):
                 page.on_show()
@@ -281,18 +282,19 @@ class MainWindow(QMainWindow):
             return
         self.docker_info = e
         up = e["running"]
-        self.s_docker.setText(f"Docker: {'running ' + e['version'] if up else 'not running'}")
-        self.docker_dot.setText(f"●  Docker {'running' if up else 'stopped'}")
-        self.docker_dot.setStyleSheet(f"color: {theme.C['ok' if up else 'error']};")
+        self.s_docker.setToolTip(f"Version {e['version']}" if up else e["error"])
+        self.s_docker.setText(f"●  Docker {'running' if up else 'not running'}")
+        self.s_docker.setStyleSheet(f"color: {theme.C['ok' if up else 'error']};")
 
     def set_oracle_status(self, info, error=""):
         self.oracle_info = (info, error)
-        self.s_oracle.setText(f"Oracle: {self.ctx.active_name} · {info['open_mode'] or 'connected'}" if info else "Oracle: not connected")
+        self.s_oracle.setText(f"●  {self.ctx.active_name}: {(info['open_mode'] or 'connected').lower()}" if info else f"●  {self.ctx.active_name or 'Oracle'}: not connected")
+        self.s_oracle.setStyleSheet(f"color: {theme.C['ok' if info else 'warning']};")
         self.s_oracle.setToolTip(error)
 
     def _jobs_text(self):
         a = self.ctx.jobs.active()
-        self.s_jobs.setText(f"{t('Active jobs')}: {len(a)}" + (f" · {a[0].name}: {a[0].operation}"[:110] if a else ""))
+        self.s_jobs.setText(f"{t('Active jobs')}: {len(a)} · {a[0].name}: {a[0].operation}"[:130] if a else "")
 
     def _job_event(self, job, what):
         self._jobs_text()

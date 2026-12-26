@@ -142,7 +142,11 @@ class SqlTab(QWidget):
         self.gv = QVBoxLayout(self.grid_box)
         self.gv.setContentsMargins(0, 4, 0, 0)
         self.info = label("", "muted")
-        self.gv.addLayout(row(self.info, None, button("Export CSV", lambda: self._export("csv")), button("Export Excel", lambda: self._export("xlsx")), stretch=False))
+        self.info.setText("Results appear here.")
+        self.exports = [button("Export CSV", lambda: self._export("csv")), button("Export Excel", lambda: self._export("xlsx"))]
+        self.gv.addLayout(row(self.info, None, *self.exports, stretch=False))
+        for b in self.exports:
+            b.hide()
         self.out.addTab(self.grid_box, "Result"), self.out.addTab(self.messages, "Messages")
         split.addWidget(self.out)
         split.setSizes([320, 320])
@@ -249,6 +253,8 @@ class SqlTab(QWidget):
             self.grid = DataTable([(c, i) for i, c in enumerate(shown["columns"])], empty="The query returned no rows.")
             self.grid.set_rows([dict(enumerate(x)) for x in shown["rows"]])
             self.gv.insertWidget(0, self.grid, 1)
+            for b in self.exports:
+                b.show()
             self.info.setText(f"{shown['count']} rows{' (more exist: raise Max rows)' if shown['more'] else ''} · {shown['seconds']:.3f} s")
         self.out.setCurrentIndex(0 if shown and not results[-1][2] else 1)
         self._state()
