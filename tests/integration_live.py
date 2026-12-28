@@ -320,6 +320,7 @@ def schedule():
     os.environ["TUFU_DATA_DIR"] = str(data)
     del os.environ["TUFU_MEMORY_CREDENTIALS"]        # the new process has to find the password in the real Credential Manager
     ctx = context()
+    before = {j["id"] for j in ctx.store.jobs()}         # a repeated test must not take the old result for the new one
     s = scheduler.new_schedule(name="it schedule", profile=name, backup_type="SCHEMA", target="IT_SRC", keep=2, retries=0)
     start = datetime.datetime.now() + datetime.timedelta(seconds=75)
     s.update(time=f"{start:%H:%M}", start=f"{start:%Y-%m-%d}", enabled=True)
@@ -336,7 +337,7 @@ def schedule():
         print("registered; Windows says next run:", task["next"], "expected:", scheduler.next_run(s), flush=True)
         for _ in range(140):
             time.sleep(2)
-            job = next((j for j in ctx.store.jobs() if j["kind"] == "scheduled backup" and j["ended"]), None)
+            job = next((j for j in ctx.store.jobs() if j["kind"] == "scheduled backup" and j["ended"] and j["id"] not in before), None)
             if job:
                 break
         time.sleep(3)

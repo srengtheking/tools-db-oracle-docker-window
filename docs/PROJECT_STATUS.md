@@ -34,7 +34,7 @@ For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were s
 | Another server: backup and restore, cancel, clean-up, going on after a broken network | Implemented | Unit, live with a 23 MB dump over a relay that cut the connection; not on a real second server |
 | Schema migration with comparison | Implemented | Unit, live within one 12.2 database. **12c to 19c and between two containers: not tested** |
 | Scheduler: run, lock, retention | Implemented | Unit, live |
-| Scheduler: Windows starts the backup at the planned time | Implemented | Live: registered, started by Windows at the planned minute, backup completed. Run from source, not from the EXE |
+| Scheduler: Windows starts the backup at the planned time | Implemented | Live: registered, started by Windows at the planned minute, backup completed. rc.2: started from the packaged program |
 | User Guide, F1, search, bookmarks, first steps | Implemented | Unit, screen (English and Khmer) |
 | Processor of image and computer, emulation only by choice | Implemented | Unit. Emulation itself: **not tested** |
 | macOS: Keychain, launchd, folders, menus | Implemented | Rules checked on Windows and Linux with stand-ins. **Not tested on a Mac** |
@@ -43,8 +43,8 @@ For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were s
 | Job history, notifications, logs, diagnostics | Implemented | Unit, screen |
 | Windows Credential Manager | Implemented | Live |
 | Settings of version 1 and of the beta | Implemented | Unit, self-test of the EXE |
-| EXE, portable and folder | Implemented | Built with `build.bat`; portable file and folder version: every page and all styles opened, settings of an older version read, real login to the test database. Idle on the test computer: 90 to 100 MB memory, below 1% of one processor |
-| Setup EXE and MSI | Implemented | Per user, silent, on Windows 11: install, start, repair (MSI), upgrade, refused downgrade, refusing to install next to each other, uninstall; settings unchanged. Not tested: for all users, clicking through the pages, upgrade from `install.ps1`, removal of Windows tasks at uninstall |
+| EXE, portable and folder | Implemented | rc.2: built with `build.bat`; portable file and folder version: every page and all styles opened, settings of an older version read, real login to the test database. Idle on the test computer: 90 to 100 MB memory, below 1% of one processor |
+| Setup EXE and MSI | Implemented | Per user, silent, on Windows 11: install, start, repair (MSI), upgrade, refused downgrade, refusing to install next to each other, uninstall; settings unchanged. rc.2 also replaced a real installation of rc.1, with both installers. Not tested: for all users, clicking through the pages, upgrade from `install.ps1`, removal of Windows tasks at uninstall |
 | Development signature | Implemented | Portable EXE, Setup EXE and MSI signed and checked. Changed, unsigned and self-signed-as-production files are refused |
 | GitHub: `ci.yml` | Implemented | The version of rc.1 passed on GitHub for Windows. The new macOS and website jobs: **never run** |
 | GitHub: `release.yml`, `pages.yml` | Written | Syntax and rules checked. **Never run** |
