@@ -44,6 +44,8 @@
 - Works on computers with 8 GB of memory.
 - A guide inside the program. Press F1.
 
+![The User Guide in the program](guide.jpg)
+
 ![Appearance](appearance.jpg)
 
 ## What it cannot do

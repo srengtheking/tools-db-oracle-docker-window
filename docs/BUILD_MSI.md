@@ -2,8 +2,8 @@
 
 | File | Made with | Source |
 |---|---|---|
-| `TUFU-DB-Tools-v<version>-Setup-x64.exe` | Inno Setup 6.7.3 | `installer/TUFU-DB-Tools.iss` |
-| `TUFU-DB-Tools-v<version>-Setup-x64.msi` | WiX Toolset 3.14.1 | `installer/TUFU-DB-Tools.wxs` |
+| `TUFU-DB-Tools-<version>-Windows-x64-Setup.exe` | Inno Setup 6.7.3 | `installer/TUFU-DB-Tools.iss` |
+| `TUFU-DB-Tools-<version>-Windows-x64.msi` | WiX Toolset 3.14.1 | `installer/TUFU-DB-Tools.wxs` |
 
 Both install the folder version of the program (it starts faster than the single file). Tools, once per computer:
 
@@ -26,8 +26,8 @@ powershell -ExecutionPolicy Bypass -File scripts\build-msi.ps1
 ## Behaviour of both
 
 - Install for the current user, without administrator rights, in `%LOCALAPPDATA%\Programs\TUFU DB Tools`.
-- For all users: `Setup-x64.exe /ALLUSERS`, or from an administrator prompt `msiexec /i <file>.msi MSIINSTALLPERUSER=""`.
-- Silent: `Setup-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`, or `msiexec /i <file>.msi /qn`.
+- For all users: `<file>-Setup.exe /ALLUSERS`, or from an administrator prompt `msiexec /i <file>.msi MSIINSTALLPERUSER=""`.
+- Silent: `<file>-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`, or `msiexec /i <file>.msi /qn`.
 - A newer version is never replaced by an older one. The EXE and MSI refuse to install next to each other.
 - Repair: start the Setup EXE again, or `msiexec /fa <file>.msi`.
 - The Setup EXE waits while the program runs, so a backup is never interrupted. **Close the program yourself before you use the MSI.**

@@ -1,6 +1,6 @@
 # Architecture
 
-Python 3.10+, PySide6 (Qt Widgets), python-oracledb (thin mode), the Docker command line, SQLite, PyInstaller. Windows only.
+Python 3.10+, PySide6 (Qt Widgets), python-oracledb (thin mode), the Docker command line, SQLite, PyInstaller. Windows and macOS: [CROSS_PLATFORM.md](CROSS_PLATFORM.md).
 
 ```
 main.py            start, --classic, --run-schedule ID, --self-test FILE, --release-schedules (used by the uninstallers)
@@ -16,11 +16,15 @@ app/
     provision        create the container, wait for the database, set the password
     oracle_service   connections, explorer, users, tablespaces, health, SQL workspace
     host             memory, processor and look of Windows; "unknown" when it cannot be read
+    guide            the User Guide, also used by the website
     migration scheduler dumpfiles export diagnostics
+  system/          everything that differs between Windows and macOS
   core/            paths, settings, SQLite store, background jobs, AppContext
-  security/        validation of names and passwords, Credential Manager
+  security/        validation of names and passwords, Credential Manager, Keychain
   *_manager.py     version 1 engine: Data Pump, SQL*Plus, folder mapping. Still used
   gui.py           version 1 Tk interface (python main.py --classic, source only)
+guide/             texts of the User Guide: USER_GUIDE.md
+website/           the rest of the website: WEBSITE.md
 ```
 
 ## Rules of the design
@@ -35,7 +39,7 @@ app/
 
 ## Files on the computer
 
-`%LOCALAPPDATA%\TUFU-DEV\TUFU DB Tools` (override: `TUFU_DATA_DIR`)
+`%LOCALAPPDATA%\TUFU-DEV\TUFU DB Tools`, on a Mac `~/Library/Application Support/TUFU-DEV/TUFU DB Tools` (override: `TUFU_DATA_DIR`)
 
 | File | Content |
 |---|---|

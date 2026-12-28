@@ -1,12 +1,13 @@
 # Instructions for coding agents
 
-TUFU DB Tools: a Windows desktop application for Oracle databases in Docker. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first and [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for what is proven and what is not.
+TUFU DB Tools: a desktop application for Windows and macOS, for Oracle databases in Docker and on servers. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first and [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) for what is proven and what is not.
 
 ## Commands
 
 - Run: `python main.py`
 - Tests: `python -m unittest discover -s tests`
 - Build: `build.bat` in the root folder (`build.bat nopause` in scripts). Never a manual PyInstaller command
+- Build on a Mac: `bash scripts/build-macos.sh`. Website: `python scripts/build-site.py`
 - Live test on a throwaway database: [docs/TESTING.md](docs/TESTING.md)
 
 ## Security rules
@@ -35,6 +36,10 @@ TUFU DB Tools: a Windows desktop application for Oracle databases in Docker. Rea
 - Error messages say what happened and what to do next, in simple English.
 - A SQL session belongs to the connection it was opened with. Never close it, commit it or move it to another database without the user's answer.
 - Text in `t("...")` can be translated in `app/ui/i18n.py`.
+
+- Everything that differs between Windows and macOS belongs in `app/system` ([docs/CROSS_PLATFORM.md](docs/CROSS_PLATFORM.md)). No `os.name` or `sys.platform` elsewhere. If a password store is missing, keep passwords in memory only.
+- After changing a page, correct its topic in `guide/en` ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)). The website uses the same texts.
+- Never publish the website, a tag or a release without the owner's approval.
 
 ## Keep what works
 

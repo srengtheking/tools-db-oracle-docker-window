@@ -33,6 +33,8 @@
 
 [ខ្មែរ និង Unicode](khmer-unicode)
 
+![ការណែនាំក្នុងកម្មវិធី](guide.jpg)
+
 ## អ្វីដែលវាមិនអាចធ្វើ
 
 - ការបម្រុងទុកគឺជា logical export។ សម្រាប់ point-in-time recovery អ្នកត្រូវការ RMAN។

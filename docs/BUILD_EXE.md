@@ -11,6 +11,7 @@ Installs the requirements, runs the tests, builds from `build\TUFU-DB-Tools.spec
 | `dist\TUFU-DB-Tools.exe` | One portable file. Windows unpacks and scans it at every start: 8 to 15 seconds on the test computer |
 | `dist\TUFU-DB-Tools\` | The same program as a folder, for `installer\install.ps1`. Starts much faster. Keep `_internal` next to the EXE |
 
+- `guide/` is packed too, so the help works without internet.
 - No `config.json` is copied: version 1's script put your passwords next to the EXE.
 - Other files in `dist` are left alone.
 - The version comes from `app/__init__.py`.

@@ -26,6 +26,7 @@ from app.ui.main_window import MainWindow  # noqa: E402
 from app.ui.widgets import Toast  # noqa: E402
 
 GB = 1024 ** 3
+# start is only for reports; the guide does not use it
 FILES = {"dashboard": "dashboard", "create": "create", "containers": "containers", "connections": "connections", "sql": "sql", "backup": "backup",
          "restore": "restore", "scheduler": "schedules", "charset": "charset", "appearance": "appearance", "guide": "guide", "start": "start"}
 DUMPS = [{"name": f"{n}.DMP{z}", "size": int(s * GB), "modified": m, "path": "", "kind": "Dump"} for n, z, s, m in (

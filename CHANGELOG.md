@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.0.0-rc.2 (2026-12-28)
+
+Release candidate. Not yet proven: Oracle 19c, and use on a real Mac. See docs/PROJECT_STATUS.md.
+
+### macOS
+- The same program for Macs with Apple Silicon (macOS 14 or newer) and Intel (macOS 15 or newer), as a DMG
+- Passwords in the Keychain, schedules with launchd, the usual menus and folders of macOS
+- Before a container is created, the processor of the image is compared with the computer. An image for another processor starts only when you choose emulation yourself
+
+### User Guide
+- **Help and Support > User Guide**: 42 topics with search, bookmarks and copy buttons, without internet. F1 opens the topic of the page
+- Explanations of common Oracle errors, with steps that do not endanger data
+- *Getting Started* shows what is ready on this computer and what comes next
+- English, and the most important topics in Khmer
+- A documentation website made from the same texts
+
+### Files
+- New file names, for example `TUFU-DB-Tools-2.0.0-rc.2-Windows-x64-Setup.exe`. Installing over 2.0.0-rc.1 works as an upgrade
+
 ## 2.0.0-rc.1 (2026-12-28)
 
 Release candidate. Not yet proven: Oracle 19c. See docs/PROJECT_STATUS.md.

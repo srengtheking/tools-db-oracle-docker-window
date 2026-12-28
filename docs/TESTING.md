@@ -16,7 +16,12 @@ They need no Docker and no Oracle, and use a temporary data folder and an in-mem
 | `test_sql_session.py` | Uncommitted changes, connection changes, protection |
 | `test_remote_restore.py` | Restore to another server |
 | `test_release.py` | One version everywhere, installer and workflow rules, no secrets in Git |
+| `test_guide.py` | User Guide: links, search, F1, first steps, languages |
+| `test_platform.py` | Rules of Windows and macOS, on every computer. Real Keychain and launchd only on a Mac |
+| `test_site.py` | Website: links, languages, downloads, no foreign requests |
 | `test_ui.py` | Interface without a visible window |
+
+`ci.yml` runs them on Windows, Apple Silicon and Intel. What a person must check: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 `test_live.py` is from version 1 and talks to the container of your own profile. Read it before you run it.
 

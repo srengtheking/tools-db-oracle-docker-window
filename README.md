@@ -1,59 +1,77 @@
 # TUFU DB Tools
 
-**Oracle Management Studio** by TUFU-DEV. A Windows desktop application to create, manage, back up and restore Oracle databases that run in Docker. For Oracle 12c and 19c on Windows 10 and 11.
+**Oracle Management Studio** by TUFU-DEV. A desktop application to create, manage, back up and restore Oracle databases, in Docker on your computer or on a server. For Oracle 12c and 19c, on Windows and macOS.
 
-One EXE file. No Oracle Client, no Python, no cloud, no paid service.
+No Oracle Client, no Python, no cloud, no paid service.
 
 ![Dashboard](docs/images/dashboard.png)
 
-> Version 2.0.0-rc.1. See [what is tested and what is not](docs/PROJECT_STATUS.md) before using it on important data.
+> Version 2.0.0-rc.2, a release candidate. See [what is tested and what is not](docs/PROJECT_STATUS.md) before using it on important data.
+
+## Computers
+
+| | Needs | State |
+|---|---|---|
+| Windows x64 | Windows 10 or 11 | Tested on Windows 11 |
+| Mac with Apple Silicon | macOS 14 or newer | Written. **Not tested on a real Mac yet** |
+| Mac with Intel | macOS 15 or newer | Written. **Not tested on a real Mac yet** |
+
+Docker Desktop is only needed for databases on your own computer. Oracle's images for Intel processors are not reliable on Apple Silicon: [read this first](docs/APPLE_SILICON.md).
 
 ## What it does
 
-- **Create an Oracle container** with a wizard, from an image that is already on the computer, for example `hunsreng/oracle12c:tufu`. Existing databases are never overwritten.
+- **Create an Oracle container** on one page, from an image that is already on the computer, for example `hunsreng/oracle12c:tufu`. Existing databases are never overwritten.
 - **Manage Docker**: containers, images, volumes, networks, resource use.
 - **Work with Oracle**: connections, explorer, users, tablespaces, SQL workspace, health, character set.
 - **Back up and restore** with Data Pump, also for a database on another server, move schemas between databases, schedule backups.
+- **Help inside the program**: a guide with search, explanations of Oracle errors, F1 on every page.
 - **Look as you like**: Solid, Liquid Glass or Classic, dark or light, English or Khmer. Changing it never interrupts your work.
-- **Monitor and diagnose**: sessions, storage, archive logs, performance, explanations of Oracle errors.
 
 | Liquid Glass | Classic, light |
 |---|---|
 | ![Liquid Glass](docs/images/dashboard-glass.png) | ![Classic](docs/images/dashboard-classic.png) |
 | ![SQL Workspace](docs/images/sql-glass-light.png) | ![Appearance](docs/images/appearance.png) |
 
-![Create Container](docs/images/create-container.png)
+## Install
 
-## Start
+Files are on [GitHub Releases](https://github.com/srengtheking/tools-db-oracle-docker-window/releases). Compare the download with `SHA256SUMS.txt`.
 
-1. Start Docker Desktop.
-2. Start `TUFU-DB-Tools.exe`.
-3. New database: **Create Container**. Existing database: **Oracle Database > Connections > New connection**.
+- Windows: [INSTALLATION](docs/INSTALLATION.md). Upgrading from *Oracle Docker DB Tool*? Your profiles are imported.
+- macOS: [INSTALLATION_MACOS](docs/INSTALLATION_MACOS.md)
 
-Upgrading from *Oracle Docker DB Tool*? Your profiles are imported. See [INSTALLATION](docs/INSTALLATION.md).
+The Windows files have a self-signed signature and the Mac files an ad-hoc one. Both systems therefore warn about an unknown maker: [what that means](guide/en/signatures.md).
 
-From source:
+From source, with Python 3.15:
 
-```powershell
-pip install -r requirements.txt
+```bash
+python -m pip install -r requirements.txt
 ```
-```powershell
+```bash
 python main.py
 ```
 
 ## Documentation
 
+The [User Guide](guide/en/welcome.md) is inside the program (**Help and Support**) and will be the content of the website.
+
 | For users | For developers |
 |---|---|
-| [Installation and upgrade](docs/INSTALLATION.md) | [Architecture](docs/ARCHITECTURE.md) |
-| [Create Container](docs/CREATE_CONTAINER.md) | [Interface design](docs/UX_UI_DESIGN.md) |
-| [Docker management](docs/DOCKER_MANAGER.md) | [Testing](docs/TESTING.md) |
-| [Oracle connections](docs/ORACLE_CONNECTION.md) | [Building the EXE](docs/BUILD_EXE.md) |
-| [Backup and restore](docs/BACKUP_RESTORE.md) | [Project status](docs/PROJECT_STATUS.md) |
-| [Khmer and Unicode](docs/KHMER_UNICODE.md) | [Rules for coding agents](AGENTS.md) |
-| [Troubleshooting](docs/TROUBLESHOOTING.md) | [Changelog](CHANGELOG.md) |
-| [Security](docs/SECURITY.md) | [Appearance](docs/THEME_MANAGER.md), [Liquid Glass](docs/LIQUID_GLASS.md) |
-| | [Installers](docs/BUILD_MSI.md), [Signing](docs/CODE_SIGNING.md), [Release](docs/RELEASE_PROCESS.md) |
+| [Installation on Windows](docs/INSTALLATION.md), [on macOS](docs/INSTALLATION_MACOS.md) | [Architecture](docs/ARCHITECTURE.md), [Windows and macOS](docs/CROSS_PLATFORM.md) |
+| [Create Container](docs/CREATE_CONTAINER.md) | [Interface design](docs/UX_UI_DESIGN.md), [Appearance](docs/THEME_MANAGER.md), [Liquid Glass](docs/LIQUID_GLASS.md) |
+| [Docker management](docs/DOCKER_MANAGER.md) | [Testing](docs/TESTING.md), [acceptance checklist](docs/ACCEPTANCE.md) |
+| [Oracle connections](docs/ORACLE_CONNECTION.md) | [Build for Windows](docs/BUILD_EXE.md), [installers](docs/BUILD_MSI.md), [for macOS](docs/BUILD_MACOS.md) |
+| [Backup and restore](docs/BACKUP_RESTORE.md) | [Signing](docs/CODE_SIGNING.md), [Release](docs/RELEASE_PROCESS.md) |
+| [Khmer and Unicode](docs/KHMER_UNICODE.md) | [User Guide](docs/USER_GUIDE.md), [Website](docs/WEBSITE.md) |
+| [Apple Silicon](docs/APPLE_SILICON.md) | [Project status](docs/PROJECT_STATUS.md), [Changelog](CHANGELOG.md) |
+| [Troubleshooting](docs/TROUBLESHOOTING.md), [Security](docs/SECURITY.md) | [Rules for coding agents](AGENTS.md) |
+
+## Security
+
+Passwords are kept in Windows Credential Manager or the macOS Keychain, and are masked in logs and previews. New containers listen only on your own computer. More: [SECURITY](docs/SECURITY.md).
+
+## Limits
+
+Backups are logical exports: no RMAN and no point-in-time recovery. Schedules and migration need a container on this computer. The full list is in [PROJECT_STATUS](docs/PROJECT_STATUS.md).
 
 ## License
 

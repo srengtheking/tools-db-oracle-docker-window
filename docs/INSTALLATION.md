@@ -1,17 +1,19 @@
-# Installation
+# Installation on Windows
 
-Needs Windows 10 or 11 (64-bit) and Docker Desktop. No Oracle Client and no Python are needed for the EXE.
+For a Mac: [INSTALLATION_MACOS.md](INSTALLATION_MACOS.md).
+
+Needs Windows 10 or 11 (64-bit). Docker Desktop is needed only for databases on this computer. No Oracle Client and no Python are needed for the EXE.
 
 | File | For |
 |---|---|
-| `TUFU-DB-Tools-v<version>-Setup-x64.exe` | Most people. No administrator rights needed; starts quickly |
-| `TUFU-DB-Tools-v<version>-Setup-x64.msi` | Companies that distribute software |
-| `TUFU-DB-Tools-v<version>-Portable-x64.exe` | No installation. Needs several seconds to start, because Windows unpacks it each time |
+| `TUFU-DB-Tools-<version>-Windows-x64-Setup.exe` | Most people. No administrator rights needed; starts quickly |
+| `TUFU-DB-Tools-<version>-Windows-x64.msi` | Companies that distribute software |
+| `TUFU-DB-Tools-<version>-Windows-x64-Portable.exe` | No installation. Needs several seconds to start, because Windows unpacks it each time |
 
 Install either the Setup EXE or the MSI, not both. Options: [BUILD_MSI.md](BUILD_MSI.md). Windows can warn about an unknown publisher: see [CODE_SIGNING.md](CODE_SIGNING.md). Compare the file with `SHA256SUMS.txt` of the release:
 
 ```powershell
-Get-FileHash .\TUFU-DB-Tools-v2.0.0-Setup-x64.exe
+Get-FileHash .\TUFU-DB-Tools-2.0.0-Windows-x64-Setup.exe
 ```
 
 Uninstalling keeps settings, saved passwords, schedules, backups and all Docker data.

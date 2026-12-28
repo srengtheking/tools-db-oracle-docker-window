@@ -1,6 +1,6 @@
 # Project status
 
-Version 2.0.0-rc.1, 2026-12-28.
+Version 2.0.0-rc.2, 2026-12-28.
 
 **How it was tested**: *Unit* = automated test without Docker or Oracle. *Live* = against a real Oracle 12.2.0.1 Standard Edition database, created for the test in Docker Desktop on Windows 11. *Screen* = the page was rendered and looked at. *Not tested* = written, never run for real.
 
