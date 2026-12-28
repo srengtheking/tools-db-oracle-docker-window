@@ -11,7 +11,6 @@ from app.core.paths import data_dir
 from app.core.settings import PERFORMANCE
 from app.logger import logger
 from app.services import diagnostics
-from app.ui.theme import C
 from app.ui.widgets import Card, DataTable, LogView, Page, PathEdit, button, combo, form, label, open_folder, row, toast, with_actions
 from app.utils import get_resource_dir
 
@@ -54,7 +53,7 @@ class LogsPage(Page):
 
 
 class DiagnosticsPage(Page):
-    title, subtitle = "Error Help", "Paste an error or a log, or check the active connection. Checks are read-only."
+    title, subtitle = "Error Diagnostics", "Paste an error or a log, or check the active connection. Checks are read-only."
 
     def build(self):
         self.action("Check active connection", self._check, "primary", "health")
@@ -154,9 +153,10 @@ class SettingsPage(Page):
         box.setContentsMargins(0, 0, 8, 0)
         box.setSpacing(14)
         self.add(with_actions(inner, button("Save", self._save, "primary")), 1)
-        c = Card("Appearance")
-        self.theme, self.lang = combo([("Dark", "dark"), ("Light", "light")], s["theme"]), combo([("English", "en"), ("ភាសាខ្មែរ", "km")], s["language"])
-        c.add(form(("Theme", self.theme), ("Language", self.lang)))
+        c = Card("Language and appearance")
+        self.lang = combo([("English", "en"), ("ភាសាខ្មែរ", "km")], s["language"])
+        c.add(form(("Language", self.lang)))
+        c.add(row(button("Open Appearance", lambda: self.win.go("appearance"), icon_name="palette"), label("Style, colours, font and density", "muted")))
         box.addWidget(c)
         d = Card("Performance and tools")
         self.perf, self.docker, self.client = combo(list(PERFORMANCE), None), PathEdit(s["docker_path"], "open", "docker.exe (docker.exe)"), PathEdit(s["oracle_client_dir"], placeholder="Not needed for 12c and 19c")
@@ -173,13 +173,12 @@ class SettingsPage(Page):
 
     def _save(self):
         s = self.ctx.settings
-        look = (s["theme"], s["language"])
-        for k, v in (("theme", self.theme.currentData()), ("language", self.lang.currentData()), ("performance", self.perf.currentText()), ("docker_path", self.docker.text() or "docker"), ("oracle_client_dir", self.client.text())):
+        for k, v in (("performance", self.perf.currentText()), ("docker_path", self.docker.text() or "docker"), ("oracle_client_dir", self.client.text())):
             s.set(k, v)
         self.ctx.docker.docker_path = s["docker_path"]
+        self.win.set_look()      # the automatic glass quality depends on the performance mode
+        self.win.set_language(self.lang.currentData())
         toast(self, "Settings saved.", "success")
-        if look != (s["theme"], s["language"]):
-            QTimer.singleShot(0, self.win.rebuild)
 
 
 class AboutPage(Page):

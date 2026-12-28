@@ -1,15 +1,17 @@
 """Dashboard: every number is measured when the page refreshes."""
 
 import datetime
+import json
 import shutil
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
 from app.services import oracle_service as ora
 from app.services.docker_service import CpuMeter, host_resources
 from app.ui.i18n import t
-from app.ui.theme import C, icon, status_color
+from app.ui import theme
+from app.ui.theme import bind, icon, status_key, tint
 from app.ui.widgets import Card, DataTable, Page, button, label, row, scroll
 from app.utils import format_bytes
 
@@ -18,25 +20,45 @@ def when(ts):
     return datetime.datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M") if ts else "-"
 
 
+def backup_status(prof, history):
+    """(value, detail, state) from what this application recorded. It cannot know about backups made with other tools."""
+    last, name = prof.get("last_backup") or "", prof.get("name", "")
+
+    def mine(r):
+        try:
+            return r["kind"] in ("backup", "scheduled backup") and json.loads(r["meta"] or "{}").get("profile") == name
+        except ValueError:
+            return False
+    newest = next((r for r in history if mine(r)), None)
+    if newest and newest["state"] in ("Failed", "Interrupted") and when(newest["ended"] or newest["started"]) > last[:16].replace("T", " "):
+        return last[:10] or "None yet", f"The attempt of {when(newest['started'])} failed. See Job History.", "failed"
+    if not last:
+        return "No record", "This app has not backed it up. Backups made with other tools are not known here.", "warning"
+    return last[:10], last[11:16], ""
+
+
 class Stat(Card):
     def __init__(self, title):
         super().__init__()
         self.box.setSpacing(2)
-        self.add(label(t(title), "muted"))
+        self.add(label(title, "muted"))
         self.value = self.add(label("…", "value"))
         self.value.setMinimumHeight(30)
         self.detail = self.add(label("", "muted"))
-        self.box.setContentsMargins(18, 10, 18, 10)
-        self.setFixedHeight(98)
         self.setMinimumWidth(140)
         self.detail.setMinimumWidth(1)
+
+    def _pad(self):
+        left, _, right, _ = theme.T["card_pad"]
+        self._outer.setContentsMargins(left, 10, right, 14 if theme.T["glass"] else 10)
+        self.setFixedHeight(56 + theme.T["f"] * 3 + (8 if theme.T["glass"] else 0))
 
     def show_(self, value, detail="", state=""):
         self.value.setText(str(value))
         self.full = " ".join(str(detail).split())
         self.setToolTip(self.full)
         self._fit()
-        self.value.setStyleSheet(f"color: {status_color(state)};" if state else "")
+        tint(self.value, status_key(state) if state else "")
 
     def _fit(self):
         self.detail.setText(self.detail.fontMetrics().elidedText(getattr(self, "full", ""), Qt.ElideRight, max(40, self.width() - 34)))
@@ -44,6 +66,37 @@ class Stat(Card):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self._fit()
+
+
+class Reflow(QWidget):
+    """Widgets in equal columns. Fewer columns on a narrow window, so nothing is squeezed or cut off."""
+    def __init__(self, widgets, smallest=190, columns=()):
+        super().__init__()
+        self.widgets, self.smallest, self.columns, self.now = widgets, smallest, columns or tuple(range(1, len(widgets) + 1)), 0
+        self.grid = QGridLayout(self)
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.setMinimumWidth(smallest)
+        bind(self, lambda: self.grid.setSpacing(theme.T["gap"]))
+        self._place(max(self.columns))
+
+    def _place(self, n):
+        if n == self.now:
+            return
+        for i in range(self.now):
+            self.grid.setColumnStretch(i, 0)
+        self.now = n
+        for i, w in enumerate(self.widgets):
+            self.grid.addWidget(w, i // n, i % n)
+        for i in range(n):
+            self.grid.setColumnStretch(i, 1)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        fit = max(1, (self.width() + self.grid.spacing()) // (self.smallest + self.grid.spacing()))
+        self._place(max([c for c in self.columns if c <= fit] or [1]))
+
+    def minimumSizeHint(self):
+        return QSize(self.smallest, super().minimumSizeHint().height())
 
 
 class Meter(QWidget):
@@ -56,13 +109,13 @@ class Meter(QWidget):
         self.value, self.bar = label("…"), QProgressBar()
         self.bar.setTextVisible(False)
         self.bar.setFixedHeight(8)
-        v.addLayout(row(label(t(title), "muted"), None, self.value, stretch=False))
+        v.addLayout(row(label(title, "muted"), None, self.value, stretch=False))
         v.addWidget(self.bar)
 
     def show_(self, percent, text, warn=False):
         self.bar.setValue(int(percent or 0))
         self.value.setText(text)
-        self.value.setStyleSheet(f"color: {C['warning']};" if warn else "")
+        tint(self.value, "warning" if warn else "")
 
 
 class DashboardPage(Page):
@@ -86,6 +139,8 @@ class DashboardPage(Page):
         words = QVBoxLayout()
         words.setSpacing(3)
         words.addWidget(self.next_head), words.addWidget(self.next_text)
+        self.next_kind = "warning"
+        bind(self.next_icon, self._next_look)
         self.next_button = button("", lambda: self.fix and self.fix(), "primary")
         self.next_button.hide()
         h = QHBoxLayout()
@@ -96,50 +151,54 @@ class DashboardPage(Page):
 
         names = ["Database", "Database size", "Last backup", "Docker"]
         self.stats = {n: Stat(n) for n in names}
-        box.addLayout(self._grid([self.stats[n] for n in names]))
-        box.addLayout(self._grid([
-            self._tile("Back up", "Save the database to a file", "backup", lambda: go("backup")),
+        box.addWidget(Reflow([self.stats[n] for n in names], 210, (1, 2, 4)))
+        box.addWidget(Reflow([
+            self._tile("Create Container", "A new Oracle database", "add", lambda: go("create")),
+            self._tile("Images", "Import, pull, inspect", "image", lambda: go("images")),
+            self._tile("Back Up", "Save the database to a file", "backup", lambda: go("backup")),
             self._tile("Restore", "Load a dump file", "restore", lambda: go("restore")),
-            self._tile("Write SQL", "Run queries and scripts", "sql", lambda: go("sql")),
-            self._tile("New database", "Create an Oracle container", "add", lambda: go("create"))]))
+            self._tile("SQL Workspace", "Queries and scripts", "sql", lambda: go("sql")),
+            self._tile("Connections", "Databases and passwords", "plug", lambda: go("connections"))], 200, (1, 2, 3, 6)))
 
-        low = QHBoxLayout()
-        low.setSpacing(16)
         recent = Card("Recent activity")
         self.jobs = DataTable([("Job", "name"), ("State", "state"), ("Started", "started", when)],
                               search=False, status_keys=["state"], empty="No jobs yet. Backups, restores and new databases appear here.", fit=True)
         self.jobs.activated.connect(lambda r: go("jobs", job=r["id"]))
-        self.jobs.setMinimumHeight(190)
+        self.jobs.setMinimumHeight(200)
         self.jobs.setMinimumWidth(300)
         recent.add(self.jobs)
+        active = Card("Active jobs")
+        self.active = active.add(label("No job is running.", "muted", True))
+        boxes = Card("Containers")
+        self.boxes = DataTable([("Container", "name"), ("Status", "status")], search=False, status_keys=["status"], empty="No Oracle containers.", fit=True)
+        self.boxes.activated.connect(lambda _: go("containers"))
+        self.boxes.setMinimumHeight(150)
+        boxes.add(self.boxes)
         pc = Card("This computer")
         self.meters = {n: pc.add(Meter(n)) for n in ("Processor", "Memory", "Disk space")}
         pc.box.setSpacing(16)
         pc.box.addStretch(1)
-        low.addWidget(recent, 5), low.addWidget(pc, 3)
-        box.addLayout(low, 1)
+        side = QWidget()
+        sv = QVBoxLayout(side)
+        sv.setContentsMargins(0, 0, 0, 0)
+        bind(side, lambda: sv.setSpacing(theme.T["gap"]))
+        sv.addWidget(active), sv.addWidget(pc, 1)
+        box.addWidget(recent)
+        box.addWidget(Reflow([boxes, side], 340, (1, 2)), 1)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(self.ctx.settings.perf["refresh"] * 1000)
 
-    def _grid(self, widgets):
-        g = QGridLayout()
-        g.setSpacing(16)
-        for i, w in enumerate(widgets):
-            g.addWidget(w, 0, i)
-            g.setColumnStretch(i, 1)
-        return g
-
     def _tile(self, title, text, icon_name, fn):
         b = button("", fn, "tile")
-        b.setAccessibleName(t(title))
+        b.setAccessibleName(title)
         h = QHBoxLayout(b)
         h.setContentsMargins(16, 10, 12, 10)
         h.setSpacing(14)
         pic, words = QLabel(), QVBoxLayout()
-        pic.setPixmap(icon(icon_name, C["accent"]).pixmap(22, 22))
+        bind(pic, lambda: pic.setPixmap(icon(icon_name, "accent").pixmap(22, 22)))
         words.setSpacing(1)
-        words.addWidget(label(t(title), "heading")), words.addWidget(label(text, "muted"))
+        words.addWidget(label(title, "heading")), words.addWidget(label(text, "muted"))
         h.addWidget(pic), h.addLayout(words, 1)
         for w in b.findChildren(QLabel):
             w.setAttribute(Qt.WA_TransparentForMouseEvents)
@@ -174,10 +233,14 @@ class DashboardPage(Page):
             return out
         self.run(work, self._show, lambda e: self._show(None, str(e)))
 
+    def _next_look(self):
+        kind = self.next_kind
+        self.next_icon.setPixmap(icon("check" if kind == "ok" else "alert", kind, 28).pixmap(28, 28))
+
     def _advise(self, kind, head, text, action="", fn=None):
-        color = {"ok": C["ok"], "warning": C["warning"], "error": C["error"]}[kind]
-        self.next_icon.setPixmap(icon("check" if kind == "ok" else "alert", color, 28).pixmap(28, 28))
-        self.next_head.setText(head), self.next_text.setText(text)
+        self.next_kind = kind
+        self._next_look()
+        self.next_head.setText(t(head)), self.next_text.setText(text)
         self.next_button.setText(t(action))
         self.next_button.setVisible(bool(action))
         self.fix = fn
@@ -218,6 +281,7 @@ class DashboardPage(Page):
         self.win.set_docker_status(e)
         boxes = d["containers"]
         up = sum(c["status"] == "running" for c in boxes)
+        self.boxes.set_rows([c for c in boxes if c["oracle"]])
         s["Docker"].show_("Running" if e["running"] else "Not running", f"{up} of {len(boxes)} containers running" if e["running"] else e["error"], "running" if e["running"] else "fail")
         if i:
             s["Database"].show_("Connected", f"{i['container'] or i['name']} · Oracle {i['version']} · {(i['open_mode'] or '').lower()}", "running")
@@ -232,7 +296,10 @@ class DashboardPage(Page):
         r, m = host_resources(), self.meters
         pct = self.cpu.percent()
         m["Processor"].show_(pct, f"{pct:.0f}%" if pct is not None else "…")
-        m["Memory"].show_(r["ram_percent"], f"{format_bytes(r['ram_free'])} free of {format_bytes(r['ram_total'])}", r["ram_percent"] > 90)
+        if r["ram_total"]:
+            m["Memory"].show_(r["ram_percent"], f"{format_bytes(r['ram_free'])} free of {format_bytes(r['ram_total'])}", r["ram_percent"] > 90)
+        else:
+            m["Memory"].show_(0, "Not measured")
         folder = self.ctx.profile().get("windows_dump_path") or "C:\\"
         drive = folder[:3] if folder[1:3] == ":\\" else "C:\\"
         try:
@@ -240,9 +307,11 @@ class DashboardPage(Page):
             m["Disk space"].show_(100 * u.used / u.total, f"{format_bytes(u.free)} free on {drive}", u.free < u.total * 0.1)
         except OSError:
             m["Disk space"].show_(0, f"{drive} is not available")
-        last = self.ctx.profile().get("last_backup") or ""
-        self.stats["Last backup"].show_(last[:10] or "Never", last[11:16] or "Made with this app")
-        self.jobs.set_rows(self.ctx.store.jobs(20))
+        history = self.ctx.store.jobs(200)
+        self.stats["Last backup"].show_(*backup_status(self.ctx.profile(), history))
+        self.jobs.set_rows(history[:20])
+        running = self.ctx.jobs.active()
+        self.active.setText("\n".join(f"{j.name}: {j.operation or j.state}" + (f" ({j.progress:.0f}%)" if j.progress is not None else "") for j in running[:4]) or t("No job is running."))
 
     def _start_docker(self):
         self.guard(self.ctx.docker.start_desktop)

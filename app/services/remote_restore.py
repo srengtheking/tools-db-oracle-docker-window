@@ -348,11 +348,12 @@ def restore(job: Job, profile: Dict[str, Any], directory: str, paths: Sequence[s
             on_server: Sequence[str] = ()) -> Dict[str, Any]:
     """paths: dump files on this computer. on_server: names of files that are already in the directory (never removed)."""
     try:
+        ora.guard_change(profile, "The restore")
         p = plan(options, profile.get("username", ""))
         directory, on_server = ident(directory, "directory name"), [file_name(n) for n in on_server]
         if options.get("new_user_password"):
             oracle_password(options["new_user_password"])
-    except ValueError as e:
+    except (ValueError, ora.OracleError) as e:
         raise JobFailed(str(e))
     if not paths and not on_server:
         raise JobFailed("Choose a dump file.")

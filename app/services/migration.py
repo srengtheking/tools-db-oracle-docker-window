@@ -116,6 +116,10 @@ def migrate(job: Job, ctx, source_name: str, target_name: str, schemas: List[str
         if not prof.get("container"):
             raise JobFailed(f"The {label} is a remote database without a container on this computer. "
                             "Its dump folder cannot be reached from here.")
+    try:
+        ora.guard_change(target, "The migration")
+    except ora.OracleError as e:
+        raise JobFailed(str(e))
     job.status("Checking compatibility", state="Validating")
     pre = precheck(source, target, names, mapping)
     for title, status, detail in pre["checks"]:

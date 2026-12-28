@@ -1,26 +1,41 @@
-"""Create Oracle Container wizard: nine steps, no Docker commands to type."""
+"""Create an Oracle container: Quick Create on one page, or nine steps with every option. Both edit the same configuration."""
 
 import json
 import re
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import (QApplication, QCheckBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLineEdit, QListWidget, QPlainTextEdit,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPlainTextEdit,
                                QRadioButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
 from app.security.validate import generate_password, image_ref
 from app.services import container_spec as cs
 from app.services.container_spec import GB, PROFILES, ContainerSpec
 from app.services.docker_service import host_resources
-from app.services.provision import STEPS, provision
-from app.ui.theme import C, icon, status_color
-from app.ui.widgets import (Card, DataTable, JobPanel, LogView, Page, PasswordEdit, PathEdit, button, combo, confirm, form, label, row, scroll,
+from app.services import provision as pv
+from app.ui.i18n import t
+from app.ui.theme import C, bind, tint
+from app.ui.widgets import (Card, DataTable, JobPanel, LogView, Page, PasswordEdit, PathEdit, button, combo, confirm, flow, form, label, row, scroll,
                             show_error, toast)
 from app.utils import format_bytes
 
+# Shown first when they are on this computer. Any other Oracle image works too, and nothing is downloaded by itself.
+PREFERRED = ("hunsreng/oracle12c:tufu", "princetufu/oracle19c:tufu")
 TITLES = ["Image", "Database", "Ports", "Storage", "Resources", "Advanced", "Checks", "Review", "Create"]
 CHARSETS = ["AL32UTF8", "WE8MSWIN1252", "WE8ISO8859P1", "WE8ISO8859P15", "UTF8", "TH8TISASCII", "ZHS16GBK", "JA16SJISTILDE"]
+
+
+class Message(QLabel):
+    """Takes no space while there is nothing to say."""
+    def __init__(self, text, role):
+        super().__init__(text)
+        self.setTextFormat(Qt.PlainText), self.setWordWrap(True), self.setProperty("role", role)
+        self.hide()
+
+    def setText(self, text):
+        super().setText(text)
+        self.setVisible(bool(text))
 
 
 def parse_pairs(text: str, sep: str) -> list:
@@ -35,13 +50,17 @@ def parse_pairs(text: str, sep: str) -> list:
 
 
 class WizardPage(Page):
-    title, subtitle = "Create Container", "A new Oracle database in 9 short steps"
+    title, subtitle = "Create Container", "A new Oracle database in Docker"
 
     def build(self):
+        self.switch = self.action("Advanced options", self._toggle_mode, icon_name="settings")
         self.action("Load template…", self._load)
         self.action("Save template…", self._save)
         self.facts, self.info, self.containers, self.images, self.checked = None, {}, [], [], False
-        h = QHBoxLayout()
+        self.made, self.quick_review = None, False        # the configuration of the container that was created last
+        self.advanced = QWidget()
+        h = QHBoxLayout(self.advanced)
+        h.setContentsMargins(0, 0, 0, 0)
         self.steps = QListWidget()
         self.steps.setFixedWidth(165)
         for i, s in enumerate(TITLES):
@@ -52,18 +71,132 @@ class WizardPage(Page):
         h.addWidget(self.steps)
         self.stack = QStackedWidget()
         h.addWidget(self.stack, 1)
-        self.add(h, 1)
+        self.quick = QWidget()
+        self.add(self.quick, 1)
+        self.add(self.advanced, 1)
         for fn in (self._image, self._database, self._ports, self._storage, self._resources, self._advanced, self._checks, self._review, self._create):
             w = QWidget()
             v = QVBoxLayout(w)
             v.setContentsMargins(12, 0, 0, 0)
             fn(v)
             self.stack.addWidget(w)
-        self.message = label("", "error", True)
+        self._quick()
+        self.message = Message("", "error")
         self.add(self.message)
-        self.back, self.next = button("Back", lambda: self._go(self.stack.currentIndex() - 1)), button("Next", self._next, "primary")
+        self.back, self.next = button("Back", self._back), button("Next", self._next, "primary")
         self.add(row(None, self.back, self.next, stretch=False))
         self._show(0)
+        self._mode(True)
+        bind(self, lambda: self._mark(self.stack.currentIndex()))
+
+    # ---- quick create
+    def _quick(self):
+        v = QVBoxLayout(self.quick)
+        v.setContentsMargins(0, 0, 0, 0)
+        inner = QWidget()
+        box = QVBoxLayout(inner)
+        box.setContentsMargins(0, 0, 8, 0)
+        box.setSpacing(14)
+        c = Card("Image and name")
+        self.q_image, self.q_name = combo([]), QLineEdit()
+        self.q_image.setMinimumWidth(300)
+        self.q_facts = label("", "muted", True)
+        c.add(form(("Oracle image on this computer", self.q_image), ("", self.q_facts), ("Container name", self.q_name)))
+        self.q_none = QWidget()
+        n = QVBoxLayout(self.q_none)
+        n.setContentsMargins(0, 0, 0, 0)
+        n.addWidget(label("No Oracle image was found on this computer. Import a TAR file, or pull an image from a registry you trust.", "warning", True))
+        n.addWidget(flow(button("Import from TAR…", lambda: self.win.go("images", do="import"), icon_name="import"), button("Pull from registry…", lambda: self.win.go("images", do="pull"), icon_name="download")))
+        c.add(self.q_none)
+        box.addWidget(c)
+        p = Card("Password of SYS and SYSTEM")
+        self.q_pass, self.q_pass2 = PasswordEdit(), PasswordEdit()
+        p.add(form(("Password", self.q_pass), ("Repeat password", self.q_pass2)))
+        p.add(flow(button("Generate a strong password", self._generate), button("Copy password", lambda: QApplication.clipboard().setText(self.password.text()))))
+        box.addWidget(p)
+        s = Card("Port and storage")
+        self.q_port, self.q_volume, self.q_dump = QSpinBox(), QLineEdit(), PathEdit(placeholder="C:\\Oracle12cData\\dpdump")
+        self.q_port.setRange(1, 65535)
+        self.q_note = label("", "muted")
+        s.add(form(("Database port on Windows", self.q_port), ("", self.q_note), ("Docker volume for the database", self.q_volume), ("Windows folder for dump files", self.q_dump)))
+        s.add(label("The database is kept in a Docker volume, which is fast and survives removing the container. Dump files for backup and restore go to the Windows folder. "
+                    "To keep the database itself in a Windows folder, or to reuse an existing one, open Advanced options.", "muted", True))
+        box.addWidget(s)
+        r = Card("Memory and processors")
+        self.q_res = r.add(label("", "", True))
+        r.add(flow(button("Use recommended values", self._recommend)))
+        box.addWidget(r)
+        box.addStretch(1)
+        v.addWidget(scroll(inner))
+        # Two views of one configuration: whatever is typed here is in the advanced steps too, and the other way round
+        for a, b in ((self.q_name, self.name), (self.q_pass, self.password), (self.q_pass2, self.password2), (self.q_volume, self.volume), (self.q_dump.edit, self.dump_folder.edit)):
+            a.textChanged.connect(b.setText), b.textChanged.connect(a.setText)
+            a.setText(b.text())
+        self.q_port.valueChanged.connect(self.port.setValue), self.port.valueChanged.connect(self.q_port.setValue)
+        self.q_image.activated.connect(lambda _: (self.image.setText(self.q_image.currentData() or ""), self._probe()))
+        self.image.textChanged.connect(self._sync_image)
+        for w in (self.mem, self.cpus):
+            w.valueChanged.connect(lambda _: self._sync_quick())
+        for w in (self.use_folder, self.reuse):
+            w.toggled.connect(lambda _: self._sync_quick())
+        self._sync_quick()
+
+    def _sync_image(self, ref):
+        i = self.q_image.findData(ref)
+        if i < 0 and ref:
+            self.q_image.addItem(ref, ref)
+            i = self.q_image.count() - 1
+        self.q_image.setCurrentIndex(i)
+
+    def _sync_quick(self):
+        mem = f"{self.mem.value():g} GB" if self.mem.value() else "no limit"
+        self.q_res.setText(f"{t('Memory')}: {mem}     {t('CPUs')}: {f'{self.cpus.value():g}' if self.cpus.value() else 'no limit'}")
+        self.q_volume.setEnabled(self.use_volume.isChecked())
+        self.q_volume.setToolTip("" if self.use_volume.isChecked() else t("The advanced options keep the database in a Windows folder"))
+
+    def _mode(self, quick):
+        self.is_quick = quick
+        self.quick.setVisible(quick), self.advanced.setVisible(not quick)
+        self.switch.setText(t("Advanced options" if quick else "Quick Create"))
+        self.message.setText("")
+        i = self.stack.currentIndex()
+        self.back.setVisible(not quick)
+        self.next.setVisible(quick or i < 8)
+        self.next.setEnabled(True)
+        self.next.setText(t("Review and create" if quick else "Create container" if i == 7 else "Next"))
+
+    def _toggle_mode(self):
+        if self.panel.job and self.panel.job.active:
+            return toast(self, "A container is being created. Wait until it is finished.", "warning")
+        self.quick_review = False
+        if self.is_quick:
+            self._show(0)
+            self._mode(False)
+        else:
+            self._mode(True)
+
+    def _back(self):
+        if self.quick_review:       # came from Quick Create: return there, with everything still filled in
+            self.quick_review = False
+            return self._mode(True)
+        self._go(self.stack.currentIndex() - 1)
+
+    def _review_quick(self):
+        try:
+            s = self.spec()
+            if not self.facts:
+                raise ValueError("Choose an image and wait until it has been read.")
+            if s.password != self.password2.text():
+                raise ValueError("The two passwords are not the same.")
+            status, detail = cs.check_password(s)
+            if status == cs.FAIL:
+                raise ValueError(detail)
+        except ValueError as e:
+            return self.message.setText(str(e))
+        self.quick_review = True
+        self._show(6)
+        self._mode(False)
+        self._run_checks()
 
     # ---- steps
     def _image(self, v):
@@ -219,16 +352,22 @@ class WizardPage(Page):
 
     def _create(self, v):
         c = Card("Creating the database")
-        self.progress = c.add(label("", "muted", True))
+        self.progress = c.add(label("", "", True))
+        self.verdict = c.add(label("", "heading", True))
         self.panel = JobPanel(self.ctx)
         self.panel.finished.connect(self._finished)
         c.add(self.panel)
         c.box.setStretchFactor(self.panel, 1)
         c.add(label("A new database takes 10 to 30 minutes. You can use the rest of the application while it runs.", "muted", True))
-        self.after = row(button("Create a backup", lambda: self.win.go("backup")), button("Open SQL Workspace", lambda: self.win.go("sql")),
-                         button("Create another container", self._reset))
-        self.after_box = QWidget()
-        self.after_box.setLayout(self.after)
+        self.b_wait = button("Continue waiting and test again", self._again, "primary", "refresh", "Checks the same container again. Nothing is created or removed.")
+        self.b_edit = button("Edit connection", self._edit_connection, icon_name="plug")
+        self.b_logs = button("Container logs", self._logs, icon_name="log")
+        self.b_help = button("Error Diagnostics", lambda: self.win.go("diagnostics", text="\n".join(self.panel.job.lines) if self.panel.job else ""), icon_name="alert")
+        self.b_good = [button("Create a backup", lambda: self.win.go("backup")), button("Open SQL Workspace", lambda: self.win.go("sql"))]
+        self.after_box = flow(self.b_wait, *self.b_good, self.b_edit, self.b_logs, self.b_help, button("Create another container", self._reset))
+        self.stages_timer = QTimer(self)
+        self.stages_timer.setInterval(500)
+        self.stages_timer.timeout.connect(self._stages)
         self.after_box.hide()
         c.add(self.after_box)
         v.addWidget(c, 1)
@@ -251,8 +390,10 @@ class WizardPage(Page):
                     self.network.addItem(n["name"], n["name"])
             self._fill_images()
             if not self.port.property("chosen"):
-                self._suggest()
-                self._recommend()
+                if self.port.value() == self.port.minimum():     # what was typed while Docker answered is kept
+                    self._suggest()
+                if not self.mem.value():
+                    self._recommend()
                 self.port.setProperty("chosen", True)
             if spec:
                 self._apply(spec)
@@ -268,8 +409,14 @@ class WizardPage(Page):
         self.run(work, show)
 
     def _fill_images(self):
-        rows = [r for r in self.images if r["oracle"] or self.all_images.isChecked()]
+        rows = sorted((r for r in self.images if r["oracle"] or self.all_images.isChecked()), key=lambda r: PREFERRED.index(r["ref"]) if r["ref"] in PREFERRED else len(PREFERRED))
         self.image_table.set_rows(rows)
+        self.q_image.clear()
+        for r in rows:
+            self.q_image.addItem(f"{r['ref']}   ({r['oracle'] or '?'}, {r['size']})", r["ref"])
+        self.q_none.setVisible(not rows), self.q_image.setEnabled(bool(rows))
+        if self.image.text():
+            self._sync_image(self.image.text())
         if not self.image.text() and rows:
             self.image_table.table.selectRow(0)
 
@@ -284,7 +431,7 @@ class WizardPage(Page):
         if not ref or (self.facts and self.facts.ref == ref):
             return
         self.facts = None
-        self.fact_text.setText("Reading the image…")
+        self.fact_text.setText("Reading the image…"), self.q_facts.setText(t("Reading the image…"))
 
         def show(f):
             if self.image.text().strip() != f.ref:
@@ -296,9 +443,11 @@ class WizardPage(Page):
             self.fact_text.setText(f"{'Verified' if f.verified else 'Not verified'}: {f.detail} "
                                    + (f"Oracle {f.full_version}. " if f.full_version else "Check the Oracle version yourself. ")
                                    + (f"Supported settings: {', '.join(x for x in f.variables if x.startswith(('ORACLE_', 'DB_')) and x not in ('ORACLE_BASE', 'ORACLE_HOME'))}." if f.verified else ""))
+            self.q_facts.setText(f"{'✓ ' if f.verified else '⚠ '}Oracle {f.full_version or f.version or '?'}. {f.detail}")
             self._profile_changed()
 
         def fail(e):
+            self.q_facts.setText(t("This image could not be read."))
             self.fact_text.setText("This image is not on this computer. Import or pull it first." if "No such image" in str(e) or "not found" in str(e).lower() else str(e))
         self.run(lambda: cs.probe_image(self.ctx.docker, image_ref(ref)), show, fail)
 
@@ -348,8 +497,9 @@ class WizardPage(Page):
     def _port_state(self):
         p, taken = self.port.value(), cs.reserved_ports(self.containers)
         used = f"used by {taken[p]}" if p in taken else "used by another program" if cs.port_in_use(p) else ""
-        self.port_note.setText(f"Port {p} is {used or 'free'}.")
-        self.port_note.setStyleSheet(f"color: {C['error'] if used else C['ok']};")
+        for w in (self.port_note, self.q_note):
+            w.setText(f"Port {p} is {used or 'free'}.")
+            tint(w, "error" if used else "ok")
 
     def _disk(self, text):
         import shutil
@@ -362,7 +512,8 @@ class WizardPage(Page):
         h, p = host_resources(), PROFILES[self.kind.currentData()]
         r = cs.recommend_resources(self.info.get("memory", 0), self.info.get("cpus", 0), h["ram_total"], h["ram_free"], p.min_memory)
         self.mem.setValue(r["memory"] / GB), self.cpus.setValue(r["cpus"])
-        self.res.setText(f"This computer: {format_bytes(h['ram_total'])} RAM ({format_bytes(h['ram_free'])} free), {h['cpus']} logical CPUs.\n"
+        size = lambda n: "not measured" if n is None else format_bytes(n)
+        self.res.setText(f"This computer: {size(h['ram_total'])} RAM ({size(h['ram_free'])} free), {h['cpus']} logical CPUs.\n"
                          f"Docker may use: {format_bytes(self.info.get('memory', 0))} RAM, {self.info.get('cpus', 0)} CPUs.\n"
                          f"Recommended: half of Docker's memory, at least {format_bytes(p.min_memory)}."
                          + ("\nLittle memory is free now. Close other programs before you create the database." if r["tight"] else ""))
@@ -444,19 +595,22 @@ class WizardPage(Page):
     def _show(self, i):
         self.stack.setCurrentIndex(i)
         self.message.setText("")
+        self._mark(i)
+        self.steps.setCurrentRow(i)
+        self.back.setEnabled(0 < i < 8)
+        self.next.setVisible(i < 8)
+        self.next.setText(t("Create container" if i == 7 else "Next"))
+        self.next.setEnabled(True)
+
+    def _mark(self, i):
         for n in range(len(TITLES)):
             it = self.steps.item(n)
-            it.setText(f"  {'✓' if n < i else n + 1}   {TITLES[n]}")
+            it.setText(f"  {'✓' if n < i else n + 1}   {t(TITLES[n])}")
             it.setForeground(QColor(C["ok"] if n < i else C["text"] if n == i else C["muted"]))
             it.setBackground(QColor(C["sel"]) if n == i else QBrush())
             font = it.font()
             font.setBold(n == i)
             it.setFont(font)
-        self.steps.setCurrentRow(i)
-        self.back.setEnabled(0 < i < 8)
-        self.next.setVisible(i < 8)
-        self.next.setText("Create container" if i == 7 else "Next")
-        self.next.setEnabled(True)
 
     def _jump(self, item):
         """Go back to a finished step. Going forward needs Next, which checks each step."""
@@ -469,6 +623,8 @@ class WizardPage(Page):
             self._show(i)
 
     def _next(self):
+        if self.is_quick:
+            return self._review_quick()
         i = self.stack.currentIndex()
         try:
             s = self.spec()
@@ -509,20 +665,81 @@ class WizardPage(Page):
                        f"Port {s.host_port}, {format_bytes(s.memory) if s.memory else 'no memory limit'}", "Create container"):
             return
         self._show(8)
-        self.after_box.hide()
-        self.progress.setText("  →  ".join(STEPS))
-        facts = self.facts
-        name = f"Oracle {s.version} - {s.name}"
-        self.panel.watch(self.ctx.jobs.submit(f"Create {s.name}", "container creation", lambda j: provision(
+        self.made, facts, name = s, self.facts, f"Oracle {s.version} - {s.name}"
+        self._watch(self.ctx.jobs.submit(f"Create {s.name}", "container creation", lambda j: pv.provision(
             j, self.ctx.docker, s, facts, lambda prof: self.ctx.register_profile(name, prof))))
 
-    def _finished(self, job):
-        self.after_box.show()
-        if job.state in ("Completed", "Completed with warnings") and job.result:
-            self.ctx.profiles.switch_profile(job.result["profile_name"])
+    def _watch(self, job):
+        self.after_box.hide(), self.verdict.setText("")
+        self.panel.watch(job)
+        self.stages_timer.start()
+        self._stages()
+
+    def _again(self):
+        """The container exists: wait for it and test it, without creating anything."""
+        s, old = self.made, self.panel.job
+        name = old.meta.get("profile_name") or ""
+
+        def keep(prof):
+            if not name or name not in self.ctx.config.get_all_profiles():
+                return self.ctx.register_profile(f"Oracle {s.version} - {s.name}", prof)
+            return name       # saved the first time; a password corrected since then is not overwritten
+        self._watch(self.ctx.jobs.submit(f"Test {s.name}", "container test", lambda j: pv.follow_up(j, self.ctx.docker, self._corrected(s, name), keep)))
+
+    def _corrected(self, s, name):
+        """Use the password of the saved connection, in case the user corrected it there."""
+        from dataclasses import replace
+        saved = (self.ctx.config.get_profile(name) or {}).get("password") if name else ""
+        return replace(s, password=saved or s.password)
+
+    def _stages(self):
+        job = self.panel.job
+        if not job:
+            return
+        done = job.meta.get("stages") or {}
+        self.progress.setText("     ".join(f"{'✓' if done.get(k) else '○'} {t(words)}" for k, words in pv.STAGES))
+        if not job.active:
+            self.stages_timer.stop()
+
+    def _edit_connection(self):
+        name = self.panel.job.meta.get("profile_name") if self.panel.job else ""
+        if name in self.ctx.config.get_all_profiles():
+            self.ctx.profiles.switch_profile(name)
             self.win.reload_profiles()
-            toast(self, f"The database is ready. Connection '{job.result['profile_name']}' was saved and is active.", "success")
+        self.win.go("connections")
+
+    def _logs(self):
+        from app.ui.pages.docker_pages import LogWindow
+        if self.made:
+            LogWindow(self, self.made.name)
+
+    def _finished(self, job):
+        self._stages()
+        done, saved = job.meta.get("stages") or {}, job.meta.get("profile_name")
+        ready = bool(done.get("login")) and job.state.startswith("Completed")
+        self.after_box.show()
+        for b in self.b_good:
+            b.setVisible(ready)
+        self.b_wait.setVisible(not ready and bool(done.get("created")))
+        self.b_edit.setVisible(bool(saved)), self.b_logs.setVisible(bool(done.get("created"))), self.b_help.setVisible(not ready)
+        if ready:
+            self.verdict.setText(t("The database is ready to use."))
+            tint(self.verdict, "ok")
+            self.ctx.profiles.switch_profile(saved)
+            self.win.reload_profiles()
+            toast(self, f"The database is ready. Connection '{saved}' was saved and is active.", "success")
+        elif done.get("pdb"):
+            self.verdict.setText("The database is open, but the login from Windows " + ("failed. Correct the connection, then test again." if job.error else "was not tested, because no password was given."))
+            tint(self.verdict, "warning")
+        elif done.get("created"):
+            self.verdict.setText("The container exists, but the database is not ready. Nothing was removed.")
+            tint(self.verdict, "warning")
+        else:
+            self.verdict.setText("The container was not created.")
+            tint(self.verdict, "error")
 
     def _reset(self):
         self.password.clear(), self.password2.clear()
+        self.quick_review = False
         self._show(0)
+        self._mode(True)

@@ -88,13 +88,36 @@ def run_schedule(schedule_id: str) -> int:
     from app.services import scheduler
     ctx = AppContext()
     s = ctx.store.schedule(schedule_id)
+    if s and not s["enabled"]:
+        logger.info(f"The schedule '{s['name']}' is turned off: nothing was backed up.")
+        return 0
     job = ctx.jobs.submit(f"Scheduled backup: {s['name'] if s else schedule_id}", "scheduled backup",
-                          lambda j: scheduler.run(j, ctx, schedule_id))
+                          lambda j: scheduler.run(j, ctx, schedule_id), meta={"profile": s["profile"] if s else ""})
     while job.ended is None or job.active:
         time.sleep(0.5)
     time.sleep(0.5)
     logger.info(f"Scheduled backup {schedule_id}: {job.state} {job.error}")
     return 0 if job.state.startswith("Completed") else 1
+
+
+def _test_looks(window, app) -> list:
+    """Every style in dark and light, with the pictures that the style sheet needs."""
+    from app.core import appearance
+    from app.ui import theme
+    out = []
+    for style in appearance.STYLES:
+        for mode in ("dark", "light"):
+            try:
+                window.set_look(save=False, style=style, color_mode=mode)
+                app.processEvents()
+                shown = window.grab().toImage()
+                missing = sorted({u.split(")")[0] for u in theme.stylesheet().split("url(")[1:] if not Path(u.split(")")[0]).is_file()})
+                bright = shown.pixelColor(shown.width() - 30, shown.height() // 2).lightness() > 128
+                good = not missing and bright == (mode == "light") and not window.windowIcon().isNull()
+                out.append(f"{'ok' if good else 'FAIL'} look {style} {mode}" + (f": missing {missing}" if missing else ""))
+            except Exception:
+                out.append(f"FAIL look {style} {mode}\n{traceback.format_exc()}")
+    return out
 
 
 def self_test(report: str) -> int:
@@ -116,6 +139,17 @@ def self_test(report: str) -> int:
             except Exception:
                 ok = False
                 lines.append(f"FAIL {key}\n{traceback.format_exc()}")
+        lines += _test_looks(window, app)
+        # Settings of the beta: the mode is kept, the rest starts with defaults
+        import tempfile
+        from app.core.settings import Settings
+        with tempfile.TemporaryDirectory() as d:
+            old = Path(d) / "settings.json"
+            old.write_text('{"theme": "light", "page_size": 77}', encoding="utf-8")
+            s = Settings(old)
+            good = (s["appearance"]["color_mode"], s["appearance"]["style"], s["page_size"]) == ("light", "solid", 77)
+            lines.append(f"{'ok' if good else 'FAIL'} settings of an older version")
+        ok = ok and not any(line.startswith("FAIL") for line in lines)
         window.close()
         # The Oracle driver loads its parts only when it connects: a closed port is enough to prove they are packaged
         from app.services import oracle_service as ora
@@ -173,6 +207,7 @@ def main() -> int:
                       "The old file was not changed and still contains them: delete it when you no longer need it.", "warning")
     if ctx.interrupted:
         window.notify(f"{ctx.interrupted} job(s) did not finish because the application closed. See Job History.", "warning")
+    window.check_schedules()
     code = app.exec()
     # Worker threads may still wait for Docker or Oracle: do not keep the process alive for them
     os._exit(code)

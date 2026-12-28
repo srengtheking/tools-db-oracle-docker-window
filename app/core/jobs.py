@@ -133,12 +133,19 @@ class JobManager:
                on_done: Optional[Callable[[Job], None]] = None) -> Job:
         job = Job(logger.scrub(name), kind, meta)
         job._notify = self._notify
+        self._forget()
         self._jobs[job.id] = job
         self.store.save_job(job.row())
         threading.Thread(target=self._run, args=(job, fn, heavy, on_done), daemon=True,
                          name=f"job-{job.kind}").start()
         self._notify(job, "status")
         return job
+
+    def _forget(self, keep: int = 50):
+        """Logs of finished jobs are in the history; only the newest stay in memory."""
+        old = [j.id for j in list(self._jobs.values()) if not j.active]
+        for i in old[:-keep]:
+            self._jobs.pop(i, None)
 
     def _run(self, job: Job, fn, heavy, on_done):
         held = False

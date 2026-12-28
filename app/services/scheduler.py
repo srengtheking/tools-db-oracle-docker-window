@@ -1,16 +1,23 @@
 """Scheduled backups through Windows Task Scheduler, so they run while the application is closed."""
 
 import datetime
+import gzip
+import json
 import os
 import re
 import subprocess
 import sys
 import time
 import uuid
+import zipfile
+import zlib
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
+from xml.sax.saxutils import escape
 
 from app.core.jobs import Job, JobFailed
+from app.core.paths import data_dir
 from app.security.validate import file_name
 
 FOLDER = "TUFU-DEV"
@@ -21,7 +28,7 @@ EXPLANATION = ("Scheduled backups run while this application is closed, but the 
 
 def new_schedule(**kw) -> Dict[str, Any]:
     s = {"id": uuid.uuid4().hex[:8], "name": "Daily backup", "profile": "", "frequency": "DAILY", "every": 1, "days": ["MON"],
-         "day_of_month": 1, "time": "22:00", "backup_type": "FULL", "target": "", "compress": "GZIP", "keep": 0,
+         "day_of_month": 1, "time": "22:00", "start": datetime.date.today().isoformat(), "backup_type": "FULL", "target": "", "compress": "GZIP", "keep": 0,
          "retries": 1, "enabled": True, "last_run": 0, "last_result": ""}
     s.update(kw)
     return s
@@ -47,32 +54,58 @@ def validate(s: Dict[str, Any]):
         raise ValueError("The day of the month must be 1 to 28, so that it exists in every month.")
     if not 1 <= int(s["every"]) <= 365 or int(s["keep"]) < 0 or not 0 <= int(s["retries"]) <= 5:
         raise ValueError("Check the interval, retention and retry values.")
+    start_date(s)
     if s["backup_type"] != "FULL" and not s["target"].strip():
         raise ValueError("Enter the schemas or tables to back up.")
 
 
-def launch_command(sid: str) -> str:
+def start_date(s: Dict[str, Any]) -> datetime.date:
+    """First day of the schedule. Intervals of several days or weeks are counted from it."""
+    try:
+        return datetime.date.fromisoformat(s.get("start") or datetime.date.today().isoformat())
+    except ValueError:
+        raise ValueError("The start date must look like 2027-01-31.")
+
+
+def launch_command(sid: str) -> Tuple[str, str]:
+    """(program, arguments)"""
     if getattr(sys, "frozen", False):
-        return f'"{sys.executable}" --run-schedule {sid}'
+        return sys.executable, f"--run-schedule {sid}"
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     main = Path(__file__).resolve().parents[2] / "main.py"
-    return f'"{pythonw if pythonw.exists() else sys.executable}" "{main}" --run-schedule {sid}'
+    return str(pythonw if pythonw.exists() else sys.executable), f'"{main}" --run-schedule {sid}'
 
 
 def task_name(sid: str) -> str:
     return f"\\{FOLDER}\\TUFU DB Backup {sid}"
 
 
-def create_args(s: Dict[str, Any]) -> List[str]:
+_XML_DAYS = dict(zip(DAYS, ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")))
+_XML_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+
+
+def task_xml(s: Dict[str, Any]) -> str:
+    """The task definition. XML has fixed date formats, unlike the schtasks options, which depend on the Windows region."""
     validate(s)
-    a = ["/Create", "/F", "/TN", task_name(s["id"]), "/TR", launch_command(s["id"]), "/SC", s["frequency"], "/ST", s["time"]]
-    if s["frequency"] == "WEEKLY":
-        a += ["/D", ",".join(s["days"])]
-    elif s["frequency"] == "MONTHLY":
-        a += ["/D", str(int(s["day_of_month"]))]
-    if s["frequency"] != "MONTHLY":
-        a += ["/MO", str(int(s["every"]))]
-    return a
+    every = int(s["every"])
+    if s["frequency"] == "DAILY":
+        when = f"<ScheduleByDay><DaysInterval>{every}</DaysInterval></ScheduleByDay>"
+    elif s["frequency"] == "WEEKLY":
+        when = (f"<ScheduleByWeek><DaysOfWeek>{''.join(f'<{_XML_DAYS[d]} />' for d in DAYS if d in s['days'])}</DaysOfWeek>"
+                f"<WeeksInterval>{every}</WeeksInterval></ScheduleByWeek>")
+    else:
+        when = (f"<ScheduleByMonth><DaysOfMonth><Day>{int(s['day_of_month'])}</Day></DaysOfMonth>"
+                f"<Months>{''.join(f'<{m} />' for m in _XML_MONTHS)}</Months></ScheduleByMonth>")
+    program, arguments = launch_command(s["id"])
+    return f"""<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Author>TUFU-DEV</Author><Description>{escape(s['name'])} - backup by TUFU DB Tools</Description></RegistrationInfo>
+  <Triggers><CalendarTrigger><StartBoundary>{start_date(s).isoformat()}T{s['time']}:00</StartBoundary><Enabled>true</Enabled>{when}</CalendarTrigger></Triggers>
+  <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>P1D</ExecutionTimeLimit><Enabled>{str(bool(s['enabled'])).lower()}</Enabled></Settings>
+  <Actions><Exec><Command>{escape(program)}</Command><Arguments>{escape(arguments)}</Arguments></Exec></Actions>
+</Task>
+"""
 
 
 def _schtasks(args: List[str]) -> Tuple[int, str]:
@@ -82,11 +115,15 @@ def _schtasks(args: List[str]) -> Tuple[int, str]:
 
 
 def register(s: Dict[str, Any]):
-    code, out = _schtasks(create_args(s))
+    """Create or replace the Windows task. A schedule that is off gets a disabled task."""
+    path = data_dir() / f"task-{s['id']}-{os.getpid()}.xml"
+    path.write_text(task_xml(s), encoding="utf-16")
+    try:
+        code, out = _schtasks(["/Create", "/F", "/TN", task_name(s["id"]), "/XML", str(path)])
+    finally:
+        path.unlink(missing_ok=True)
     if code != 0:
         raise OSError(f"Windows Task Scheduler refused the schedule: {out}")
-    if not s["enabled"]:
-        _schtasks(["/Change", "/TN", task_name(s["id"]), "/DISABLE"])
 
 
 def unregister(sid: str):
@@ -100,18 +137,101 @@ def registered(sid: str) -> bool:
     return _schtasks(["/Query", "/TN", task_name(sid)])[0] == 0
 
 
-def next_run(s: Dict[str, Any], now: datetime.datetime = None) -> datetime.datetime:
-    """Next planned time (for intervals above 1, the first possible day)."""
+_TASKS_PS = f"""
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$iso = {{ param($d) if ($d -and $d.Year -gt 2000) {{ $d.ToString('yyyy-MM-ddTHH:mm:ss') }} else {{ '' }} }}
+$r = @(Get-ScheduledTask -TaskPath '\\{FOLDER}\\' -ErrorAction SilentlyContinue | Where-Object TaskName -like 'TUFU DB Backup *' | ForEach-Object {{
+  $i = $_ | Get-ScheduledTaskInfo
+  @{{ id = $_.TaskName.Substring(15); state = [string]$_.State; program = $_.Actions[0].Execute
+     next = (& $iso $i.NextRunTime); last = (& $iso $i.LastRunTime); result = [string]$i.LastTaskResult }} }})
+ConvertTo-Json -Compress -InputObject $r
+"""
+
+
+def windows_tasks() -> Dict[str, Dict[str, Any]]:
+    """What Windows itself knows about our tasks, by schedule id. Raises OSError when that cannot be read."""
+    try:
+        p = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _TASKS_PS], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=40, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        rows = json.loads(p.stdout.strip().lstrip("\ufeff") or "[]")
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        raise OSError(f"Windows Task Scheduler could not be read: {e}")
+    return {r["id"]: r for r in rows}
+
+
+def task_state(s: Dict[str, Any], task: Dict[str, Any]) -> str:
+    """ok | off | Missing | Program moved | Differs. Anything but ok and off is solved by Repair."""
+    if not task:
+        return "Missing"
+    program = os.path.expandvars((task.get("program") or "").strip('"'))
+    if os.path.normcase(program) != os.path.normcase(launch_command(s["id"])[0]) and not os.path.exists(program):
+        return "Program moved"
+    if (task.get("state") == "Disabled") == bool(s["enabled"]):
+        return "Differs"
+    return "ok" if s["enabled"] else "off"
+
+
+def next_run(s: Dict[str, Any], now: datetime.datetime = None):
+    """
+    Calculated next time, or None when the schedule is off. This is an estimate: Windows starts the task,
+    so windows_tasks() has the real time.
+    """
+    if not s["enabled"]:
+        return None
     now = now or datetime.datetime.now()
     h, m = map(int, s["time"].split(":"))
-    for i in range(0, 400):
-        d = (now + datetime.timedelta(days=i)).replace(hour=h, minute=m, second=0, microsecond=0)
-        if d <= now:
-            continue
-        if (s["frequency"] == "DAILY" or (s["frequency"] == "WEEKLY" and DAYS[d.weekday()] in s["days"])
-                or (s["frequency"] == "MONTHLY" and d.day == int(s["day_of_month"]))):
-            return d
-    raise ValueError("No next run.")
+    start, every = start_date({"start": s.get("start") or now.date().isoformat()}), int(s["every"])
+    day = max(now.date(), start)
+    sunday = lambda d: d - datetime.timedelta(days=(d.weekday() + 1) % 7)   # Task Scheduler weeks start on Sunday
+    for _ in range(366 * 8):
+        at = datetime.datetime.combine(day, datetime.time(h, m))
+        if s["frequency"] == "DAILY":
+            hit = (day - start).days % every == 0
+        elif s["frequency"] == "WEEKLY":
+            hit = DAYS[day.weekday()] in s["days"] and (sunday(day) - sunday(start)).days // 7 % every == 0
+        else:
+            hit = day.day == int(s["day_of_month"])
+        if hit and at > now:
+            return at
+        day += datetime.timedelta(days=1)
+    return None
+
+
+@contextmanager
+def only_one(sid: str):
+    """Held while a schedule runs, by any process. Windows releases it even when the process is killed."""
+    import msvcrt
+    folder = data_dir() / "locks"
+    folder.mkdir(exist_ok=True)
+    with open(folder / f"schedule-{sid}.lock", "a+b") as f:
+        f.seek(0)
+        try:
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            raise JobFailed("This schedule is already running, so it was not started a second time.")
+        try:
+            yield
+        finally:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def verified(s: Dict[str, Any], path) -> bool:
+    """The new backup is really there: right name, not empty, and a compressed file can be read to its end."""
+    path = Path(path) if path else None
+    if not path or not path.name.startswith(prefix(s) + "_") or not path.is_file() or not path.stat().st_size:
+        return False
+    try:
+        if path.suffix.lower() == ".gz":
+            with gzip.open(path) as f:
+                while f.read(4 << 20):
+                    pass
+        elif path.suffix.lower() == ".zip":
+            with zipfile.ZipFile(path) as z:
+                return z.testzip() is None
+    except (OSError, EOFError, zlib.error, zipfile.BadZipFile):
+        return False
+    return True
 
 
 def retention_candidates(s: Dict[str, Any], folder: str) -> List[Path]:
@@ -132,11 +252,20 @@ def retention_candidates(s: Dict[str, Any], folder: str) -> List[Path]:
     return sorted(f for k, fs in sets.items() if k < good[keep - 1] for f in fs)
 
 
-def run(job: Job, ctx, sid: str):
-    """One scheduled backup, with retries, then retention if (and only if) the backup worked."""
+def run(job: Job, ctx, sid: str, manual: bool = False):
+    """One scheduled backup. manual = the user pressed Run now, which also works while the schedule is off."""
     s = ctx.store.schedule(sid)
     if not s:
         raise JobFailed(f"Schedule {sid} does not exist any more.")
+    if not s["enabled"] and not manual:
+        raise JobFailed(f"The schedule '{s['name']}' is turned off, so nothing was backed up.")
+    with only_one(sid):
+        return _run(job, ctx, s)
+
+
+def _run(job: Job, ctx, s: Dict[str, Any]):
+    """The backup with its retries, then retention if (and only if) the backup worked and could be verified."""
+    sid = s["id"]
     prof = ctx.profile(s["profile"])
     ok, msg = False, ""
     try:
@@ -154,7 +283,12 @@ def run(job: Job, ctx, sid: str):
             job.log(msg)
         if not ok:
             raise JobFailed(msg)
-        for f in retention_candidates(s, str(path.parent)):
+        if int(s["keep"]):
+            job.status("Verifying the new backup")
+            if not verified(s, path):
+                job.warn("The new backup file could not be verified, so no older backup was deleted.")
+                return msg
+        for f in retention_candidates(s, str(Path(path).parent)):
             file_name(f.name)
             job.log(f"Retention (keep {s['keep']}): deleting {f.name}")
             os.remove(f)

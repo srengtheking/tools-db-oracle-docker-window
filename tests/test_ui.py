@@ -48,15 +48,14 @@ class TestInterface(unittest.TestCase):
 
     def test_themes_and_khmer(self):
         try:
-            for theme, lang in (("light", "km"), ("dark", "en")):
-                self.ctx.settings.set("theme", theme)
-                self.ctx.settings.set("language", lang)
-                self.win.rebuild(True)
+            for mode, lang in (("light", "km"), ("dark", "en")):
+                self.win.set_look(color_mode=mode)
+                self.win.set_language(lang)
                 self.win.go("backup")
                 self.spin(0.05)
             self.assertEqual(i18n.t("Dashboard"), "Dashboard")
         finally:
-            self.ctx.settings.set("language", "en")
+            self.win.set_language("en")
 
     def test_menu_never_folds(self):
         for key in ("containers", "users", "dashboard"):

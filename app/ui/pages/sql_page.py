@@ -10,8 +10,9 @@ from PySide6.QtWidgets import QFileDialog, QPlainTextEdit, QSpinBox, QSplitter, 
 
 from app.services import export
 from app.services import oracle_service as ora
-from app.ui.theme import C
-from app.ui.widgets import DataTable, Dialog, LogView, Page, button, combo, confirm, label, row, run_async, show_error, toast
+from app.ui.i18n import t
+from app.ui.theme import C, bind, tint
+from app.ui.widgets import DataTable, Dialog, LogView, Page, button, choose, combo, confirm, label, row, run_async, show_error, toast
 
 KEYWORDS = ("select from where and or not in is null like between exists insert into values update set delete merge using when matched then create alter drop truncate table view index "
             "sequence procedure function package body trigger type replace as on group by order having union all distinct join left right inner outer full cross with connect start prior level "
@@ -22,7 +23,9 @@ KEYWORDS = ("select from where and or not in is null like between exists insert 
 class Highlighter(QSyntaxHighlighter):
     def __init__(self, doc):
         super().__init__(doc)
+        self.colours()
 
+    def colours(self):
         def fmt(color, bold=False):
             f = QTextCharFormat()
             f.setForeground(QColor(color))
@@ -92,9 +95,18 @@ class Editor(QPlainTextEdit):
         self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
         self.gutter = _Gutter(self)
         self.high = Highlighter(self.document())
+        bind(self, self._look)
         self.blockCountChanged.connect(lambda _: self.setViewportMargins(self.gutter_width(), 0, 0, 0))
         self.updateRequest.connect(lambda r, dy: self.gutter.scroll(0, dy) if dy else self.gutter.update())
         self.setViewportMargins(self.gutter_width(), 0, 0, 0)
+
+    def _look(self):
+        """Only the colours change: text, cursor, selection and undo history stay."""
+        self.high.colours()
+        self.high.rehighlight()
+        self.setTabStopDistance(self.fontMetrics().horizontalAdvance(" ") * 4)
+        self.setViewportMargins(self.gutter_width(), 0, 0, 0)
+        self.gutter.update()
 
     def gutter_width(self):
         return 16 + self.fontMetrics().horizontalAdvance("9") * max(3, len(str(self.blockCount())))
@@ -121,7 +133,7 @@ class SqlTab(QWidget):
     def __init__(self, page, text="", path=""):
         super().__init__()
         self.page, self.ctx, self.path = page, page.ctx, path
-        self.ws, self.ws_key, self.busy, self.grid, self.result = None, None, False, None, None
+        self.ws, self.ws_name, self.ws_prof, self.busy, self.grid, self.result, self.dead = None, "", {}, False, None, None, False
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 8, 0, 0)
         self.profile = combo(list(self.ctx.config.get_all_profiles()))
@@ -132,6 +144,8 @@ class SqlTab(QWidget):
         self.run_b, self.cancel_b = button("Run", self.run_current, "primary", "play", "Ctrl+Enter"), button("Cancel", self._cancel, icon_name="stop")
         self.commit_b, self.roll_b = button("Commit", lambda: self._end("commit")), button("Rollback", lambda: self._end("rollback"))
         self.mode = label("", "muted")
+        self.mode.setToolTip("Read-only mode is a check in this application that prevents mistakes. For real protection, connect with a database account "
+                             "that has only SELECT privileges.")
         v.addLayout(row(self.profile, self.run_b, button("Run script", self.run_script, tip="F5"), self.cancel_b, self.commit_b, self.roll_b, self.limit, None, self.mode, stretch=False))
         split = QSplitter(Qt.Vertical)
         self.editor = Editor(text)
@@ -153,28 +167,82 @@ class SqlTab(QWidget):
         v.addWidget(split, 1)
         self._state()
 
+    def _saved(self):
+        """The connection as it is saved now, or {} when it was deleted."""
+        try:
+            return self.ctx.profile(self.profile.currentText())
+        except ValueError:
+            return {}
+
     def read_only(self):
-        p = self.ctx.profile(self.profile.currentText())
-        return bool(p.get("read_only", p.get("environment") == "Production"))
+        """An open session keeps the protection it started with. Turning protection on works at once."""
+        return ora.is_read_only(self._saved()) or bool(self.ws and self.ws.read_only)
+
+    def outdated(self):
+        """The saved connection now points to another database or account, or protection was turned off, since this session opened."""
+        p = self._saved()
+        return bool(self.ws) and bool(p) and (ora.identity(p) != ora.identity(self.ws_prof) or ora.is_read_only(p) != self.ws.read_only)
 
     def _state(self):
         self.run_b.setEnabled(not self.busy), self.cancel_b.setEnabled(self.busy), self.profile.setEnabled(not self.busy)
-        open_ = bool(self.ws) and not self.busy and self.ws.in_transaction
+        open_ = bool(self.ws) and not self.busy and self.ws.in_transaction and not self.ws.read_only
         self.commit_b.setEnabled(open_), self.roll_b.setEnabled(open_)
-        self.mode.setText("Uncommitted changes" if open_ and not self.read_only() else "Read-only" if self.read_only() else "Auto-commit is off")
-        self.mode.setStyleSheet(f"color: {C['warning']};" if open_ and not self.read_only() else "")
+        self.mode.setText(t("Uncommitted changes" if open_ else "Read-only" if self.read_only() else "Auto-commit is off"))
+        tint(self.mode, "warning" if open_ else "")
 
     def _switched(self, _):
-        self.close_session()
+        """Another connection was chosen for this tab."""
+        self.leave_session(f"This tab has uncommitted changes on '{self.ws_name}'.", self._state, self._stay)
+
+    def _stay(self):
+        self.profile.blockSignals(True)
+        if self.profile.findText(self.ws_name) < 0:
+            self.profile.addItem(self.ws_name)
+        self.profile.setCurrentText(self.ws_name)
+        self.profile.blockSignals(False)
         self._state()
 
+    def leave_session(self, why, then, stay):
+        """Close the session. With open changes the user decides first. then() runs after it is closed, stay() when it was kept."""
+        ws = self.ws
+        if ws is None:
+            return then()
+        if self.busy:
+            show_error(self, "A statement is still running. Wait for it, or press Cancel first.")
+            return stay()
+        what = "rollback"
+        if ws.in_transaction and not ws.read_only:
+            what = choose(self, "Uncommitted changes", f"{why}\n\nCommit saves them permanently. Rollback discards them.",
+                          [("commit", "Commit", "primary"), ("rollback", "Rollback", "danger")])
+            if what is None:
+                return stay()
+        self.busy = True
+        self._state()
+
+        def work():
+            if what == "commit":
+                ws.commit()     # raises when it fails: the session then stays open
+            ws.close()
+
+        def done(_):
+            self.busy, self.ws = False, None
+            then()
+
+        def failed(e):
+            self.busy = False
+            stay()
+            show_error(self, f"The changes could not be committed, so the session stays open.\n\n{e}")
+        run_async(self, work, done, failed)
+
     def close_session(self):
-        ws, self.ws = self.ws, None
+        """For a tab or window that is closing: a running statement is stopped, then open changes are rolled back."""
+        ws, self.ws, self.dead = self.ws, None, True
         if ws:
             run_async(self.page, ws.close)
 
     def pending(self):
-        return bool(self.ws) and not self.read_only() and (self.busy or self.ws.in_transaction)
+        ws = self.ws
+        return bool(ws) and not ws.read_only and (self.busy or ws.in_transaction)
 
     def run_current(self):
         cur = self.editor.textCursor()
@@ -193,42 +261,53 @@ class SqlTab(QWidget):
     def _execute(self, stmts):
         if self.busy or not stmts:
             return
+        if self.outdated():
+            return self.leave_session(f"The connection '{self.ws_name}' was edited, but this tab still works on "
+                                      f"{self.ws_prof.get('username')}@{self.ws_prof.get('host')}/{self.ws_prof.get('service')} and has uncommitted changes there.",
+                                      lambda: self._execute(stmts), self._state)
         name, ro = self.profile.currentText(), self.read_only()
-        prof = self.ctx.profile(name)
+        prof = self._saved() or (self.ws_prof if self.ws else None)
+        if not prof:
+            return show_error(self, f"The connection '{name}' does not exist any more.")
         if not ro:
             risks = [(s, ora.danger(s)) for s in stmts if ora.danger(s)]
             if risks and not confirm(self, "Run this statement?", "\n\n".join(f"{s[:200]}\n→ {why}" for s, why in risks[:5]) + (f"\n\nConnection: {name} ({prof.get('environment', 'Local')})"), "Run", True):
                 return
-            if any(ora.classify(s) == "ddl" for s in stmts) and self.ws and self.ws.in_transaction and not confirm(
+            kinds = [ora.classify(s) for s in stmts]
+            open_ = bool(self.ws) and self.ws.in_transaction or "ddl" in kinds and any(k in ("dml", "plsql") for k in kinds[:kinds.index("ddl")])
+            if "ddl" in kinds and open_ and not confirm(
                     self, "This commits your changes", "Oracle commits open changes automatically before CREATE, ALTER, DROP and similar statements.", "Run and commit", True):
                 return
         self.busy = True
         self._state()
-        key, limit = (name, ro), self.limit.value()
+        limit = self.limit.value()
         self.stop = False
 
         def work():
-            if self.ws is None or self.ws_key != key:
-                self.ws, self.ws_key = ora.Workspace(prof, ro), key
-            results = []
+            if self.ws is None:
+                ws = ora.Workspace(prof, ro)
+                if self.dead:      # the tab was closed while it connected
+                    ws.close()
+                    return []
+                self.ws, self.ws_name, self.ws_prof = ws, name, prof
+            ws, results = self.ws, []
             for s in stmts:
                 if self.stop:
                     results.append((s, None, "Stopped before this statement."))
                     break
                 try:
-                    r = self.ws.execute(s, limit)
+                    r = ws.execute(s, limit)
                     results.append((s, r, ""))
-                    self.ctx.store.add_sql(time.time(), name, ora.logger.scrub(s), True, f"{r['seconds']:.2f} s")
+                    self.ctx.store.add_sql(time.time(), name, ora.safe_sql(s), True, f"{r['seconds']:.2f} s")
                 except ora.OracleError as e:
                     results.append((s, None, str(e)))
-                    self.ctx.store.add_sql(time.time(), name, ora.logger.scrub(s), False, str(e)[:300])
+                    self.ctx.store.add_sql(time.time(), name, ora.safe_sql(s), False, str(e)[:300])
                     break
             return results
         run_async(self, work, self._show, self._failed)
 
     def _failed(self, e):
-        self.busy = False
-        self.ws = None
+        self.busy = False       # only connecting raises here; an open session is kept
         self.messages.add([f"ERROR: {e}"])
         self.out.setCurrentIndex(1)
         self._state()
@@ -236,11 +315,11 @@ class SqlTab(QWidget):
     def _show(self, results):
         self.busy, shown = False, None
         for s, r, err in results:
-            head = " ".join(s.split())[:90]
+            head = " ".join(ora.safe_sql(s).split())[:90]
             if err:
                 self.messages.add([f"✗ {ora.logger.scrub(head)}", f"  {err}"])
                 if re.search(r"DPY-(1001|4011)|ORA-(03113|03114|01012|00028)", err):
-                    self.ws = None   # the session is gone: connect again next time
+                    self.close_lost()
             else:
                 text = f"{r['count']} row(s)" + (" shown, more exist" if r["more"] else "") if r["kind"] == "query" else f"{max(r['count'], 0)} row(s) changed, not committed" if r["kind"] == "dml" else "Done"
                 self.messages.add([f"✓ {ora.logger.scrub(head)}", f"  {text} · {r['seconds']:.3f} s"] + ([r["output"]] if r["output"] else []) + ([f"  Warning: {r['warning']}"] if r["warning"] else []))
@@ -256,8 +335,15 @@ class SqlTab(QWidget):
             for b in self.exports:
                 b.show()
             self.info.setText(f"{shown['count']} rows{' (more exist: raise Max rows)' if shown['more'] else ''} · {shown['seconds']:.3f} s")
-        self.out.setCurrentIndex(0 if shown and not results[-1][2] else 1)
+        self.out.setCurrentIndex(0 if shown and results and not results[-1][2] else 1)
         self._state()
+
+    def close_lost(self):
+        """The database ended this session. The next statement connects again."""
+        ws, self.ws = self.ws, None
+        self.messages.add(["  The session has ended. Changes that were not committed are rolled back by the database."])
+        if ws:
+            run_async(self.page, ws.close)
 
     def _cancel(self):
         self.stop = True
@@ -306,14 +392,20 @@ class SqlPage(Page):
                 self.new_tab(text)
             else:
                 self.tab().editor.setPlainText(text)
-        t = self.tab()
         names = list(self.ctx.config.get_all_profiles())
-        if not t.ws and not t.busy:
-            t.profile.blockSignals(True)
-            t.profile.clear(), t.profile.addItems(names), t.profile.setCurrentText(self.ctx.active_name)
-            t.profile.blockSignals(False)
-            t._state()
-        t.editor.setFocus()
+        for i in range(self.tabs.count()):
+            x = self.tabs.widget(i)
+            if x.busy:
+                continue
+            keep = x.ws_name if x.ws else self.ctx.active_name if x is self.tab() else x.profile.currentText()
+            x.profile.blockSignals(True)
+            x.profile.clear(), x.profile.addItems(names)
+            if x.ws and keep not in names:
+                x.profile.addItem(keep)      # deleted meanwhile: the open session stays usable
+            x.profile.setCurrentText(keep)
+            x.profile.blockSignals(False)
+            x._state()
+        self.tab().editor.setFocus()
 
     def tab(self) -> SqlTab:
         return self.tabs.currentWidget()
@@ -328,7 +420,9 @@ class SqlPage(Page):
 
     def _close(self, i):
         t = self.tabs.widget(i)
-        if t.pending() and not confirm(self, "Discard uncommitted changes?", "Closing this tab rolls back changes that are not committed.", "Discard", True):
+        if t.busy and not confirm(self, "A statement is still running", "Closing this tab stops the statement and rolls back changes that are not committed.", "Stop and close", True):
+            return
+        if not t.busy and t.pending() and not confirm(self, "Discard uncommitted changes?", "Closing this tab rolls back changes that are not committed.", "Discard", True):
             return
         t.close_session()
         self.tabs.removeTab(i)

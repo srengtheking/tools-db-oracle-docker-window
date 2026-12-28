@@ -4,10 +4,10 @@ import json
 import os
 from typing import Any, Dict
 
+from app.core import appearance
 from app.core.paths import data_dir
 
 DEFAULTS: Dict[str, Any] = {
-    "theme": "dark",
     "language": "en",
     "performance": "Balanced",
     "sidebar_collapsed": False,
@@ -33,8 +33,14 @@ class Settings:
             loaded = json.loads(self.path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
                 self.data.update(loaded)
-        except (OSError, ValueError):
+        except ValueError:   # damaged: keep it for a look, and start with the defaults
+            try:
+                os.replace(self.path, self.path.with_suffix(".damaged"))
+            except OSError:
+                pass
+        except OSError:
             pass
+        self.data["appearance"] = appearance.migrate(self.data)
 
     def __getitem__(self, key):
         return self.data.get(key, DEFAULTS.get(key))

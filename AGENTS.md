@@ -24,14 +24,16 @@ TUFU DB Tools: a Windows desktop application for Oracle databases in Docker. Rea
 - Never grant DBA, drop a schema, change a character set, or delete archive logs and datafiles on your own.
 - Retention may only delete files that match the schedule's own prefix, and only after a successful backup.
 - Never repeat a refused password automatically.
+- Read-only connections are enforced in the service functions (`oracle_service.guard_change`), not only in the interface.
 
 ## Conventions
 
 - No Docker or SQL logic in `app/ui`. No Qt in `app/services`, `app/core`, `app/security`.
 - Nothing slow on the UI thread: `Page.run` or `ctx.jobs.submit`.
-- Colours only from `theme.C`; new buttons through `button()`; tables through `DataTable`. Read [docs/UX_UI_DESIGN.md](docs/UX_UI_DESIGN.md) before changing a page: few buttons, rare options closed, no empty pages.
+- Colours only from `theme.C`; anything that depends on the look goes through `theme.tint` or `theme.bind`, because the look changes while widgets live ([docs/THEME_MANAGER.md](docs/THEME_MANAGER.md)). Never create widgets again to change a look or language. New buttons through `button()`; tables through `DataTable`. Read [docs/UX_UI_DESIGN.md](docs/UX_UI_DESIGN.md) before changing a page: few buttons, rare options closed, no empty pages.
 - Show a percentage only if it was measured. Say "unknown" when something could not be read.
 - Error messages say what happened and what to do next, in simple English.
+- A SQL session belongs to the connection it was opened with. Never close it, commit it or move it to another database without the user's answer.
 - Text in `t("...")` can be translated in `app/ui/i18n.py`.
 
 ## Keep what works

@@ -12,6 +12,11 @@ from app.services import oracle_service
 from app.services.container_spec import FAIL, ContainerSpec, ImageFacts, preflight
 from app.services.docker_service import DockerService
 
+# What has really been proven so far, in this order. "login" is the only one that means: ready to use from Windows.
+STAGES = [("created", "Container created"), ("running", "Container running"), ("listener", "Listener ready"), ("open", "Instance open"),
+          ("pdb", "Pluggable database open"), ("login", "Login from Windows tested")]
+READY, UNVERIFIED, NOT_READY = "ready", "login not tested", "not ready"
+
 STEPS = ["Creating container", "Starting container", "Initializing database", "Starting listener",
          "Waiting for database", "Testing connection", "Database ready"]
 
@@ -55,6 +60,7 @@ def provision(job: Job, docker: DockerService, spec: ContainerSpec, facts: Optio
     if failed:
         raise JobFailed("Checks failed:\n" + "\n".join(f"{c.title}: {c.detail}" for c in failed))
 
+    reached = _stages(job)
     job.status(STEPS[0])
     for kind, src, _, ro in spec.mounts():
         if kind == "bind" and not ro:
@@ -86,10 +92,24 @@ def provision(job: Job, docker: DockerService, spec: ContainerSpec, facts: Optio
     if code != 0:
         raise JobFailed("Docker could not create the container:\n" + "\n".join(lines[-3:]))
 
+    reached["created"] = True
     job.check_cancel()
     job.status(STEPS[1])
     docker.container_action("start", spec.name)
+    return follow_up(job, docker, spec, register, timeout)
 
+
+def _stages(job: Job) -> Dict[str, bool]:
+    """Kept in the job, so the page shows what was reached even when a later step fails."""
+    return job.meta.setdefault("stages", {k: False for k, _ in STAGES})
+
+
+def follow_up(job: Job, docker: DockerService, spec: ContainerSpec, register: Optional[Callable[[Dict[str, Any]], str]] = None,
+              timeout: int = 5400) -> Dict[str, Any]:
+    """Wait for a container that already exists and test it. Also used to continue waiting. Never creates or removes anything."""
+    logger.register_secret(spec.password)
+    reached = _stages(job)
+    reached["created"] = True
     phase = {"name": STEPS[2], "pct": None, "ready": False, "error": ""}
     job.status(STEPS[2] if not spec.reuse_database else STEPS[4])
 
@@ -109,6 +129,7 @@ def provision(job: Job, docker: DockerService, spec: ContainerSpec, facts: Optio
     follow.start()
     try:
         state = _wait_open(job, docker, spec, phase, timeout)
+        reached.update(running=True, listener=True, open=True, pdb=True)
         if spec.password and not spec.reuse_database and spec.image_profile.generates_password and not spec.password_in_env:
             job.log("Setting the SYS and SYSTEM passwords inside the database.")
             set_passwords(docker, spec.name, spec.password)
@@ -118,35 +139,39 @@ def provision(job: Job, docker: DockerService, spec: ContainerSpec, facts: Optio
                 "host": "localhost", "port": spec.host_port, "windows_dump_path": spec.dump_folder,
                 "container_dump_path": spec.dump_path if spec.dump_folder else "", "docker_path": docker.docker_path,
                 "last_backup": "", "last_restore": "", "environment": "Local", "oracle_version": spec.version}
-        result: Dict[str, Any] = {"state": state, "profile": prof, "connected": False}
+        result: Dict[str, Any] = {"state": state, "profile": prof, "connected": False, "readiness": UNVERIFIED}
+        charset = state.get("charset", "")
+        if not spec.reuse_database and spec.charset and charset and charset != spec.charset:
+            job.warn(f"You asked for {spec.charset}, but the database uses {charset}.")
+        # Saved before the login test: when the login fails, the connection can be corrected instead of typed again
+        if register:
+            result["profile_name"] = job.meta["profile_name"] = register(prof)
+            job.log(f"Connection saved: {result['profile_name']}")
         if spec.password:
             info = _wait_login(job, prof)
-            result.update(connected=True, info=info)
+            reached["login"] = True
+            result.update(connected=True, info=info, readiness=READY)
             job.log(f"Connected to {info['name']} as SYSTEM · Oracle {info['version']} · "
                     f"{info['open_mode']} · {info['charset']}")
-            if not spec.reuse_database and spec.charset and info["charset"] != spec.charset:
-                job.warn(f"You asked for {spec.charset}, but the database uses {info['charset']}.")
             if spec.version and info["version"].split(".")[0] != re.sub(r"\D", "", spec.version):
                 job.warn(f"You selected Oracle {spec.version}, but the database is {info['version']}.")
         else:
             job.warn("No password was given, so the login from Windows was not tested.")
-        if register:
-            result["profile_name"] = register(prof)
-            job.log(f"Connection profile saved: {result['profile_name']}")
-        job.status(STEPS[6], 100)
+        job.status(STEPS[6] if result["connected"] else "The database is open. The login from Windows was not tested.", 100)
         return result
     finally:
         logs_done.set()
 
 
 def _wait_open(job: Job, docker: DockerService, spec: ContainerSpec, phase: Dict[str, Any], timeout: int) -> Dict[str, Any]:
-    deadline, listener = time.time() + timeout, False
+    deadline, listener, reached = time.time() + timeout, False, _stages(job)
     while time.time() < deadline:
         job.check_cancel()
         box = docker.container(spec.name)
         if box["status"] not in ("running", "created"):
             raise JobFailed(f"{phase['error'] or 'The container stopped'} (exit code {box['exit_code']}). "
                             "The container was kept: open its logs to see why.")
+        reached["running"] = box["status"] == "running"
         if phase["error"]:
             raise JobFailed(f"Initialization failed: {phase['error']}. The container was kept: open its logs to see why.")
         # While a new database is being built, wait for the image's own signal before testing it
@@ -158,11 +183,12 @@ def _wait_open(job: Job, docker: DockerService, spec: ContainerSpec, phase: Dict
                 listener = "UP" in out
                 job.status(STEPS[4] if listener else STEPS[3])
             state = database_state(docker, spec.name)
+            reached.update(listener=listener, open=state["status"] == "OPEN")
             pdbs_open = all(m.startswith("READ WRITE") for m in state["pdbs"].values())
             if listener and state["status"] == "OPEN" and state["open_mode"].startswith("READ WRITE") and pdbs_open:
                 return state
         job.stop_event.wait(5)
-    raise JobFailed("The database was not ready in time. The container is still there: check its logs.")
+    raise JobFailed("The database was not ready in time. The container is still there: continue waiting, or check its logs.")
 
 
 def _wait_login(job: Job, prof: Dict[str, Any]) -> Dict[str, Any]:

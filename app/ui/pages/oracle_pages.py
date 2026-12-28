@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFileDialog, QH
 from app.docker_manager import DockerManager
 from app.services import export
 from app.services import oracle_service as ora
-from app.ui.theme import C, icon, status_color
+from app.ui.theme import bind, icon, status_key, tint
 from app.ui.widgets import (Card, DataTable, Dialog, LogView, Page, PasswordEdit, PathEdit, ask_text, button, combo, confirm, confirm_sql,
                             confirm_typed, form, label, row, with_actions, EmptyState, Section, show_error, show_info, text_dialog, toast)
 from app.utils import format_bytes
@@ -43,6 +43,7 @@ class ConnectionsPage(Page):
         self.by, self.role, self.env = combo([("Service name", "SERVICE"), ("SID", "SID")]), combo([("Normal", ""), "SYSDBA"]), combo(ENVIRONMENTS)
         self.ver = combo([("Detect", ""), "11g", "12c", "18c", "19c", "21c", "23ai"])
         self.ro = QCheckBox("Read-only: this app cannot change data")
+        self.ro.setToolTip("Protects against mistakes made in this application. It is not a security boundary: for real protection, connect with a database account that can only read.")
         c.add(form(("Name", self.f_name), ("Host", self.host), ("Port", self.port), ("Service name or SID", self.service),
                    ("Username", self.user), ("Password", self.pwd), ("Environment", self.env), ("", self.ro)))
         self.env.currentTextChanged.connect(lambda e: self.ro.setChecked(True) if e == "Production" else None)
@@ -76,7 +77,7 @@ class ConnectionsPage(Page):
         if password:
             self._select(self.ctx.active_name)
             self.pwd.setFocus()
-            self.result.setStyleSheet("")
+            tint(self.result)
             self.result.setText("Enter the password, then press Save.")
         self.run(lambda: [c["name"] for c in self.ctx.docker.containers() if c["oracle"]], self._containers, lambda e: None)
         if new:
@@ -179,14 +180,14 @@ class ConnectionsPage(Page):
     def _test(self):
         data = self._data()
         self.result.setText("Connecting…")
-        self.result.setStyleSheet("")
+        tint(self.result)
 
         def ok(i):
-            self.result.setStyleSheet(f"color: {C['ok']};")
+            tint(self.result, "ok")
             self.result.setText(f"Connected. Oracle {i['version']} · {i['container'] or i['name']} · {i['open_mode']} · {i['charset']}")
 
         def fail(e):
-            self.result.setStyleSheet(f"color: {C['error']};")
+            tint(self.result, "error")
             self.result.setText(str(e))
         self.run(lambda: ora.test(data), ok, fail)
 
@@ -249,7 +250,7 @@ class OraclePage(Page):
         name, text = self.ctx.active_name, str(e).splitlines()[0]
         if self.ready == name:   # keep what is on screen: only this one request failed
             self.sub.setText(f"{name}: {text}")
-            self.sub.setStyleSheet(f"color: {C['error']};")
+            tint(self.sub, "error")
             return
         if not hasattr(self, "blocked"):
             self.blocked = EmptyState("plug")
@@ -270,7 +271,7 @@ class OraclePage(Page):
     def fine(self):
         self.ready = self.ctx.active_name
         self._block(False)
-        self.sub.setStyleSheet("")
+        tint(self.sub)
         self.sub.setText(f"{self.subtitle} · {self.ctx.active_name}")
 
     def change(self, title, statements, danger=False, done="Done."):
@@ -328,14 +329,24 @@ class ExplorerPage(OraclePage):
         split.setSizes([330, 800])
         self.add(split, 1)
         self.obj, self.loaded = None, set()
+        bind(self.tree, self._icons)
 
     def on_show(self, **kw):
         if self.is_blocked or self.tree.topLevelItemCount() == 0 or getattr(self, "seen", "") != self.ctx.active_name:
             self.refresh()
 
+    def _icons(self):
+        walk = [self.tree.topLevelItem(i) for i in range(self.tree.topLevelItemCount())]
+        while walk:
+            it = walk.pop()
+            walk += [it.child(i) for i in range(it.childCount())]
+            if it.data(0, Qt.UserRole + 5):
+                it.setIcon(0, icon(it.data(0, Qt.UserRole + 5)))
+
     def _node(self, parent, text, data, icon_name, children=True):
         it = QTreeWidgetItem(parent, [text])
         it.setData(0, Qt.UserRole, data)
+        it.setData(0, Qt.UserRole + 5, icon_name)
         it.setIcon(0, icon(icon_name))
         if children:
             it.setChildIndicatorPolicy(QTreeWidgetItem.ShowIndicator)
@@ -816,6 +827,7 @@ class CharsetPage(OraclePage):
         self.out = d.add(label("", "", True))
         self.out.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.add(d)
+        bind(self.report, lambda: [self.report.item(i).setIcon(icon(*self.report.item(i).data(Qt.UserRole))) for i in range(self.report.count()) if self.report.item(i).data(Qt.UserRole)])
         h = Section("If Khmer looks wrong", "Boxes, question marks or wrong symbols")
         h.add(label("• Boxes instead of letters: the font is missing, but the data is fine. Install the Khmer font in Windows > Optional features.\n"
                     "• Question marks (? or ¿): the text was converted to a character set without Khmer. The original text is lost and must be entered again.\n"
@@ -834,7 +846,9 @@ class CharsetPage(OraclePage):
             self.report.clear()
             for kind, text in ora.charset_report(i):
                 self.report.addItem(text)
-                self.report.item(self.report.count() - 1).setIcon(icon(marks[kind], status_color(kind)))
+                it = self.report.item(self.report.count() - 1)
+                it.setData(Qt.UserRole, (marks[kind], status_key(kind)))
+                it.setIcon(icon(marks[kind], status_key(kind)))
         self.db(ora.charset_info, show)
 
     def _test(self):
@@ -843,6 +857,6 @@ class CharsetPage(OraclePage):
         def show(r):
             line = lambda n, k: f"{n}: {r[k]}    {'✓ identical' if r[k + '_ok'] else '✗ DIFFERENT - this type cannot store the text'}"
             self.out.setText(f"Sent: {r['sent']}\n{line('VARCHAR2', 'varchar2')}\n{line('NVARCHAR2', 'nvarchar2')}\nStored bytes: {r['bytes']}")
-            self.out.setStyleSheet(f"color: {C['ok'] if r['varchar2_ok'] else C['error']};")
+            tint(self.out, "ok" if r["varchar2_ok"] else "error")
         if text:
             self.db(lambda s: ora.khmer_round_trip(s, text), show)

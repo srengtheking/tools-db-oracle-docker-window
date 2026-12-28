@@ -448,6 +448,8 @@ class RestoreManager:
         Execute impdp restore inside Docker container.
         Automatically handles decompressing .dmp.gz and .zip archives.
         """
+        if profile.get("read_only", profile.get("environment") == "Production"):
+            return False, "This connection is in read-only mode, so nothing was restored. Turn that off in Connections first."
         paths_ok, profile, paths_msg = self._resolve_paths(profile)
         if not paths_ok:
             logger.error(paths_msg)

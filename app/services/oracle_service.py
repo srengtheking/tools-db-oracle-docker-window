@@ -69,6 +69,18 @@ def connect(profile: Dict[str, Any]):
         raise OracleError(text)
 
 
+def is_read_only(profile: Dict[str, Any]) -> bool:
+    """Production connections are read-only until the user turns that off."""
+    return bool(profile.get("read_only", profile.get("environment") == "Production"))
+
+
+def guard_change(profile: Dict[str, Any], what: str = "This change") -> None:
+    """Every service that changes a database calls this, so a missing check in the interface is not enough to do harm."""
+    if is_read_only(profile):
+        raise OracleError(f"{what} was refused: the connection '{profile.get('name') or profile.get('service') or ''}' is in read-only mode. "
+                          "Turn that off in Connections first.")
+
+
 def clean_error(e: Exception) -> str:
     text = logger.scrub(str(e))
     return re.sub(r"\n?Help: https?://\S+", "", text).strip()
@@ -312,6 +324,7 @@ def sql_alter_user(name, *, password=None, lock=None, tablespace=None, temp=None
 
 def execute_all(profile: Dict[str, Any], statements: Sequence[str]) -> None:
     """Run DDL statements in order. Stops at the first error and says which ones already ran."""
+    guard_change(profile)
     done = 0
     with session(profile, 300) as s:
         for sql in statements:
@@ -468,7 +481,7 @@ def split_statements(text: str) -> List[Tuple[int, int, str]]:
 
     def is_plsql(chunk: str) -> bool:
         body = re.sub(r"--[^\n]*|/\*.*?\*/", " ", chunk, flags=re.S).strip()
-        return bool(re.match(r"(BEGIN|DECLARE)\b|CREATE\s+(OR\s+REPLACE\s+)?((NON)?EDITIONABLE\s+)?"
+        return bool(re.match(r"(BEGIN|DECLARE)\b|WITH\s+(FUNCTION|PROCEDURE)\b|CREATE\s+(OR\s+REPLACE\s+)?((NON)?EDITIONABLE\s+)?"
                              r"(FUNCTION|PROCEDURE|PACKAGE|TRIGGER|TYPE\s+BODY)\b", body, re.I))
 
     def emit(end: int, plsql: bool):
@@ -509,9 +522,22 @@ def split_statements(text: str) -> List[Tuple[int, int, str]]:
     return out
 
 
+_SKIP = re.compile(r"--[^\n]*|/\*.*?(?:\*/|$)", re.S)
+_LITERAL = re.compile(r"""--[^\n]*|/\*.*?(?:\*/|$)|(?<![A-Za-z0-9_$#])n?q'(?:\[.*?\]|\(.*?\)|\{.*?\}|<.*?>|(.).*?\1)'|n?'(?:[^']|'')*'|"[^"]*\"""", re.S | re.I)
+
+
+def bare(sql: str) -> str:
+    """The statement in capitals, without comments and without the text inside quotes."""
+    return " ".join(_LITERAL.sub(lambda m: " " if m.group(0)[:2] in ("--", "/*") else "''", sql).upper().split())
+
+
 def classify(sql: str) -> str:
-    """query | dml | ddl | plsql | transaction | other"""
-    body = re.sub(r"--[^\n]*|/\*.*?\*/", " ", sql, flags=re.S).strip().lstrip("(").strip().upper()
+    """
+    query | dml | ddl | plsql | transaction | other. This only reads keywords: it decides which questions to ask.
+    It is not a security boundary. A SELECT can call a function that changes data; only a database account without
+    write privileges is really read-only.
+    """
+    body = bare(sql).lstrip("( ")
     word = (re.match(r"[A-Z]+", body) or [""])[0]
     if word in ("SELECT", "WITH"):
         return "query"
@@ -521,23 +547,60 @@ def classify(sql: str) -> str:
         return "plsql"
     if word in ("COMMIT", "ROLLBACK", "SAVEPOINT", "SET"):
         return "transaction"
-    if word in ("CREATE", "ALTER", "DROP", "TRUNCATE", "GRANT", "REVOKE", "RENAME", "COMMENT", "ANALYZE", "PURGE", "FLASHBACK", "AUDIT"):
+    if word in ("CREATE", "ALTER", "DROP", "TRUNCATE", "GRANT", "REVOKE", "RENAME", "COMMENT", "ANALYZE", "PURGE", "FLASHBACK", "AUDIT",
+                "NOAUDIT", "ASSOCIATE", "DISASSOCIATE", "ADMINISTER"):
         return "ddl"
     return "other"
 
 
+def read_only_problem(sql: str) -> str:
+    """Why this statement may not run on a read-only connection, or ''."""
+    body = bare(sql)
+    if re.match(r"(COMMIT|ROLLBACK)\b", body):
+        return ""
+    if classify(sql) != "query":
+        return "Only SELECT statements are allowed."
+    if re.match(r"\(*\s*WITH (FUNCTION|PROCEDURE)\b", body):
+        return "A query that defines its own PL/SQL function can change data, so it is not allowed."
+    if re.search(r"\bFOR UPDATE\b", body):
+        return "SELECT ... FOR UPDATE locks rows, so it is not allowed."
+    return ""
+
+
+def _top_level(body: str) -> str:
+    """Without everything in brackets: the WHERE of a subquery does not protect the outer statement."""
+    out, depth = [], 0
+    for ch in body:
+        depth += ch == "("
+        if not depth:
+            out.append(ch)
+        depth -= ch == ")" and depth > 0
+    return "".join(out)
+
+
 def danger(sql: str) -> str:
     """Why this statement deserves a confirmation, or ''."""
-    body = " ".join(re.sub(r"--[^\n]*|/\*.*?\*/", " ", sql, flags=re.S).upper().split())
-    if re.match(r"DROP |TRUNCATE ", body):
+    body = bare(sql)
+    if re.match(r"(DROP|TRUNCATE|PURGE)\b", body):
         return "It permanently removes data or objects."
-    if re.match(r"(DELETE|UPDATE) ", body) and not re.search(r"\bWHERE\b", body):
+    if re.match(r"(DELETE|UPDATE)\b", body) and not re.search(r"\bWHERE\b", _top_level(body)):
         return "It has no WHERE clause, so it changes every row."
-    if re.match(r"ALTER (SYSTEM|DATABASE)", body):
+    if re.match(r"ALTER (SYSTEM|DATABASE|PLUGGABLE)\b", body):
         return "It changes the whole database."
-    if re.match(r"(BEGIN|DECLARE)", body) and re.search(r"EXECUTE IMMEDIATE|DROP |TRUNCATE ", body):
-        return "It runs dynamic SQL that can change anything."
+    if re.match(r"(BEGIN|DECLARE|CALL)\b", body):
+        if re.search(r"\bEXECUTE IMMEDIATE\b|\bDBMS_SQL\b|\bDBMS_UTILITY\.EXEC_DDL", body):
+            return "It runs dynamic SQL that can change anything."
+        if re.search(r"\bCOMMIT\b", body):
+            return "It contains COMMIT, so your open changes are saved and cannot be rolled back."
     return ""
+
+
+_PASSWORD_SQL = re.compile(r"""(\bIDENTIFIED\s+BY\s+(?:VALUES\s+)?|\bREPLACE\s+(?=\S+\s*;?\s*$)|\b(?:PASSWORD|PASSWD|PWD)\s*(?::?=|=>)\s*)("[^"]*"|'(?:[^']|'')*'|[^\s;,)]+)""", re.I)
+
+
+def safe_sql(sql: str) -> str:
+    """For history and logs: known passwords and everything after IDENTIFIED BY is hidden."""
+    return _PASSWORD_SQL.sub(lambda m: m.group(1) + "********", logger.scrub(sql))
 
 
 class Workspace:
@@ -545,11 +608,21 @@ class Workspace:
 
     def __init__(self, profile: Dict[str, Any], read_only: bool):
         self.con, self.read_only = connect(profile), read_only
+        self._busy = threading.RLock()     # one call at a time: a session is never closed under a running statement
+        self.running = False
 
     def execute(self, sql: str, max_rows: int = 1000) -> Dict[str, Any]:
+        with self._busy:
+            self.running = True
+            try:
+                return self._execute(sql, max_rows)
+            finally:
+                self.running = False
+
+    def _execute(self, sql: str, max_rows: int) -> Dict[str, Any]:
         kind = classify(sql)
-        if self.read_only and kind != "query" and not re.match(r"\s*(COMMIT|ROLLBACK)\b", sql, re.I):
-            raise OracleError("This connection is in read-only mode. Only SELECT statements are allowed.")
+        if self.read_only and (why := read_only_problem(sql)):
+            raise OracleError(f"This connection is in read-only mode. {why}")
         t = datetime.datetime.now()
         cur = self.con.cursor()
         try:
@@ -592,21 +665,30 @@ class Workspace:
             return False
 
     def commit(self):
-        self._safe(self.con.commit)
+        with self._busy:
+            self._safe(self.con.commit)
 
     def rollback(self):
-        self._safe(self.con.rollback)
+        with self._busy:
+            self._safe(self.con.rollback)
 
     def cancel(self):
-        self._safe(self.con.cancel)
+        """Ask the database to stop the running statement. Does nothing when no statement runs."""
+        if self.running:
+            self._safe(self.con.cancel)
 
     def close(self):
-        """Uncommitted changes are rolled back, never committed silently."""
+        """Stops a running statement first. Uncommitted changes are rolled back, never committed silently."""
         try:
-            self.con.rollback()
-            self.con.close()
-        except oracledb.Error:
+            self.cancel()
+        except OracleError:
             pass
+        with self._busy:
+            try:
+                self.con.rollback()
+                self.con.close()
+            except oracledb.Error:
+                pass
 
     @staticmethod
     def _safe(fn: Callable[[], None]):
@@ -614,3 +696,8 @@ class Workspace:
             fn()
         except oracledb.Error as e:
             raise OracleError(clean_error(e))
+
+
+def identity(profile: Dict[str, Any]) -> Tuple:
+    """What decides which database and which account a session belongs to."""
+    return tuple(str(profile.get(k) or "") for k in ("host", "port", "service", "connect_by", "username", "role"))

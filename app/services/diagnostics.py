@@ -80,6 +80,11 @@ CATALOG: List[Entry] = [
     Entry("PERMISSION", "Permission denied on a folder", ("The oracle user (54321) in the container may not write to the mapped folder.", "Windows protects the folder."),
           ("docker exec <container> ls -ld /opt/oracle/oradata",), "Use a folder outside Program Files and Users of other people, or a Docker volume.",
           r"permission denied|ORA-27040|ORA-27086|Access is denied"),
+    Entry("CHARSET", "The character set is not supported here", ("The name is misspelled, or this Oracle version does not have it.", "A pluggable database cannot use another character set than its container database in 12.1.",
+                     "The program that connects uses a character set that the thin driver does not know."),
+          ("SELECT parameter, value FROM nls_database_parameters WHERE parameter LIKE '%CHARACTERSET';", "SELECT value FROM v$nls_valid_values WHERE parameter = 'CHARACTERSET';"),
+          "Create new databases with AL32UTF8. The character set of an existing database is not changed: move its data with a full backup and a restore into a new database.",
+          r"ORA-12712|ORA-12714|ORA-12715|ORA-12716|ORA-12703|ORA-12705|ORA-65116|ORA-65119|DPY-3012|character set \S* ?is not supported"),
     Entry("NOT-OPEN", "The database is not open", ("It is mounted but not open.", "The pluggable database is closed."),
           ("SELECT name, open_mode FROM v$pdbs;",), "Restart the container. If it stays closed, read the alert log.", r"ORA-01109|ORA-01033|ORA-01507"),
 ]

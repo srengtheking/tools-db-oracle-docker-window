@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.security.validate import container_name, image_ref
+from app.services import host
 from app.services.docker_service import DockerService, host_resources, oracle_version_from_env, guess_oracle_version
 from app.utils import format_bytes
 
@@ -319,7 +320,10 @@ class Check:
 
 
 def port_in_use(port: int) -> bool:
-    """True when any program on this computer listens on the port."""
+    """True when any program on this computer listens on the port, or Windows does not allow using it."""
+    # Docker Desktop's own listeners do not make a second bind fail, so the list of Windows is asked first
+    if port in (host.api.listening_ports() or ()):
+        return True
     for family, addr in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET, "0.0.0.0")):
         with socket.socket(family, socket.SOCK_STREAM) as s:
             if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
@@ -345,11 +349,11 @@ def suggest_port(start: int, taken: Dict[int, str]) -> int:
 def recommend_resources(docker_memory: int, docker_cpus: int, ram_total: int, ram_free: int,
                         min_memory: int = 2 * GB) -> Dict[str, Any]:
     """Half of what Docker has, at least the image minimum, at most 8 GB."""
-    limit = min(docker_memory or ram_total, ram_total)
+    limit = min([x for x in (docker_memory, ram_total) if x] or [min_memory])
     memory = max(min_memory, min(limit // 2, 8 * GB))
     memory = memory // (GB // 2) * (GB // 2)
     return {"memory": int(memory), "cpus": max(1, min(4, (docker_cpus or 2) // 2)),
-            "tight": ram_free < min_memory, "possible": limit >= min_memory}
+            "tight": ram_free is not None and ram_free < min_memory, "possible": limit >= min_memory}
 
 
 @dataclass
@@ -357,6 +361,7 @@ class StorageContent:
     """What a storage location already holds. databases = complete ones; other = anything else."""
     databases: List[str] = field(default_factory=list)
     other: List[str] = field(default_factory=list)
+    versions: Dict[str, str] = field(default_factory=dict)   # SID -> Oracle version that last used the files
 
     @property
     def empty(self) -> bool:
@@ -364,6 +369,17 @@ class StorageContent:
 
 
 _HARMLESS = ("dpdump", "lost+found", "desktop.ini")
+
+
+def _oratab_versions(text: str) -> Dict[str, str]:
+    """The official images keep 'ORCLCDB:/opt/oracle/product/12.2.0.1/dbhome_1:N' next to the database files."""
+    return {sid.upper(): v for sid, v in re.findall(r"^(\w+):\S*?/product/(\d+(?:\.\d+)*)", text, re.M)}
+
+
+def same_release(a: str, b: str) -> bool:
+    """12.1 and 12.2 files are not interchangeable; from 18 on only the first number counts."""
+    x, y = ([int(n) for n in re.findall(r"\d+", v)[:2]] for v in (a, b))
+    return x[:1] == y[:1] and (x[0] > 12 or len(x) < 2 or len(y) < 2 or x[1] == y[1])
 
 
 def inspect_folder(folder: str) -> StorageContent:
@@ -377,6 +393,11 @@ def inspect_folder(folder: str) -> StorageContent:
             out.other.append(sub.name)
     if out.databases:   # the image keeps the settings of a complete database here
         out.other = [n for n in out.other if n != "dbconfig"]
+        for f in root.glob("dbconfig/*/oratab"):
+            try:
+                out.versions.update(_oratab_versions(f.read_text(encoding="utf-8", errors="replace")))
+            except OSError:
+                pass
     return out
 
 
@@ -390,14 +411,95 @@ def inspect_volume(docker: DockerService, volume: str, image: str) -> Optional[S
          "--entrypoint", "/bin/bash", image_ref(image), "-c",
          'cd /tufu_probe && ls -A1 | while read -r d; do f=$(ls "$d" 2>/dev/null); '
          'if echo "$f" | grep -q "\\.ctl$" && echo "$f" | grep -q "^system.*\\.dbf$"; '
-         'then echo "DB=$d"; else echo "OTHER=$d"; fi; done; echo DONE'], timeout=60)
+         'then echo "DB=$d"; else echo "OTHER=$d"; fi; done; cat dbconfig/*/oratab 2>/dev/null; echo DONE'], timeout=60)
     if code != 0 or "DONE" not in out:
         return None
     found = StorageContent(re.findall(r"^DB=(.+)$", out, re.M),
                            [n for n in re.findall(r"^OTHER=(.+)$", out, re.M) if n.lower() not in _HARMLESS])
     if found.databases:
         found.other = [n for n in found.other if n != "dbconfig"]
+        found.versions = _oratab_versions(out)
     return found
+
+
+# ---- Windows folders used by containers --------------------------------
+
+def canonical(path: str) -> str:
+    """One spelling for one folder: links, junctions, SUBST drives, short names, slashes and letter case are resolved."""
+    try:
+        path = os.path.realpath(path)
+    except OSError:
+        path = os.path.abspath(path)
+    return os.path.normcase(path[4:] if path.startswith("\\\\?\\") else path).rstrip("\\")
+
+
+def overlap(a: str, b: str) -> bool:
+    """The same folder, or one inside the other."""
+    x, y = canonical(a), canonical(b)
+    return x == y or x.startswith(y + "\\") or y.startswith(x + "\\")
+
+
+def _holds_database(path: str) -> bool:
+    """Oracle files directly in this folder, or in a subfolder named after a database."""
+    p = Path(path)
+    try:
+        return p.is_dir() and any(any(p.glob(pattern)) for pattern in ("*.ctl", "system*.dbf", "*/*.ctl", "*/system*.dbf"))
+    except OSError:
+        return False
+
+
+def _is_windows(path: str) -> bool:
+    return bool(re.match(r"^[A-Za-z]:[\\/]", path or ""))
+
+
+def check_mapped_folders(spec: ContainerSpec, containers: List[Dict[str, Any]]) -> List[Check]:
+    """No folder with database files may be reachable from two containers, or be mixed with dump files."""
+    out: List[Check] = []
+    fail = lambda text: out.append(Check("Windows folders", FAIL, text))
+    data = spec.data_folder if spec.storage == "folder" and _is_windows(spec.data_folder) else ""
+    mine = [("dump", spec.dump_folder)] if _is_windows(spec.dump_folder) else []
+    mine += [("extra", src) for src, _, _ in spec.extra_mounts if _is_windows(src)]
+    if data:
+        if len(canonical(data)) <= 2:
+            fail(f"{data} is a whole drive. Choose a folder of its own for the database files.")
+        for _, folder in mine:
+            if overlap(data, folder):
+                fail(f"The database folder {data} and the mapped folder {folder} overlap. Keep database files apart from every other folder.")
+    for i, (_, a) in enumerate(mine):
+        for _, b in mine[i + 1:]:
+            if canonical(a) == canonical(b):
+                fail(f"{a} is mapped twice.")
+        if _holds_database(a):
+            fail(f"{a} contains Oracle database files. Choose a separate folder for dump files and scripts.")
+    if spec.storage == "volume" and spec.volume and spec.volume in [src for src, _, _ in spec.extra_mounts]:
+        fail(f"The volume {spec.volume} is mapped twice.")
+    shared = []
+    for c in containers:
+        base = next((m["target"].rstrip("/") for m in c["mounts"] if m["target"].rstrip("/") in ("/opt/oracle/oradata", "/ORCL", "/u02")), None)
+        for m in c["mounts"]:
+            source, where = m["source"], f"container '{c['name']}'"
+            if m["type"] == "volume":
+                if source in [src for src, _, _ in spec.extra_mounts]:
+                    fail(f"The volume {source} already belongs to {where}.")
+                continue
+            if not _is_windows(source):
+                continue
+            is_data = m["target"].rstrip("/") == base or _holds_database(source)
+            if data and overlap(data, source):
+                fail(f"The database folder {data} overlaps {source}, which {where} uses (also while it is stopped). "
+                     "Two containers must never open the same database files.")
+            for kind, folder in mine:
+                if overlap(folder, source):
+                    if is_data:
+                        fail(f"{folder} overlaps the database files of {where} in {source}.")
+                    elif kind == "dump":
+                        shared.append(f"{source} ({c['name']})")
+    if shared:
+        out.append(Check("Shared dump folder", WARN, f"The dump folder is also used by {', '.join(shared)}. "
+                         "Files of both databases will be mixed, and a cleanup in one affects the other."))
+    if not out and (data or mine):
+        out.append(Check("Windows folders", OK, "No other container uses these folders."))
+    return out
 
 
 def preflight(docker: DockerService, spec: ContainerSpec, facts: Optional[ImageFacts] = None) -> List[Check]:
@@ -482,7 +584,16 @@ def preflight(docker: DockerService, spec: ContainerSpec, facts: Optional[ImageF
         elif spec.sid.upper() not in [x.upper() for x in existing.databases]:
             add("Existing database", FAIL, f"The storage contains {', '.join(existing.databases)}, not {spec.sid}. Change the SID.")
         else:
-            add("Existing database", OK, f"Database {spec.sid} will be reused, not recreated.")
+            files = existing.versions.get(spec.sid.upper(), "")
+            image = (facts.full_version if facts else "") or re.sub(r"[^\d.]", "", spec.version)
+            if files and image and not same_release(files, image):
+                add("Existing database", FAIL, f"These files belong to Oracle {files}, but the image is Oracle {image}. Starting it could damage the "
+                    "database. Use an image of the same version, or copy the data with a backup and restore.")
+            elif files and image:
+                add("Existing database", OK, f"Database {spec.sid} (Oracle {files}) will be reused, not recreated.")
+            else:
+                add("Existing database", WARN, f"Database {spec.sid} will be reused, not recreated. Its Oracle version could not be read from the files: "
+                    "make sure that this image has the same version.")
     elif existing.databases:
         add("Existing database", FAIL, f"This storage already contains a database ({', '.join(existing.databases)}). "
             "Choose 'Reuse an existing database' or another location. Nothing will be overwritten.")
@@ -496,6 +607,7 @@ def preflight(docker: DockerService, spec: ContainerSpec, facts: Optional[ImageF
         _check_folder(add, "Dump folder", Path(spec.dump_folder), GB // 2)
     else:
         add("Dump folder", WARN, "No Windows folder for dump files: backup and restore will not work.")
+    checks.extend(check_mapped_folders(spec, containers))
     targets = [m[2].rstrip("/") for m in spec.mounts()]
     bad = [t for t in targets if not re.fullmatch(r"/[A-Za-z0-9_./-]+", t) or ".." in t]
     commas = [m[1] for m in spec.mounts() if "," in m[1]]
@@ -506,18 +618,20 @@ def preflight(docker: DockerService, spec: ContainerSpec, facts: Optional[ImageF
         add("Folder mapping", OK, ", ".join(targets))
 
     # memory
-    host = host_resources()
+    pc = host_resources()
     if spec.memory and spec.memory < p.min_memory:
         add("Memory limit", FAIL, f"This image needs at least {format_bytes(p.min_memory)}.")
     elif spec.memory > info["memory"]:
         add("Memory limit", FAIL, f"Docker only has {format_bytes(info['memory'])}.")
     else:
         add("Memory limit", OK, format_bytes(spec.memory) if spec.memory else "No limit")
-    if host["ram_free"] < p.min_memory:
-        add("Free memory", WARN, f"Only {format_bytes(host['ram_free'])} of memory is free on this computer. "
+    if pc["ram_free"] is None:
+        add("Free memory", WARN, "The free memory of this computer could not be measured.")
+    elif pc["ram_free"] < p.min_memory:
+        add("Free memory", WARN, f"Only {format_bytes(pc['ram_free'])} of memory is free on this computer. "
             "Close other programs first, or initialization will be slow.")
     else:
-        add("Free memory", OK, f"{format_bytes(host['ram_free'])} free")
+        add("Free memory", OK, f"{format_bytes(pc['ram_free'])} free")
     if spec.cpus > info["cpus"]:
         add("CPU limit", FAIL, f"Docker only has {info['cpus']} CPUs.")
 

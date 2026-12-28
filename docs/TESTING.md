@@ -12,6 +12,9 @@ They need no Docker and no Oracle, and use a temporary data folder and an in-mem
 |---|---|
 | `test_core.py` | Version 1 tests |
 | `test_v2.py` | Services, security, jobs, scheduler, container configuration |
+| `test_appearance.py` | Styles, live switching without losing work, contrast, settings of older versions |
+| `test_sql_session.py` | Uncommitted changes, connection changes, protection |
+| `test_remote_restore.py` | Restore to another server |
 | `test_ui.py` | Interface without a visible window |
 
 `test_live.py` is from version 1 and talks to the container of your own profile. Read it before you run it.

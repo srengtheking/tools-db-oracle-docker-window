@@ -1,7 +1,23 @@
 # Changelog
 
-## Unreleased
+## Unreleased (2.0.0)
 
+### Appearance
+- Three styles: **Solid**, **Liquid Glass** and **Classic**, each in dark, light or following Windows. Page *Appearance* with accent colours, font, density, motion and glass settings
+- Changing style, colours or language no longer rebuilds the window: open SQL sessions, scripts, results, forms and running jobs stay
+- **Quick Create**: one page for a new database. The nine steps are under *Advanced options*
+- Dashboard with containers, running jobs and an honest backup status; it adapts to narrow windows
+- Environment of the connection is always visible in the header. Many more Khmer texts
+
+### Data protection
+- SQL Workspace: changing the connection with uncommitted changes asks Commit, Rollback or Cancel. A session is never closed while a statement runs, and an edited connection does not move or unprotect an open session
+- Read-only connections are now refused inside the restore, drop, migration and SQL functions too
+- A used database port is recognised also when Docker Desktop holds it
+- Folder mappings that lie inside each other are refused; an existing database is only opened by an image of the same Oracle version
+- A new database is called ready only after a real login. Otherwise the wizard says what is missing and can go on waiting
+- Schedules: correct next run, real state from Windows, a lock against running twice, a repair button, and a notice when Windows would not start one
+
+### Other
 - **Restore to a database on another server**: the dump is uploaded through the Oracle connection, so no shared folder is needed
 - The menu no longer folds, and the "More" menus are gone: every action is a visible button
 - A connection marked read-only now refuses all changes of the application, also when it is not a production connection

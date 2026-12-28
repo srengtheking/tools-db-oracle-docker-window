@@ -341,6 +341,8 @@ END;
         """
         if not username or username.upper() in ["SYSTEM", "SYS", "PUBLIC", "OUTLN", "CTXSYS", "MDSYS", "DVSYS"]:
             return False, f"Cannot drop critical system schema '{username}'."
+        if profile.get("read_only", profile.get("environment") == "Production"):
+            return False, "This connection is in read-only mode, so nothing was dropped."
 
         clean_user = ident(username, "username")
         sql = f"""

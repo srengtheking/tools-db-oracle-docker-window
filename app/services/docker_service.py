@@ -1,7 +1,6 @@
 """Docker operations for the management pages, on top of the existing DockerManager (Docker CLI)."""
 
 import datetime
-import ctypes
 import json
 import os
 import re
@@ -14,42 +13,12 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from app.docker_manager import DockerManager
 from app.logger import logger
 from app.security.validate import container_name, image_ref
+from app.services.host import CpuMeter, host_resources   # noqa: F401  (used by the pages)
 from app.utils import format_bytes
 
 
 class DockerError(Exception):
     pass
-
-
-def host_resources() -> Dict[str, int]:
-    """Physical memory in bytes and CPU count, measured on this computer."""
-    class MEM(ctypes.Structure):
-        _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong)] + [
-            (n, ctypes.c_ulonglong) for n in ("total", "avail", "totalPage", "availPage", "totalVirt", "availVirt", "ext")]
-    m = MEM()
-    m.dwLength = ctypes.sizeof(MEM)
-    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
-    return {"ram_total": m.total, "ram_free": m.avail, "ram_percent": m.dwMemoryLoad, "cpus": os.cpu_count() or 1}
-
-
-class CpuMeter:
-    """Whole-computer CPU use between two calls."""
-    def __init__(self):
-        self._last = self._read()
-
-    @staticmethod
-    def _read():
-        idle, kernel, user = (ctypes.c_ulonglong() for _ in range(3))
-        ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user))
-        return idle.value, kernel.value + user.value
-
-    def percent(self) -> Optional[float]:
-        now = self._read()
-        idle, total = now[0] - self._last[0], now[1] - self._last[1]
-        if total <= 0:
-            return None
-        self._last = now
-        return max(0.0, min(100.0, 100.0 * (total - idle) / total))
 
 
 def parse_size(text: str) -> int:

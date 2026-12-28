@@ -6,13 +6,14 @@ import subprocess
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QMenu, QWidget
 
 from app.core.jobs import JobFailed
 from app.security.validate import container_name, image_ref
 from app.services.container_spec import GB, ContainerSpec, compose_yaml, is_secret
 from app.services.docker_service import local_time, DockerError, summary
-from app.ui.theme import C
+from app.ui.theme import dress, tint
 from app.ui.widgets import (Card, DataTable, Dialog, JobPanel, LineChart, Section, LogView, Page, ask_text, button, combo, confirm, confirm_typed,
                             form, label, open_folder, row, show_error, show_info, text_dialog, toast)
 from app.utils import format_bytes
@@ -35,6 +36,11 @@ def spec_from_container(c: dict) -> ContainerSpec:
             # A mount inside the data folder makes a new database fail on some images, so it goes next to it
             spec.dump_folder = m["source"]
     return spec
+
+
+def windows_folders(c: dict) -> list:
+    """Windows folders that are mapped into the container."""
+    return [x["source"] for x in c["mounts"] if x["type"] == "bind" and x["source"][1:2] == ":"]
 
 
 class ContainersPage(Page):
@@ -67,6 +73,7 @@ class ContainersPage(Page):
         self.table.more(button("Test Oracle", self.test), button("SQL*Plus", self.sqlplus), when=lambda c: up(c) and oracle(c))
         self.table.more(button("Terminal", self.terminal), button("Pause", lambda: self._do("pause")), when=up)
         self.table.more(button("Resume", lambda: self._do("unpause")), when=lambda c: c["status"] == "paused")
+        self.table.more(button("Open mapped folder", self.open_mapped), when=lambda c: bool(windows_folders(c)))
         self.table.more(button("Save as connection", lambda: self._profile(now())), when=oracle)
         self.table.more(button("Inspect", lambda: self._inspect(now())), button("Limits…", lambda: self._edit(now())), button("Ports and folders…", lambda: self._recreate_plan(now())),
                         button("Duplicate…", lambda: self.win.go("create", spec=spec_from_container(now()))), button("Export…", lambda: self._export(now())),
@@ -121,6 +128,17 @@ class ContainersPage(Page):
         if c:
             self.info.setText("     ".join(f"{k}: {v}" for k, v in (("Folders and volumes", c["mounts_text"] or "none"), ("Network", c["networks"]), ("Started", c["started"]), ("ID", c["id"])) if v))
 
+    def open_mapped(self):
+        folders = windows_folders(self.table.current() or {"mounts": []})
+        if len(folders) == 1:
+            return self.guard(open_folder, folders[0])
+        m = QMenu(self)     # several folders: ask which one
+        m.setAttribute(Qt.WA_DeleteOnClose)
+        for f in folders:
+            m.addAction(f, lambda f=f: self.guard(open_folder, f))
+        dress(m)
+        m.popup(QCursor.pos())
+
     def _menu(self, m: QMenu, c: dict):
         run = c["status"] == "running"
         m.addAction("Start", lambda: self._do("start")).setEnabled(not run and c["status"] != "paused")
@@ -134,8 +152,7 @@ class ContainersPage(Page):
         m.addAction("Test Oracle", self.test).setEnabled(run and bool(c["oracle"]))
         m.addAction("Open SQL*Plus", self.sqlplus).setEnabled(run and bool(c["oracle"]))
         m.addAction("Inspect", lambda: self._inspect(c))
-        folders = [x["source"] for x in c["mounts"] if x["type"] == "bind" and x["source"][1:2] == ":"]
-        for f in folders:
+        for f in windows_folders(c):
             m.addAction(f"Open {f}", lambda f=f: self.guard(open_folder, f))
         m.addSeparator()
         m.addAction("Save as connection profile", lambda: self._profile(c)).setEnabled(bool(c["oracle"]))
@@ -305,6 +322,7 @@ class LogWindow(QWidget):
             except DockerError as e:
                 self.lines.append(str(e))
         threading.Thread(target=follow, daemon=True).start()
+        dress(self)
         page.win.children_windows.append(self)
         self.destroyed.connect(lambda _=None, s=self.stop: s.set())
         self.show()
@@ -486,7 +504,7 @@ class EnginePage(Page):
         i, text = r
         up = i["running"]
         self.state.setText("Docker is running" if up else "Docker is not running")
-        self.state.setStyleSheet(f"color: {C['ok' if up else 'error']};")
+        tint(self.state, "ok" if up else "error")
         values = {"Version": i["version"], "Processors for Docker": str(i["cpus"]), "Memory for Docker": format_bytes(i["memory"])} if up else {"Problem": i["error"]}
         for k, w in self.facts.items():
             w.setText(values.get(k, ""))

@@ -6,8 +6,8 @@ import shutil
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QHBoxLayout, QLineEdit, QRadioButton, QSpinBox, QSplitter, QTimeEdit, QVBoxLayout, QWidget)
-from PySide6.QtCore import QTime
+from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QHBoxLayout, QLineEdit, QRadioButton, QSpinBox, QSplitter, QDateEdit, QTimeEdit, QVBoxLayout, QWidget)
+from PySide6.QtCore import QDate, QTime
 
 from app.backup_manager import BackupManager
 from app.core.jobs import JobFailed
@@ -736,6 +736,7 @@ class SchedulerPage(Page):
         run, edit = button("Run now", self._run, icon_name="play"), button("Edit…", lambda: self._edit(self.table.current()))
         onoff, past, drop = button("Turn on or off", self._toggle), button("History", lambda: self.win.go("jobs", search="scheduled")), button("Delete…", self._delete, "danger")
         self.table.tools(past, run, edit, onoff, drop), self.table.needs(run, edit, onoff, drop)
+        self.table.more(button("Repair Windows task", self._repair, tip="Creates the task again, for this copy of the application"), when=lambda r: r["task"] not in ("ok", "off", "Unknown"))
         self.add(self.table, 1)
         self.panel = JobPanel(self.ctx)
         self.panel.finished.connect(lambda _: self.refresh())
@@ -747,12 +748,18 @@ class SchedulerPage(Page):
     def refresh(self):
         def work():
             rows = []
+            try:
+                tasks = scheduler.windows_tasks()
+            except OSError:
+                tasks = None
             for s in self.ctx.store.schedules():
                 r = dict(s)
                 unit = {"DAILY": "day", "WEEKLY": "week", "MONTHLY": "month"}[s["frequency"]]
                 r["when"] = (f"Every {unit}" if s["every"] == 1 or unit == "month" else f"Every {s['every']} {unit}s") + (f" on {', '.join(s['days'])}" if unit == "week" else f", day {s['day_of_month']}" if unit == "month" else "") + f" at {s['time']}"
-                r["next"] = (f"{scheduler.next_run(s):%Y-%m-%d %H:%M}" if s["every"] == 1 else "see Task Scheduler") if s["enabled"] else "Off"
-                r["task"] = "Missing" if not scheduler.registered(s["id"]) else "ok" if s["enabled"] else "off"
+                task, at = (tasks or {}).get(s["id"]), scheduler.next_run(s)
+                r["task"] = "Unknown" if tasks is None else scheduler.task_state(s, task)
+                real = task and r["task"] == "ok" and task["next"]
+                r["next"] = "Off" if not s["enabled"] else task["next"][:16].replace("T", " ") if real else f"about {at:%Y-%m-%d %H:%M}" if at else "-"
                 rows.append(r)
             return rows
         self.run(work, self.table.set_rows)
@@ -765,6 +772,8 @@ class SchedulerPage(Page):
         prof.setCurrentText(s["profile"])
         freq, time_ = combo([("Daily", "DAILY"), ("Weekly", "WEEKLY"), ("Monthly", "MONTHLY")], s["frequency"]), QTimeEdit(QTime.fromString(s["time"], "HH:mm"))
         time_.setDisplayFormat("HH:mm")
+        start = QDateEdit(QDate.fromString(str(scheduler.start_date(s)), "yyyy-MM-dd"))
+        start.setDisplayFormat("yyyy-MM-dd")
         every, dom, keep, retries = (QSpinBox() for _ in range(4))
         every.setRange(1, 365), dom.setRange(1, 28), keep.setRange(0, 999), retries.setRange(0, 5)
         every.setValue(s["every"]), dom.setValue(s["day_of_month"]), keep.setValue(s["keep"]), retries.setValue(s["retries"])
@@ -775,7 +784,7 @@ class SchedulerPage(Page):
         typ, target, comp = combo([("Full database", "FULL"), ("Schemas", "SCHEMA"), ("Tables", "TABLES")], s["backup_type"]), QLineEdit(s["target"]), combo(COMPRESS[:3], s["compress"])
 
         def collect():
-            out = {**s, "name": name.text().strip(), "profile": prof.currentText(), "frequency": freq.currentData(), "every": every.value(), "time": time_.time().toString("HH:mm"), "day_of_month": dom.value(),
+            out = {**s, "name": name.text().strip(), "profile": prof.currentText(), "frequency": freq.currentData(), "every": every.value(), "time": time_.time().toString("HH:mm"), "start": start.date().toString("yyyy-MM-dd"), "day_of_month": dom.value(),
                    "days": [d for d, b in days.items() if b.isChecked()], "backup_type": typ.currentData(), "target": target.text(), "compress": comp.currentData(), "keep": keep.value(), "retries": retries.value()}
             scheduler.validate(out)
             BackupManager.build_expdp_params("A.DMP", "A.LOG", out["backup_type"], out["target"])
@@ -783,7 +792,7 @@ class SchedulerPage(Page):
                 raise ValueError("This connection has no Docker container, so it cannot be backed up from here.")
             return out
         d = Dialog(self, "Backup schedule", "Save schedule", check=lambda: (collect(), None)[1], width=600)
-        d.body.addLayout(form(("Name", name), ("Connection", prof), ("Repeat", freq), ("Every (days or weeks)", every), ("Days of the week", row(*days.values())), ("Day of the month", dom), ("Time", time_),
+        d.body.addLayout(form(("Name", name), ("Connection", prof), ("Repeat", freq), ("Every (days or weeks)", every), ("Days of the week", row(*days.values())), ("Day of the month", dom), ("Time", time_), ("Start on", start),
                               ("Back up", typ), ("Schemas or tables", target), ("Compression", comp), ("Keep the newest", keep), ("Retries after a failure", retries)))
         d.body.addWidget(label(scheduler.EXPLANATION, "muted", True))
         if not d.exec():
@@ -808,10 +817,16 @@ class SchedulerPage(Page):
             s["enabled"] = not s["enabled"]
             self.run(lambda: (scheduler.register(s), self.ctx.store.save_schedule(s)), lambda _: self.refresh())
 
+    def _repair(self):
+        r = self.need(self.table, "a schedule")
+        if r:
+            s = self.ctx.store.schedule(r["id"])
+            self.run(lambda: scheduler.register(s), lambda _: (toast(self, "The Windows task was created again.", "success"), self.refresh()))
+
     def _run(self):
         r = self.need(self.table, "a schedule")
         if r:
-            self.panel.watch(self.ctx.jobs.submit(f"Scheduled backup: {r['name']}", "scheduled backup", lambda j: scheduler.run(j, self.ctx, r["id"])))
+            self.panel.watch(self.ctx.jobs.submit(f"Scheduled backup: {r['name']}", "scheduled backup", lambda j: scheduler.run(j, self.ctx, r["id"], manual=True), meta={"profile": r["profile"]}))
 
     def _delete(self):
         r = self.need(self.table, "a schedule")

@@ -179,8 +179,66 @@ class TestPreflight(Temp):
     def test_existing_database_is_protected(self):
         f = self.folder(names=["ORCLCDB/control01.ctl", "ORCLCDB/system01.dbf"])
         self.assertEqual(self.checks(spec(storage="folder", data_folder=f))["Existing database"].status, "fail")
+        self.assertEqual(self.checks(spec(storage="folder", data_folder=f, reuse_database=True))["Existing database"].status, "warning")   # version unknown
+        self.folder(names=["dbconfig/ORCLCDB/oratab"])
+        tab = self.dir / "dbconfig/ORCLCDB/oratab"
+        tab.write_text("#\nORCLCDB:/opt/oracle/product/12.2.0.1/dbhome_1:N\n")
         self.assertEqual(self.checks(spec(storage="folder", data_folder=f, reuse_database=True))["Existing database"].status, "ok")
+        c = self.checks(spec(storage="folder", data_folder=f, reuse_database=True, version="19c"))["Existing database"]
+        self.assertEqual(c.status, "fail")
+        self.assertIn("12.2.0.1", c.detail)
         self.assertEqual(self.checks(spec(storage="folder", data_folder=f, reuse_database=True, sid="OTHER"))["Existing database"].status, "fail")
+
+    def test_same_release(self):
+        for a, b, same in (("12.2.0.1", "12.2.0.1", True), ("12.1.0.2", "12.2.0.1", False), ("12.2.0.1", "12", True), ("19.3.0", "19", True), ("12.2.0.1", "19.3.0", False)):
+            self.assertEqual(cs.same_release(a, b), same, (a, b))
+
+    def box(self, source, target="/opt/oracle/oradata", name="old"):
+        return {"name": name, "ports": [], "mounts": [{"type": "bind", "source": str(source), "target": target}]}
+
+    def mapped(self, boxes, **kw):
+        return [c.status for c in cs.check_mapped_folders(spec(**kw), boxes)]
+
+    def test_two_containers_never_share_database_files(self):
+        data = self.dir / "Data"
+        (data / "sub").mkdir(parents=True)
+        for mine in (data, str(data).upper(), str(data).replace("\\", "/") + "/", data / "sub", self.dir, data / "." / "sub" / ".."):
+            self.assertIn("fail", self.mapped([self.box(data)], storage="folder", data_folder=str(mine)), mine)
+        self.assertEqual(self.mapped([self.box(data)], storage="folder", data_folder=str(self.dir / "Data2")), ["ok"])
+
+    def test_junction_to_database_files_is_found(self):
+        import _winapi
+        real, link = self.dir / "real", self.dir / "link"
+        real.mkdir()
+        _winapi.CreateJunction(str(real), str(link))
+        self.addCleanup(os.rmdir, link)
+        self.assertIn("fail", self.mapped([self.box(real)], storage="folder", data_folder=str(link)))
+
+    def test_database_and_dump_folders_stay_apart(self):
+        data = str(self.dir / "d")
+        for dump in (data, str(self.dir / "d" / "dpdump"), str(self.dir)):
+            self.assertIn("fail", self.mapped([], storage="folder", data_folder=data, dump_folder=dump), dump)
+        self.assertIn("fail", self.mapped([self.box(data)], dump_folder=str(self.dir / "d" / "x")))     # another container's database
+        self.assertEqual(self.mapped([self.box(data, "/opt/oracle/dpdump")], dump_folder=data), ["warning"])   # shared dump folder: allowed, but said
+        self.assertIn("fail", self.mapped([], dump_folder=data, extra_mounts=[(data.upper(), "/x", False)]))
+
+    def test_volumes_and_drives(self):
+        other = {"name": "o", "ports": [], "mounts": [{"type": "volume", "source": "v1", "target": "/opt/oracle/oradata"}]}
+        self.assertEqual(self.mapped([other], extra_mounts=[("v1", "/x", False)]), ["fail"])
+        self.assertIn("fail", self.mapped([], storage="folder", data_folder=self.dir.anchor))
+
+    def test_unmeasured_memory_is_not_invented(self):
+        from app.services import host
+        with mock.patch.object(host.api, "memory", return_value=None):
+            r = host.host_resources()
+            self.assertEqual((r["ram_total"], r["ram_free"], r["ram_percent"]), (None, None, None))
+            self.assertEqual(self.checks(spec())["Free memory"].status, "warning")
+        rec = cs.recommend_resources(0, 0, None, None)
+        self.assertEqual((rec["memory"], rec["tight"]), (2 * GB, False))
+        with mock.patch.object(host.api, "cpu_times", return_value=None):
+            self.assertIsNone(host.CpuMeter().percent())
+        with mock.patch.object(host.api, "cpu_times", side_effect=[(0, 0), (50, 100)]):
+            self.assertEqual(host.CpuMeter().percent(), 50)
 
     def test_unfinished_database_is_protected(self):
         f = self.folder(names=["ORCLCDB/readme.txt"])
@@ -262,6 +320,35 @@ class TestProvision(Temp):
         self.assertNotIn(SECRET, log)
         self.assertNotIn("genPwd1_abc", "\n".join(job.lines))
         self.assertNotIn("rm", [c[0] for c in d.calls])
+        self.assertEqual(job.result["readiness"], provision.READY)
+        self.assertTrue(all(job.meta["stages"].values()))
+
+    def follow(self, s, state=None, login=None, boxes="running"):
+        d = FakeDocker()
+        d.stream = lambda args, on_line, stop=None, env=None: 0
+        d.sysdba = lambda name, sql, timeout=60: (0, "PASSWORDS_SET")
+        jm = JobManager(Store(self.dir / "f.db"))
+        self.addCleanup(jm.store.close)
+        state = state or {"pdbs": {"ORCLPDB1": "READ WRITE"}, "charset": "AL32UTF8"}
+        with mock.patch.object(provision, "_wait_open", return_value=state), mock.patch.object(provision, "_wait_login", **(login or {"return_value": None})):
+            job = jm.submit("follow", "container", lambda j: provision.follow_up(j, d, s, lambda p: "Saved"))
+            wait(job)
+        self.assertEqual([c for c in d.calls if c[0] in ("create", "rm")], [])
+        return job
+
+    def test_untested_login_is_not_called_ready(self):
+        job = self.follow(spec(password="", reuse_database=True))
+        self.assertEqual((job.state, job.result["readiness"], job.meta["stages"]["login"]), (WARNINGS, provision.UNVERIFIED, False))
+        self.assertNotIn("Database ready", job.operation)
+
+    def test_failed_login_keeps_the_connection_for_correction(self):
+        job = self.follow(spec(reuse_database=True), login={"side_effect": JobFailed("ORA-01017")})
+        self.assertEqual((job.state, job.meta["profile_name"]), (FAILED, "Saved"))
+        self.assertTrue(job.meta["stages"]["open"] and not job.meta["stages"]["login"])
+
+    def test_wrong_character_set_is_reported(self):
+        job = self.follow(spec(password="", charset="AL32UTF8"), {"pdbs": {}, "charset": "WE8MSWIN1252"})
+        self.assertIn("WE8MSWIN1252", "\n".join(job.lines))
 
 
 class TestDockerActions(unittest.TestCase):
@@ -396,6 +483,43 @@ class TestOracleConnection(unittest.TestCase):
         self.assertIn("Never change the character set", bad)
 
 
+class TestSqlSafety(unittest.TestCase):
+    def test_classification_ignores_comments_and_text(self):
+        for sql, kind in (("/* drop */ select 'delete' from dual", "query"), ("with x as (select 1 a from dual) select * from x", "query"), ("lock table t in share mode", "dml"),
+                          ("call p()", "plsql"), ("-- x\ndrop table t", "ddl"), ("explain plan for select 1 from dual", "other")):
+            self.assertEqual(ora.classify(sql), kind, sql)
+
+    def test_read_only_refuses_what_can_change_data(self):
+        for sql in ("delete from t", "select * from t for update", "with function f return number is begin return 1; end; select f from dual", "begin null; end;", "alter session set x=1", "set transaction read write"):
+            self.assertTrue(ora.read_only_problem(sql), sql)
+        for sql in ("select 'for update' from dual", "with a as (select 1 x from dual) select x from a", "rollback"):
+            self.assertEqual(ora.read_only_problem(sql), "", sql)
+
+    def test_danger(self):
+        for sql in ("update t set a='where'", "update t set a=(select 1 from b where x=1)", "delete t -- where", "begin execute immediate 'drop table t'; end;", "begin commit; end;", "alter pluggable database x close"):
+            self.assertTrue(ora.danger(sql), sql)
+        for sql in ("update t set a=1 where b=2", "delete from t where a=q'[x]'", "begin null; end;", "select 1 from dual"):
+            self.assertEqual(ora.danger(sql), "", sql)
+
+    def test_new_passwords_are_hidden_in_history(self):
+        for sql in ('create user a identified by "x y" account unlock', "alter user a identified by newpw1 replace oldpw1"):
+            out = ora.safe_sql(sql)
+            for word in ("x y", "newpw1", "oldpw1"):
+                self.assertNotIn(word, out)
+        self.assertEqual(ora.safe_sql("select replace(a, b) from t"), "select replace(a, b) from t")
+
+    def test_services_refuse_a_read_only_connection(self):
+        prod = {"name": "P", "environment": "Production", "container": "c"}
+        with mock.patch.object(ora, "connect") as c:
+            with self.assertRaises(ora.OracleError):
+                ora.execute_all(prod, ["DROP USER X"])
+            c.assert_not_called()
+        d = FakeDocker()
+        self.assertFalse(RestoreManager(d, OracleManager(d), mock.MagicMock()).execute_restore(prod, "A.DMP", {})[0])
+        self.assertFalse(OracleManager(d).drop_schema_cascade(prod, "HR")[0])
+        self.assertEqual(d.calls, [])
+
+
 class TestSql(unittest.TestCase):
     def test_split(self):
         text = "SELECT ';' FROM dual;\n-- a;b\nINSERT INTO t VALUES (q'[it's; ok]');\nBEGIN\n  NULL;\nEND;\n/\nSELECT 'ខ្មែរ' FROM dual"
@@ -411,8 +535,8 @@ class TestSql(unittest.TestCase):
         self.assertTrue(ora.danger("-- c\nDROP USER x"))
 
     def test_read_only(self):
-        w = ora.Workspace.__new__(ora.Workspace)
-        w.con, w.read_only = mock.MagicMock(), True
+        with mock.patch.object(ora, "connect", return_value=mock.MagicMock()):
+            w = ora.Workspace({}, True)
         for s in ("DELETE FROM t", "DROP TABLE t", "BEGIN x; END;"):
             with self.assertRaises(ora.OracleError):
                 w.execute(s)
@@ -549,19 +673,51 @@ class TestJobs(Temp):
 class TestScheduler(Temp):
     def test_command(self):
         s = scheduler.new_schedule(profile="A", frequency="WEEKLY", days=["MON", "FRI"], time="21:30")
-        a = scheduler.create_args(s)
-        self.assertEqual(a[a.index("/D") + 1], "MON,FRI")
-        self.assertIn("--run-schedule", a[a.index("/TR") + 1])
-        for bad in ({"time": "25:00"}, {"id": "x & calc"}, {"backup_type": "SCHEMA", "target": ""}, {"keep": -1}, {"frequency": "WEEKLY", "days": []}):
+        x = scheduler.task_xml({**s, "every": 2, "name": "a <b> & c", "start": "2027-01-04"})
+        import xml.etree.ElementTree as ET
+        ET.fromstring(x.split("?>", 1)[1])   # valid XML whatever the name is
+        for part in ("<Monday /><Friday />", "<WeeksInterval>2<", "2027-01-04T21:30:00", f"--run-schedule {s['id']}", "IgnoreNew", "a &lt;b&gt; &amp; c"):
+            self.assertIn(part, x)
+        self.assertIn("<Enabled>false</Enabled></Settings>", scheduler.task_xml({**s, "enabled": False}))
+        for bad in ({"time": "25:00"}, {"id": "x & calc"}, {"backup_type": "SCHEMA", "target": ""}, {"keep": -1}, {"frequency": "WEEKLY", "days": []}, {"start": "31/01/2027"}):
             with self.assertRaises(ValueError, msg=str(bad)):
-                scheduler.create_args({**s, **bad})
+                scheduler.task_xml({**s, **bad})
 
     def test_next_run(self):
         now = datetime.datetime(2026, 12, 26, 23, 0)
-        s = scheduler.new_schedule(profile="A", time="22:00")
+        s = scheduler.new_schedule(profile="A", time="22:00", start="2026-12-01")
         self.assertEqual(scheduler.next_run(s, now), datetime.datetime(2026, 12, 27, 22, 0))
         s.update(frequency="MONTHLY", day_of_month=5)
         self.assertEqual(scheduler.next_run(s, now), datetime.datetime(2027, 1, 5, 22, 0))
+
+    def test_next_run_with_intervals(self):
+        at = lambda *a: datetime.datetime(*a, 22, 0)
+        run = lambda now, **k: scheduler.next_run(scheduler.new_schedule(profile="A", time="22:00", **k), now)
+        self.assertEqual(run(datetime.datetime(2026, 12, 26, 23, 0), start="2026-12-24", every=3), at(2026, 12, 27))
+        self.assertEqual(run(datetime.datetime(2026, 12, 27, 23, 0), start="2026-12-24", every=3), at(2026, 12, 30))
+        self.assertEqual(run(datetime.datetime(2026, 12, 1, 9, 0), start="2027-02-10", every=5), at(2027, 2, 10))   # not before the start date
+        week = dict(frequency="WEEKLY", days=["MON", "FRI"], every=2, start="2026-12-21")   # weeks of 20 Dec, 3 Jan, ...
+        self.assertEqual(run(datetime.datetime(2026, 12, 22), **week), at(2026, 12, 25))
+        self.assertEqual(run(datetime.datetime(2026, 12, 26), **week), at(2027, 1, 4))
+        self.assertIsNone(run(datetime.datetime(2026, 12, 26), enabled=False))
+
+    def test_task_state(self):
+        s = scheduler.new_schedule(profile="A")
+        program = scheduler.launch_command(s["id"])[0]
+        self.assertEqual(scheduler.task_state(s, None), "Missing")
+        self.assertEqual(scheduler.task_state(s, {"program": program, "state": "Ready"}), "ok")
+        self.assertEqual(scheduler.task_state(s, {"program": "C:\\gone\\TUFU.exe", "state": "Ready"}), "Program moved")
+        self.assertEqual(scheduler.task_state({**s, "enabled": False}, {"program": program, "state": "Ready"}), "Differs")
+        self.assertEqual(scheduler.task_state({**s, "enabled": False}, {"program": program, "state": "Disabled"}), "off")
+
+    def test_only_one_run_at_a_time(self):
+        with scheduler.only_one("0000beef"):
+            import subprocess, sys
+            code = "import sys; sys.path[:0]=['.']\nfrom app.services import scheduler\ntry:\n  scheduler.only_one('0000beef').__enter__(); print('started')\nexcept Exception as e: print('refused')"
+            out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=Path(__file__).parents[1]).stdout
+            self.assertEqual(out.strip(), "refused")   # another process
+        with scheduler.only_one("0000beef"):
+            pass   # free again
 
     def test_retention_touches_only_its_own_files(self):
         s = scheduler.new_schedule(profile="A", keep=2)
@@ -576,7 +732,24 @@ class TestScheduler(Temp):
                          [f"{p}_2026120{d}_220000.{e}" for d in (1, 2) for e in ("DMP.gz", "LOG")])
         self.assertEqual(scheduler.retention_candidates({**s, "keep": 0}, str(self.dir)), [])
 
-    def run_it(self, ok):
+    def test_schedule_that_is_off_does_not_run_by_itself(self):
+        store = Store(self.dir / "off.db")
+        self.addCleanup(store.close)
+        s = scheduler.new_schedule(profile="A", enabled=False, retries=0)
+        store.save_schedule(s)
+        ctx = mock.MagicMock(store=store)
+        ctx.backup.return_value.execute_backup.return_value = (True, "msg", self.dir / "x.DMP")
+        for manual, state in ((False, FAILED), (True, COMPLETED)):
+            j = JobManager(store).submit("s", "k", lambda j: scheduler.run(j, ctx, s["id"], manual))
+            wait(j)
+            self.assertEqual(j.state, state)
+        self.assertEqual(ctx.backup.return_value.execute_backup.call_count, 1)
+
+    def test_damaged_backup_deletes_nothing(self):
+        j, left, _ = self.run_it(True, b"not gzip", "DMP.gz")
+        self.assertEqual((j.state, left), (WARNINGS, 2))
+
+    def run_it(self, ok, content=b"dump", ext="DMP"):
         s = scheduler.new_schedule(profile="A", keep=1, retries=0)
         for d in (1, 2):
             (self.dir / f"{scheduler.prefix(s)}_2026120{d}_220000.DMP").write_text("x")
@@ -584,7 +757,8 @@ class TestScheduler(Temp):
         self.addCleanup(store.close)
         store.save_schedule(s)
         ctx = mock.MagicMock(store=store)
-        ctx.backup.return_value.execute_backup.return_value = (ok, "msg", self.dir / "x.DMP")
+        new = self.dir / f"{scheduler.prefix(s)}_20261203_220000.{ext}"
+        ctx.backup.return_value.execute_backup.side_effect = lambda *a, **k: (ok and new.write_bytes(content), (ok, "msg", new))[1]
         j = JobManager(store).submit("s", "k", lambda j: scheduler.run(j, ctx, s["id"]))
         wait(j)
         return j, len(list(self.dir.glob("SCHED_*.DMP"))), store.schedule(s["id"])

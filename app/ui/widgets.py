@@ -4,16 +4,18 @@ import os
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QPropertyAnimation, QRect, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QGraphicsOpacityEffect,
                                QHBoxLayout, QHeaderView, QLabel, QLayout, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
                                QScrollArea, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
 from app.logger import logger
 from app.ui.i18n import t
-from app.ui.theme import C, icon, status_color
+from app.ui import theme
+from app.ui.glass import GlassFrame
+from app.ui.theme import C, bind, dress, icon, status_color, tint
 
 
 # ---- background calls --------------------------------------------------
@@ -64,7 +66,7 @@ def run_async(owner: QWidget, fn: Callable[[], Any], ok: Callable[[Any], None] =
 # ---- small helpers -----------------------------------------------------
 
 def label(text: str = "", role: str = "", wrap: bool = False) -> QLabel:
-    w = QLabel(text)
+    w = QLabel(t(text))
     w.setTextFormat(Qt.PlainText)
     if role:
         w.setProperty("role", role)
@@ -77,11 +79,11 @@ def button(text: str, on_click=None, kind: str = "", icon_name: str = "", tip: s
     if kind:
         b.setProperty("kind", kind)
     if icon_name:
-        b.setIcon(icon(icon_name, "#FFFFFF" if kind == "primary" else C["accent"]))
+        bind(b, lambda: b.setIcon(icon(icon_name, "#FFFFFF" if kind == "primary" else "accent")))
     if on_click:
         b.clicked.connect(lambda *_: on_click())
     if tip:
-        b.setToolTip(tip)
+        b.setToolTip(t(tip))
     return b
 
 
@@ -179,15 +181,19 @@ def row(*widgets, stretch: bool = True, spacing: int = 8) -> QHBoxLayout:
     return h
 
 
-class Card(QFrame):
+class Card(GlassFrame):
     def __init__(self, title: str = ""):
         super().__init__()
         self.setObjectName("card")
         self.box = QVBoxLayout(self)
-        self.box.setContentsMargins(18, 16, 18, 16)
         self.box.setSpacing(12)
+        self._outer = self.box
+        bind(self, self._pad)
         if title:
-            self.box.addWidget(label(t(title), "heading"))
+            self.box.addWidget(label(title, "heading"))
+
+    def _pad(self):
+        self._outer.setContentsMargins(*theme.T["card_pad"])
 
     def add(self, item):
         self.box.addWidget(item) if isinstance(item, QWidget) else self.box.addLayout(item)
@@ -212,7 +218,7 @@ class Section(Card):
         self.box.setContentsMargins(0, 0, 0, 0)
         self.box.setSpacing(12)
         self.head.setChecked(opened)
-        self._toggled(opened)
+        bind(self, lambda: self._toggled(self.head.isChecked()))
 
     def _toggled(self, on):
         self.head.setIcon(icon("down" if on else "right"))
@@ -227,7 +233,7 @@ class EmptyState(QWidget):
         v = QVBoxLayout(self)
         v.setSpacing(10)
         pic = QLabel()
-        pic.setPixmap(icon(icon_name, C["accent"], 44).pixmap(44, 44))
+        bind(pic, lambda: pic.setPixmap(icon(icon_name, "accent", 44).pixmap(44, 44)))
         self.head, self.text = label("", "title"), label("", "muted", True)
         for w in (pic, self.head, self.text):
             w.setAlignment(Qt.AlignCenter)
@@ -250,6 +256,7 @@ class PasswordEdit(QLineEdit):
         super().__init__(text)
         self.setEchoMode(QLineEdit.Password)
         a = self.addAction(icon("eye"), QLineEdit.TrailingPosition)
+        bind(self, lambda: a.setIcon(icon("eye")))
         a.setToolTip("Show or hide the password")
         a.triggered.connect(lambda: self.setEchoMode(QLineEdit.Normal if self.echoMode() == QLineEdit.Password else QLineEdit.Password))
 
@@ -364,8 +371,7 @@ class DataTable(QWidget):
         self.table = QTableWidget(0, len(self.columns))
         self.table.setHorizontalHeaderLabels([t(c[0]) for c in self.columns])
         self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(38)
-        self.table.setShowGrid(False)
+        bind(self, self._look)
         self.table.setWordWrap(False)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -397,6 +403,19 @@ class DataTable(QWidget):
         self._sized = False
         self._fit()
         self._apply_filter()
+
+    def _look(self):
+        head = self.table.verticalHeader()
+        if head.defaultSectionSize() != theme.T["row"]:
+            head.setDefaultSectionSize(theme.T["row"])
+            for i in range(self.table.rowCount()):
+                self.table.setRowHeight(i, theme.T["row"])
+        self.table.setShowGrid(theme.T["grid"])
+        for j, (_, key, _) in enumerate(self.columns):
+            if key in self.status_keys:
+                for i in range(self.table.rowCount()):
+                    it = self.table.item(i, j)
+                    it.setForeground(QColor(status_color(str(it.data(Qt.UserRole)))))
 
     def eventFilter(self, obj, e):
         if e.type() == QEvent.Resize:
@@ -500,6 +519,7 @@ class DataTable(QWidget):
         if not item.isSelected():
             self.table.selectRow(item.row())
         m = QMenu(self)
+        m.setAttribute(Qt.WA_DeleteOnClose)
         if self.menu_builder:
             self.menu_builder(m, self._row_data(item.row()))
             m.addSeparator()
@@ -515,6 +535,7 @@ def _box(parent, kind, title, text) -> QMessageBox:
     b.setWindowTitle(title)
     b.setTextFormat(Qt.PlainText)
     b.setText(logger.scrub(text))
+    dress(b)
     return b
 
 
@@ -537,6 +558,20 @@ def confirm(parent, title: str, text: str, action: str, danger: bool = False) ->
     return b.clickedButton() is yes
 
 
+def choose(parent, title: str, text: str, options: Sequence) -> Optional[str]:
+    """options: (value, text, kind). Returns the chosen value, or None when the user cancels. Nothing is chosen by default."""
+    b = _box(parent, QMessageBox.Warning, title, text)
+    buttons = {}
+    for value, words, kind in options:
+        w = b.addButton(t(words), QMessageBox.ActionRole)
+        w.setProperty("kind", kind)
+        buttons[value] = w
+    no = b.addButton(t("Cancel"), QMessageBox.RejectRole)
+    b.setDefaultButton(no), b.setEscapeButton(no)
+    b.exec()
+    return next((v for v, w in buttons.items() if b.clickedButton() is w), None)
+
+
 class Dialog(QDialog):
     """Dialog with a body and OK/Cancel. Override or pass accept_check to validate (return an error text to stay open)."""
 
@@ -544,6 +579,7 @@ class Dialog(QDialog):
         super().__init__(parent.window() if parent else None)
         self.setWindowTitle(title)
         self.setMinimumWidth(width)
+        dress(self)
         self.check = check
         outer = QVBoxLayout(self)
         outer.setContentsMargins(20, 18, 20, 16)
@@ -613,6 +649,7 @@ def text_dialog(parent, title: str, text: str, width: int = 860, height: int = 5
     d = QDialog(parent.window())
     d.setWindowTitle(title)
     d.resize(width, height)
+    dress(d)
     v = QVBoxLayout(d)
     view = LogView()
     view.setPlainText(logger.scrub(text))
@@ -627,8 +664,8 @@ class Toast(QFrame):
     def __init__(self, window: QWidget, text: str, kind: str):
         super().__init__(window)
         self.setObjectName("toast")
-        color = {"error": C["error"], "warning": C["warning"], "success": C["ok"]}.get(kind, C["accent"])
-        self.setStyleSheet(f"#toast {{ border-color: {color}; }}")
+        color = {"error": "error", "warning": "warning", "success": "ok"}.get(kind, "accent")
+        self.setStyleSheet(theme.manager.css + f"#toast {{ border-color: {C[color]}; }}")
         h = QHBoxLayout(self)
         dot = QLabel()
         dot.setPixmap(icon({"error": "alert", "warning": "alert", "success": "check"}.get(kind, "info"), color).pixmap(18, 18))
@@ -650,6 +687,13 @@ class Toast(QFrame):
             y += x.height() + 8
         self.show()
         self.raise_()
+        if theme.manager.animated:
+            fx = QGraphicsOpacityEffect(self)
+            self.setGraphicsEffect(fx)
+            a = self._fade = QPropertyAnimation(fx, b"opacity", self)
+            a.setDuration(160), a.setStartValue(0.0), a.setEndValue(1.0)
+            a.finished.connect(lambda: self.setGraphicsEffect(None))
+            a.start()
         QTimer.singleShot(12000 if kind == "error" else 5000, self, self._gone)
 
     def _gone(self):
@@ -786,12 +830,11 @@ class Page(QWidget):
         self.ctx, self.win = ctx, window
         self.setObjectName("page")
         v = QVBoxLayout(self)
-        v.setContentsMargins(28, 22, 28, 20)
-        v.setSpacing(16)
+        bind(self, lambda: (v.setContentsMargins(*theme.T["page"]), v.setSpacing(theme.T["gap"])))
         head = QHBoxLayout()
         text = QVBoxLayout()
         text.setSpacing(2)
-        text.addWidget(label(t(self.title), "title"))
+        text.addWidget(label(self.title, "title"))
         self.sub = label(self.subtitle, "muted", True)
         text.addWidget(self.sub)
         head.addLayout(text, 1)
@@ -807,6 +850,11 @@ class Page(QWidget):
         self.body.setContentsMargins(0, 0, 0, 0)
         self.body.setSpacing(14)
         self.build()
+        dress(self, lazy=True)
+
+    def showEvent(self, e):
+        dress(self, lazy=True)
+        super().showEvent(e)
 
     def build(self):
         pass
