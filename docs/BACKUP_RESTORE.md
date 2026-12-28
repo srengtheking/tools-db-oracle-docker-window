@@ -24,6 +24,23 @@ Copies schemas between two databases on this computer, then compares objects and
 
 Uses Windows Task Scheduler. The computer must be on, you must be signed in, and Docker and the container must be running. Cleanup keeps the newest *N* backups **of that schedule**, runs only after a successful backup, and never touches other files.
 
+## Restore to a database on another server
+
+Works for every connection **without a container**. Nothing has to be installed or shared on the server: the dump is sent through the Oracle connection.
+
+1. In *Connections*, add the server (host, port, service) and leave **Container** empty. Make it the active connection.
+2. Open *Restore* and select a dump, or press **Add dump file** to pick one anywhere on this computer. `.dmp`, `.gz` and `.zip` work.
+3. Choose the **Folder on the server** (an Oracle DIRECTORY). For a very large dump, copy the file there yourself and enter its name in **File already there**.
+4. Press **Start restore**. The application uploads the dump, reads which schemas it contains, creates missing users, imports, and removes its temporary files.
+
+The user needs the role `DATAPUMP_IMP_FULL_DATABASE` (or imports only into its own schema) and access to the folder:
+
+```sql
+GRANT READ, WRITE ON DIRECTORY DATA_PUMP_DIR TO your_user;
+```
+
+The connection is normally not encrypted. Use a VPN when the server is outside your own network.
+
 ## A backup you have not restored is not proven
 
 Restore it to another schema or container from time to time. A Data Pump export is a logical copy; it does not replace RMAN for point-in-time recovery.

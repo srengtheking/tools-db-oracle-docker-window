@@ -114,13 +114,13 @@ QLabel[role="warning"] { color: @warning; } QLabel[role="error"] { color: @error
 #card { background: @card; border: 1px solid @line; border-radius: 10px; }
 #card QTableWidget, #card QListWidget { border: none; border-radius: 0; }
 #section { background: transparent; border: none; padding: 2px 0; font-size: 14px; font-weight: 600; text-align: left; } #section:hover { background: transparent; color: @accent; }
-#nav { background: transparent; border: none; outline: 0; } #nav::item { padding: 8px 8px; border-radius: 6px; color: @muted; }
+#nav { background: transparent; border: none; outline: 0; } #nav::item { padding: 5px 8px; border-radius: 6px; color: @muted; }
 #nav::item:hover { background: @card; color: @text; } #nav::item:selected { background: @sel; color: @text; }
 #nav::branch { background: transparent; }
 QPushButton { background: @card; border: 1px solid @border; border-radius: 6px; padding: 6px 14px; min-height: 18px; }
 QPushButton:hover { border-color: @accent; } QPushButton:pressed { background: @sel; } QPushButton:focus { border-color: @accent; }
 QPushButton:disabled { color: @off; border-color: @line; background: transparent; }
-QPushButton::menu-indicator { image: url($IMG/ui-down.svg); width: 12px; height: 12px; subcontrol-position: right center; right: 9px; } QPushButton[kind="menu"] { padding-right: 28px; }
+QPushButton[small="true"] { padding: 4px 10px; }
 QPushButton[kind="tile"] { background: @card; border: 1px solid @line; border-radius: 10px; padding: 0; min-height: 66px; } QPushButton[kind="tile"]:hover { border-color: @accent; }
 QPushButton[kind="primary"] { background: @primary; border-color: @primary; color: white; font-weight: 600; }
 QPushButton[kind="primary"]:hover { background: @hover; } QPushButton[kind="primary"]:disabled { background: @line; border-color: @line; color: @off; }

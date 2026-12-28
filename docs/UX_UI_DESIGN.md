@@ -2,9 +2,9 @@
 
 - **Colours**: dark navy (background `#0B1120`, sidebar `#101929`, cards `#152136`, primary `#2563EB`, accent `#60A5FA`, text `#F1F5F9`, secondary `#94A3B8`, input borders `#334155`, soft lines `#22304A`, warning `#F59E0B`, error `#EF4444`) and a light theme. All in `app/ui/theme.py`; pages never use fixed colours.
 - **State is always written, never colour only** (for example "running", "fail").
-- **Menu**: six groups, one open at a time, so it never scrolls. Import and Pull are buttons on *Images*; sessions, storage, archive logs and performance are tabs of *Database Monitor*.
+- **Menu**: all pages are always visible under six headings; nothing folds. It scrolls on small windows. Import and Pull are buttons on *Images*; sessions, storage, archive logs and performance are tabs of *Database Monitor*.
 - **Dashboard**: one card names the next useful step and has the button for it. Four numbers, four shortcuts, recent jobs, computer load.
-- **Every page**: title, one line that explains it, page actions at the top right, actions for the selected row above its table. At most about four visible buttons per table; the rest is under **More**.
+- **Every page**: title, one line that explains it, page actions at the top right, actions for the selected row above its table. No dropdown menus for actions: the main ones are in the bar, the others are smaller buttons in a line that wraps. Buttons that do not fit the selected row are greyed out.
 - **Buttons that need a row** are disabled until one is selected (`DataTable.needs`).
 - **Rare options** are in closed sections (`Section`). The defaults must be right for most people.
 - **Empty and not connected**: the page says what is missing and has the button that fixes it (`EmptyState`), not empty tables.

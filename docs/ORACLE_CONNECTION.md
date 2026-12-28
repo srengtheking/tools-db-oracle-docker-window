@@ -5,7 +5,8 @@
 - **Read-only protection** blocks changes from this application. SELECT runs in a read-only transaction. It is a safety net, not a replacement for a restricted database user.
 - **Environment = Production** adds a red border and stronger confirmations.
 - **Refused passwords are not repeated.** After ORA-01017 the same password is not sent again until you change it or press *Test connection*. A page that refreshes itself can therefore not lock the account.
-- Connections without a Docker container can be browsed, monitored and queried. Backup, restore and migration need a container on this computer.
+- Connections without a Docker container can be browsed, monitored and queried. Dump files can be restored to them (see [Backup and restore](BACKUP_RESTORE.md)). Backup, schedules and migration need a container on this computer.
+- A connection marked **read-only** refuses every change made by this application, not only in the SQL workspace.
 
 ## SQL Workspace
 

@@ -11,11 +11,11 @@ from PySide6.QtCore import QTime
 
 from app.backup_manager import BackupManager
 from app.core.jobs import JobFailed
-from app.services import dumpfiles, migration, scheduler
+from app.services import dumpfiles, migration, remote_restore, scheduler
 from app.services import oracle_service as ora
 from app.ui.pages.dashboard import when
 from app.ui.theme import C
-from app.ui.widgets import (Card, DataTable, Dialog, JobPanel, LogView, Page, PasswordEdit, PathEdit, ask_text, button, combo, confirm, confirm_typed, form, label, menu_button, with_actions, Section,
+from app.ui.widgets import (Card, DataTable, Dialog, JobPanel, LogView, Page, PasswordEdit, PathEdit, ask_text, button, combo, confirm, confirm_typed, flow, form, label, with_actions, Section,
                             open_folder, row, scroll, show_error, show_info, text_dialog, toast)
 from app.utils import format_bytes
 
@@ -26,8 +26,8 @@ COMPRESS = [("GZIP file (.dmp.gz), recommended", "GZIP"), ("ZIP file (.zip)", "Z
 def need_container(page) -> bool:
     if page.ctx.profile().get("container"):
         return True
-    show_error(page, "Backup and restore run inside the database's Docker container. This connection has none, so its dump files are on the remote server "
-                     "and cannot be reached from this computer.", "Not available for this connection")
+    show_error(page, "This runs inside the database's Docker container, and this connection has none. "
+                     "For a database on another server you can restore dump files, but not make backups.", "Not available for this connection")
     return False
 
 
@@ -172,17 +172,17 @@ class RestorePage(Page):
     def build(self):
         self.action("Refresh", self.on_show, icon_name="refresh")
         self.action("Add dump file…", self._copy_in, icon_name="import")
-        self.schemas, self.busy = {}, False
+        self.schemas, self.busy, self.remote, self.extra = {}, False, False, []
         split = QSplitter()
         left = QWidget()
         v = QVBoxLayout(left)
         v.setContentsMargins(0, 0, 8, 0)
-        self.files = DataTable([("Dump file", "name"), ("Size", "size", format_bytes), ("Modified", "modified")], empty="No dump files in the dump folder.", multi=True, fit=True)
+        self.files = DataTable([("Dump file", "name"), ("Size", "size", format_bytes), ("Modified", "modified")], empty="No dump files yet. Use Add dump file.", multi=True, fit=True)
         self.files.selected.connect(self._picked)
         v.addWidget(self.files, 1)
-        read, more = button("Read contents", self._detect, icon_name="search", tip="Lists the schemas in the dump. Changes nothing."), menu_button("More", ("Validate file", self._validate), ("Extract SQL…", self._sqlfile))
-        self.files.needs(read, more)
-        v.addLayout(row(read, more))
+        self.checks = [button("Read contents", self._detect, icon_name="search", tip="Lists the schemas in the dump. Changes nothing."), button("Validate file", self._validate), button("Extract SQL…", self._sqlfile)]
+        self.files.needs(*self.checks)
+        v.addWidget(flow(*self.checks))
         self.found = label("", "muted", True)
         v.addWidget(self.found)
         self.panel = JobPanel(self.ctx)
@@ -195,6 +195,15 @@ class RestorePage(Page):
         r.setSpacing(14)
         c = Card("What to restore")
         self.who = c.add(label("", "muted", True))
+        self.folder, self.on_server = combo([]), QLineEdit()
+        self.on_server.setPlaceholderText("Optional. Leave empty to upload the file you select on the left")
+        self.server_note = label("", "muted", True)
+        self.server_box = QWidget()
+        sv = QVBoxLayout(self.server_box)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.addLayout(form(("Folder on the server", self.folder), ("File already there", self.on_server)))
+        sv.addWidget(self.server_note)
+        c.add(self.server_box)
         self.mode, self.names = combo([("Everything in the dump", "FULL"), ("Schemas", "SCHEMA"), ("Tables", "TABLES")]), QLineEdit()
         self.names.setPlaceholderText("Separate several names with a comma")
         self.content = combo([("Structure and data", "ALL"), ("Structure only", "METADATA_ONLY"), ("Data only", "DATA_ONLY")])
@@ -229,7 +238,8 @@ class RestorePage(Page):
         o.add(form(("Parallel workers", self.parallel), ("Include only", self.include), ("Exclude", self.exclude), ("Remap datafile", self.datafile)))
         r.addWidget(o)
         r.addStretch(1)
-        right = with_actions(inner, button("Start restore", self._start, "primary", "restore"), button("Preview command", self._preview), None, menu_button("More", ("Drop a schema…", self._drop)))
+        self.drop = button("Drop a schema…", self._drop, "danger")
+        right = with_actions(inner, button("Start restore", self._start, "primary", "restore"), button("Preview command", self._preview), None, self.drop)
         right.layout().setContentsMargins(12, 0, 0, 0)
         split.addWidget(right)
         split.setSizes([470, 650])
@@ -246,6 +256,12 @@ class RestorePage(Page):
 
     def on_show(self, file="", **kw):
         p = self.ctx.profile()
+        self.remote = remote_restore.is_remote(p)
+        self.server_box.setVisible(self.remote)
+        for b in (*self.checks, self.drop, self.actions_["DROP"], self.no_cons):
+            b.setVisible(not self.remote)
+        if self.remote:
+            return self._show_remote(p)
         folder = p.get("windows_dump_path", "")
         self.who.setText(f"Target: {self.ctx.active_name} · container {p.get('container') or 'none'} · service {p.get('service')}\nDump folder: {folder or 'not set'}")
         self.files.set_rows([f for f in dumpfiles.scan({folder: ""}) if f["kind"].startswith("Dump")] if folder else [])
@@ -253,6 +269,59 @@ class RestorePage(Page):
             for i in range(self.files.table.rowCount()):
                 if self.files._row_data(i)["name"] == file:
                     self.files.table.clearSelection(), self.files.table.selectRow(i)
+
+    def _show_remote(self, p):
+        """The database is on another server: any dump on this computer can be uploaded through the connection."""
+        if self._action() == "DROP":
+            self.actions_["SKIP"].setChecked(True)
+        self.no_cons.setChecked(False)
+        self.who.setText(f"Target: {self.ctx.active_name} · {p.get('host')}:{p.get('port')} · service {p.get('service')}")
+        self.found.setText("The dump is uploaded to the server when the restore starts, and removed from there at the end.")
+        folders = {x["windows_dump_path"]: n for n, x in self.ctx.config.get_all_profiles().items() if x.get("windows_dump_path")}
+        rows = [f for f in dumpfiles.scan(folders) if f["kind"].startswith("Dump")]
+        rows += [f for f in self.extra if Path(f["path"]).exists() and f["path"] not in [r["path"] for r in rows]]
+        self.files.set_rows(rows)
+        self.server_note.setText("Reading the folders of the server…")
+        name, before = self.ctx.active_name, self.folder.currentData()
+
+        def read():
+            with ora.session(p, 30) as s:
+                return remote_restore.directories(s)
+
+        def show(found):
+            if name != self.ctx.active_name:
+                return
+            self.folder.clear()
+            for d in found:
+                self.folder.addItem(f"{d['name']}  ({d['path']})", d["name"])
+            self.folder.setCurrentIndex(max(0, self.folder.findData(before)))
+            self.server_note.setText("" if found else "This user may not use any folder on the server. Its administrator can allow one with GRANT READ, WRITE ON DIRECTORY.")
+        self.run(read, show, lambda e: (self.folder.clear(), self.server_note.setText(f"The server could not be reached: {e}")) if name == self.ctx.active_name else None)
+
+    def _start_remote(self):
+        prof, name, folder = self.ctx.profile(), self.ctx.active_name, self.folder.currentData()
+        there = [n.strip() for n in self.on_server.text().split(",") if n.strip()]
+        rows = [] if there else sorted(self.files.selection(), key=lambda r: r["name"])
+        if not there and not self._file():
+            return
+        if not folder:
+            return show_error(self, self.server_note.text() or "Choose a folder on the server.", "No folder on the server")
+        try:
+            o = self._options()
+            p = remote_restore.plan(o, prof.get("username", ""))
+        except ValueError as e:
+            return show_error(self, str(e), "Check the options")
+        if not self.allow_change("Restore"):
+            return
+        k, what = self._action(), ", ".join(there or [r["name"] for r in rows])
+        renamed = ", ".join(f"{a} → {b}" for a, b in p["schema_map"])
+        schemas = (", ".join(p["schemas"]) or "every schema in the dump") + (f" (renamed: {renamed})" if renamed else "")
+        size = "It is already on the server." if there else f"{format_bytes(sum(r['size'] for r in rows))} will be uploaded to {folder} on the server."
+        if not confirm(self, "Restore to another server?", f"{what}\nTarget: '{name}' ({prof.get('environment', 'Local')}) on {prof.get('host')}\nSchemas: {schemas}\n{size}\n\n"
+                       f"Existing tables: {self.actions_[k].text()}\n{self.danger.text()}", "Start restore", k in ("TRUNCATE", "REPLACE")):
+            return
+        paths = [r["path"] for r in rows]
+        self.panel.watch(self.ctx.jobs.submit(f"Restore {what} ({name})", "restore", lambda j: remote_restore.restore(j, prof, folder, paths, o, there), meta={"profile": name}))
 
     def _file(self):
         s = sorted(r["name"] for r in self.files.selection())
@@ -265,6 +334,8 @@ class RestorePage(Page):
 
     def _picked(self):
         names = ",".join(sorted(r["name"] for r in self.files.selection()))
+        if self.remote:
+            return
         s = self.schemas.get(names)
         self.found.setText(f"Schemas in this dump: {', '.join(s)}" if s else "Press 'Read contents' to see which schemas are in the dump." if names else "")
         if s and len(s) == 1 and not self.s_old.text():
@@ -356,6 +427,10 @@ class RestorePage(Page):
 
     def _preview(self):
         def go():
+            if self.remote:
+                p = self.ctx.profile()
+                return text_dialog(self, "Data Pump settings", f"DBMS_DATAPUMP on {p.get('host')}\nDIRECTORY={self.folder.currentData() or ''}\n"
+                                   + remote_restore.describe(remote_restore.plan(self._options(), p.get("username", ""))), 640, 380)
             f, p = self._file(), self.ctx.profile()
             if f:
                 f = re.sub(r"\.gz$", "", f)
@@ -364,6 +439,8 @@ class RestorePage(Page):
         self.guard(go)
 
     def _start(self):
+        if self.remote:
+            return self._start_remote()
         f = self._file()
         if not f or not need_container(self):
             return
@@ -415,6 +492,10 @@ class RestorePage(Page):
         self.panel.watch(self.ctx.jobs.submit(f"Restore {f} ({name})", "restore", work, meta={"profile": name}))
 
     def _copy_in(self):
+        if self.remote:   # no copy needed: the file is uploaded from where it is
+            for p in QFileDialog.getOpenFileNames(self, "Choose dump files", "", "Dump files (*.dmp *.gz *.zip)")[0]:
+                self.extra += [f for f in dumpfiles.scan({str(Path(p).parent): ""}) if Path(f["path"]) == Path(p)]
+            return self.on_show()
         folder = self.ctx.profile().get("windows_dump_path")
         if not folder:
             return show_error(self, "Set the dump folder of this connection first ('Detect folder' in Connections).")
@@ -451,9 +532,9 @@ class DumpsPage(Page):
         self.table.bar.addWidget(self.total)
         self.add(self.table, 2)
         restore, view, folder = button("Restore…", self._restore, "primary", "restore"), button("View log", self._view, icon_name="log"), button("Open folder", self._open, icon_name="folder")
-        more = menu_button("More", ("Rename…", self._rename), ("Copy to…", self._copy), ("Move to…", lambda: self._copy(True)), ("Checksum (SHA-256)", self._sum), None, ("Delete…", self._delete))
-        self.table.tools(restore, view, folder, more)
-        self.table.needs(restore, when=lambda r: r["kind"].startswith("Dump")), self.table.needs(view, when=lambda r: r["kind"] in ("LOG", "SQL")), self.table.needs(folder, more)
+        self.table.tools(restore, view, folder)
+        self.table.more(button("Rename…", self._rename), button("Copy to…", self._copy), button("Move to…", lambda: self._copy(True)), button("Checksum", self._sum), button("Delete…", self._delete, "danger"))
+        self.table.needs(restore, when=lambda r: r["kind"].startswith("Dump")), self.table.needs(view, when=lambda r: r["kind"] in ("LOG", "SQL")), self.table.needs(folder)
         self.panel = JobPanel(self.ctx)
         self.panel.finished.connect(lambda _: self.refresh())
         self.add(self.panel, 1)
@@ -653,8 +734,8 @@ class SchedulerPage(Page):
                                 ("Windows task", "task")], status_keys=["last_result", "task"], empty="No schedules. Create one to back up automatically.")
         self.table.activated.connect(self._edit)
         run, edit = button("Run now", self._run, icon_name="play"), button("Edit…", lambda: self._edit(self.table.current()))
-        more = menu_button("More", ("Turn on or off", self._toggle), ("History", lambda: self.win.go("jobs", search="scheduled")), None, ("Delete…", self._delete))
-        self.table.tools(run, edit, more), self.table.needs(run, edit, more)
+        onoff, past, drop = button("Turn on or off", self._toggle), button("History", lambda: self.win.go("jobs", search="scheduled")), button("Delete…", self._delete, "danger")
+        self.table.tools(past, run, edit, onoff, drop), self.table.needs(run, edit, onoff, drop)
         self.add(self.table, 1)
         self.panel = JobPanel(self.ctx)
         self.panel.finished.connect(lambda _: self.refresh())

@@ -142,6 +142,7 @@ class MainWindow(QMainWindow):
         self.nav.setObjectName("nav")
         self.nav.setHeaderHidden(True)
         self.nav.setRootIsDecorated(False)
+        self.nav.setItemsExpandable(False)
         self.nav.setIndentation(10)
         self.nav.setIconSize(QSize(18, 18))
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -153,8 +154,10 @@ class MainWindow(QMainWindow):
                 parent.setFlags(Qt.ItemIsEnabled)
                 font = parent.font(0)
                 font.setBold(True)
+                font.setPixelSize(12)
                 parent.setFont(0, font)
                 parent.setData(0, Qt.UserRole + 1, t(group))
+                parent.setExpanded(True)
                 self.nav_groups.append(parent)
             for title, ic, key, args in items:
                 it = QTreeWidgetItem(parent, [t(title)])
@@ -167,14 +170,6 @@ class MainWindow(QMainWindow):
         self.nav.itemActivated.connect(self._nav_clicked)
         v.addWidget(self.nav, 1)
         return f
-
-    def _open_group(self, group):
-        """Only one group is open at a time, so the whole menu fits without scrolling."""
-        small = self.ctx.settings["sidebar_collapsed"]
-        for g in self.nav_groups:
-            on = small or g is group
-            g.setExpanded(on)
-            g.setIcon(0, QIcon() if small else theme.icon("down" if on else "right"))
 
     def _status(self):
         f = QFrame()
@@ -202,8 +197,8 @@ class MainWindow(QMainWindow):
             g.setSizeHint(0, QSize(10, 10) if small else QSize())
         for it in self.nav_pages:
             it.setText(0, "" if small else it.data(0, Qt.UserRole + 1))
-        cur = self.nav.currentItem()
-        self._open_group(cur.parent() if cur else None)
+        for g in self.nav_groups:   # everything is always visible: no folding
+            g.setExpanded(True)
         self.side.setMinimumWidth(62 if small else 200)
         self.side.setMaximumWidth(62 if small else 380)
         self.split.setSizes([62 if small else 230, 1130])
@@ -235,8 +230,6 @@ class MainWindow(QMainWindow):
         d = it.data(0, Qt.UserRole)
         if d:
             self.go(d[0], **d[1])
-        elif not self.ctx.settings["sidebar_collapsed"]:
-            self._open_group(None if it.isExpanded() else it)
 
     def go(self, key, **args):
         """Open a page. It is created the first time it is needed."""
@@ -249,7 +242,7 @@ class MainWindow(QMainWindow):
         best = next((it for it in self.nav_pages if it.data(0, Qt.UserRole)[0] == key), None)
         if best:
             self.nav.setCurrentItem(best)
-            self._open_group(best.parent())
+            self.nav.scrollToItem(best)
         page.on_show(**args)
 
     def _refresh(self):

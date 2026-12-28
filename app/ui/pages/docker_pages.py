@@ -57,11 +57,20 @@ class ContainersPage(Page):
         self.add(self.warn)
         start, stop, again = (button("Start", lambda: self._do("start"), icon_name="play"), button("Stop", lambda: self._do("stop"), icon_name="stop"),
                               button("Restart", lambda: self._do("restart"), icon_name="refresh"))
-        logs, more = button("Logs", self.logs, icon_name="log"), button("More…", self._more)
-        self.table.tools(start, stop, again, logs, more)
+        logs = button("Logs", self.logs, icon_name="log")
+        self.table.tools(start, stop, again, logs)
         self.table.needs(start, when=lambda c: c["status"] not in ("running", "paused"))
         self.table.needs(stop, again, when=lambda c: c["status"] == "running")
-        self.table.needs(logs, more)
+        self.table.needs(logs)
+        now = self.table.current
+        up, oracle = (lambda c: c["status"] == "running"), (lambda c: bool(c["oracle"]))
+        self.table.more(button("Test Oracle", self.test), button("SQL*Plus", self.sqlplus), when=lambda c: up(c) and oracle(c))
+        self.table.more(button("Terminal", self.terminal), button("Pause", lambda: self._do("pause")), when=up)
+        self.table.more(button("Resume", lambda: self._do("unpause")), when=lambda c: c["status"] == "paused")
+        self.table.more(button("Save as connection", lambda: self._profile(now())), when=oracle)
+        self.table.more(button("Inspect", lambda: self._inspect(now())), button("Limits…", lambda: self._edit(now())), button("Ports and folders…", lambda: self._recreate_plan(now())),
+                        button("Duplicate…", lambda: self.win.go("create", spec=spec_from_container(now()))), button("Export…", lambda: self._export(now())),
+                        button("Rename…", lambda: self._rename(now())), button("Remove…", lambda: self._remove(now()), "danger"))
         self.add(self.table, 1)
         self.info = self.add(label("", "muted", True))
         self.info.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -136,13 +145,6 @@ class ContainersPage(Page):
         m.addAction("Change ports, folders or image…", lambda: self._recreate_plan(c))
         m.addAction("Rename…", lambda: self._rename(c))
         m.addAction("Remove…", lambda: self._remove(c))
-
-    def _more(self):
-        c = self.need(self.table, "a container")
-        if c:
-            m = QMenu(self)
-            self._menu(m, c)
-            m.exec(self.cursor().pos())
 
     def _do(self, action):
         c = self.need(self.table, "a container")

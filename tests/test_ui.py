@@ -58,11 +58,27 @@ class TestInterface(unittest.TestCase):
         finally:
             self.ctx.settings.set("language", "en")
 
-    def test_menu_opens_one_group_at_a_time(self):
+    def test_menu_never_folds(self):
         for key in ("containers", "users", "dashboard"):
             self.win.go(key)
-            opened = [g for g in self.win.nav_groups if g.isExpanded()]
-            self.assertEqual(opened, [self.win.nav.currentItem().parent()] if key != "dashboard" else [])
+            self.win._nav_clicked(self.win.nav_groups[0])
+            self.assertTrue(all(g.isExpanded() for g in self.win.nav_groups))
+
+    def test_no_action_hides_in_a_menu(self):
+        from PySide6.QtWidgets import QPushButton
+        for key in PAGES:
+            self.win.go(key)
+            self.assertEqual([b.text() for b in self.win.pages[key].findChildren(QPushButton) if b.menu()], [])
+
+    def test_read_only_connection_blocks_changes(self):
+        p = self.ctx.config.get_profile("Test")
+        p["read_only"] = True
+        try:
+            with mock.patch("app.ui.widgets.show_error") as e:
+                self.assertFalse(self.win.pages.get("users", self.win.stack.currentWidget()).allow_change("Drop user"))
+            e.assert_called_once()
+        finally:
+            p["read_only"] = False
 
     def test_buttons_need_a_selection(self):
         self.win.go("containers")
@@ -124,6 +140,37 @@ class TestInterface(unittest.TestCase):
         r = self.win.pages["restore"]
         o = r._options()
         self.assertEqual((o["table_exists_action"], o["drop_schema_before_restore"], o["new_user_dba"]), ("SKIP", False, False))
+
+    def test_restore_to_another_server(self):
+        from app.services import remote_restore
+        old = self.ctx.active_name
+        self.ctx.register_profile("Far", {"container": "", "host": "db.test", "service": "X", "username": "system", "password": "", "port": 1, "environment": "Local"})
+        self.ctx.config.set_active_profile_name("Far")
+        try:
+            self.win.go("restore")
+            r = self.win.pages["restore"]
+            r.on_show()
+            self.spin(1, lambda: "could not be reached" in r.server_note.text())
+            self.assertFalse(r.server_box.isHidden())
+            self.assertTrue(r.actions_["DROP"].isHidden() and r.drop.isHidden())
+            r.folder.addItem("DPDUMP", "DPDUMP")
+            r.on_server.setText("A.DMP")
+            with mock.patch("app.ui.pages.backup_pages.confirm", return_value=False) as c, mock.patch.object(self.ctx.jobs, "submit") as submit, mock.patch.object(r.panel, "watch"):
+                r._start()
+                self.assertIn("db.test", c.call_args[0][2])
+                submit.assert_not_called()
+                c.return_value = True
+                r._start()
+                submit.assert_called_once()
+            with mock.patch.object(remote_restore, "restore") as go:
+                submit.call_args[0][2]("job")
+            self.assertEqual((go.call_args[0][2], go.call_args[0][3], go.call_args[0][5]), ("DPDUMP", [], ["A.DMP"]))
+        finally:
+            r.on_server.clear()
+            self.ctx.config.set_active_profile_name(old)
+            r.on_show()
+        self.assertTrue(r.server_box.isHidden())
+        self.assertFalse(r.actions_["DROP"].isHidden())
 
     def test_restore_with_drop_needs_the_typed_name(self):
         self.win.go("restore")

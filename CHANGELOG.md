@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Restore to a database on another server**: the dump is uploaded through the Oracle connection, so no shared folder is needed
+- The menu no longer folds, and the "More" menus are gone: every action is a visible button
+- A connection marked read-only now refuses all changes of the application, also when it is not a production connection
+
 ## 2.0.0-beta.1 (2026-12-26)
 
 The application is now **TUFU DB Tools**, with a new interface. The version 1 interface still runs from source with `python main.py --classic`.

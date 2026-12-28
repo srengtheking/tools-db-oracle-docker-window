@@ -28,6 +28,7 @@ app/
 - **Nothing slow runs on the UI thread.** Short reads use `Page.run(work, show)`. Work the user should follow or cancel uses `ctx.jobs.submit(...)` and a `JobPanel`.
 - **Jobs**: one thread each. Heavy jobs (backup, restore, create) are limited to 1, 2 or 4 at a time by the performance mode. State and log are kept in SQLite. A job whose process disappeared becomes *Interrupted* at the next start.
 - **Docker** is called with argument lists, never through a shell on Windows. The Docker SDK is not used: the command line is always installed with Docker Desktop and adds nothing to the EXE.
+- **Restore to another server** (`services/remote_restore.py`) uses neither Docker nor a shared folder: UTL_FILE writes the dump through the python-oracledb connection and DBMS_DATAPUMP imports it.
 - **Oracle** is reached in two ways: python-oracledb over the published port (browsing, SQL, monitoring), and `docker exec` for SQL*Plus and Data Pump (backup, restore), because dump files live on the database server.
 
 ## Files on the computer

@@ -12,7 +12,7 @@ from app.services import export
 from app.services import oracle_service as ora
 from app.ui.theme import C, icon, status_color
 from app.ui.widgets import (Card, DataTable, Dialog, LogView, Page, PasswordEdit, PathEdit, ask_text, button, combo, confirm, confirm_sql,
-                            confirm_typed, form, label, menu_button, row, with_actions, EmptyState, Section, show_error, show_info, text_dialog, toast)
+                            confirm_typed, form, label, row, with_actions, EmptyState, Section, show_error, show_info, text_dialog, toast)
 from app.utils import format_bytes
 
 date = lambda v: v.strftime("%Y-%m-%d %H:%M") if v else ""
@@ -23,7 +23,8 @@ class ConnectionsPage(Page):
     title, subtitle = "Connections", "Passwords are kept in Windows Credential Manager"
 
     def build(self):
-        self.actions.addWidget(menu_button("Import or export", ("Import connections…", self._import), ("Export connections…", self._export)))
+        self.action("Import…", self._import)
+        self.action("Export…", self._export)
         self.action("New connection", lambda: self._new(), "primary", "add")
         split = QSplitter()
         self.table = DataTable([("Connection", "name"), ("In use", "active")],
@@ -61,8 +62,8 @@ class ConnectionsPage(Page):
         self.result = label("", "", True)
         self.result.setTextInteractionFlags(Qt.TextSelectableByMouse)
         right = with_actions(inner, button("Save", self._save, "primary"), button("Test connection", self._test, icon_name="plug"),
-                             button("Use this connection", self._activate, tip="Make this the active connection"), None,
-                             menu_button("More", ("Duplicate", self._dup), None, ("Delete…", self._delete)))
+                             button("Use this connection", self._activate, tip="Make this the active connection"))
+        self.table.more(button("Duplicate", self._dup), button("Delete…", self._delete, "danger"))
         right.layout().setContentsMargins(12, 0, 0, 0)
         right.layout().insertWidget(1, self.result)
         split.addWidget(right)
@@ -502,9 +503,11 @@ class UsersPage(OraclePage):
         split.setSizes([400, 220])
         own = lambda r: r["oracle_maintained"] != "Y"
         pwd, grant = button("Change password…", self._password), button("Grant…", self._grant)
-        more = menu_button("More", ("Lock", lambda: self._lock(True)), ("Unlock", lambda: self._lock(False)), ("Tablespaces and quota…", self._space), None, ("Drop user…", self._drop))
-        self.table.tools(pwd, grant, more)
-        self.table.needs(pwd, more), self.table.needs(grant, when=own)
+        lock, unlock = button("Lock", lambda: self._lock(True)), button("Unlock", lambda: self._lock(False))
+        space, drop = button("Quota…", self._space), button("Drop user…", self._drop, "danger")
+        self.table.tools(pwd, grant, lock, unlock, space, drop)
+        self.table.needs(pwd), self.table.needs(grant, space, drop, when=own)
+        self.table.needs(lock, when=lambda r: own(r) and "LOCKED" not in r["account_status"]), self.table.needs(unlock, when=lambda r: "LOCKED" in r["account_status"])
         revoke = button("Revoke…", self._revoke)
         self.priv.bar.insertWidget(0, label("Privileges", "heading"))
         self.priv.tools(revoke), self.priv.needs(revoke)

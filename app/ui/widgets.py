@@ -4,10 +4,10 @@ import os
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from PySide6.QtCore import QEvent, QObject, QRunnable, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame,
-                               QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
+                               QHBoxLayout, QHeaderView, QLabel, QLayout, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
                                QScrollArea, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
@@ -85,14 +85,69 @@ def button(text: str, on_click=None, kind: str = "", icon_name: str = "", tip: s
     return b
 
 
-def menu_button(text: str, *items) -> QPushButton:
-    """Button that opens a short menu. items: (text, function), or None for a line."""
-    b = button(text, kind="menu")
-    m = QMenu(b)
-    for it in items:
-        m.addAction(t(it[0]), it[1]) if it else m.addSeparator()
-    b.setMenu(m)
-    return b
+class _FlowLayout(QLayout):
+    """Places widgets side by side and starts a new line when the width is used up."""
+    def __init__(self, gap: int = 6):
+        super().__init__()
+        self._items, self._gap = [], gap
+        self.setContentsMargins(0, 0, 0, 0)
+
+    def addItem(self, item):
+        self._items.append(item)
+
+    def count(self):
+        return len(self._items)
+
+    def itemAt(self, i):
+        return self._items[i] if 0 <= i < len(self._items) else None
+
+    def takeAt(self, i):
+        return self._items.pop(i) if 0 <= i < len(self._items) else None
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, width):
+        return self._place(QRect(0, 0, width, 0), False)
+
+    def setGeometry(self, rect):
+        super().setGeometry(rect)
+        self._place(rect, True)
+
+    def sizeHint(self):
+        return self.minimumSize()
+
+    def minimumSize(self):
+        size = QSize()
+        for it in self._items:
+            size = size.expandedTo(it.minimumSize())
+        return size
+
+    def _place(self, rect, move):
+        x, y, line = rect.x(), rect.y(), 0
+        for it in self._items:
+            if it.isEmpty():
+                continue
+            size = it.sizeHint()
+            if x > rect.x() and x + size.width() > rect.right() + 1:
+                x, y, line = rect.x(), y + line + self._gap, 0
+            if move:
+                it.setGeometry(QRect(QPoint(x, y), size))
+            x, line = x + size.width() + self._gap, max(line, size.height())
+        return y + line - rect.y()
+
+
+def flow(*widgets) -> QWidget:
+    """A line of buttons that wraps on narrow windows, so nothing has to hide in a menu."""
+    w = QWidget()
+    box = _FlowLayout()
+    w.setLayout(box)
+    p = w.sizePolicy()
+    p.setHeightForWidth(True)
+    w.setSizePolicy(p)
+    for x in widgets:
+        box.addWidget(x)
+    return w
 
 
 def combo(items: Sequence, current: Any = None) -> QComboBox:
@@ -352,6 +407,17 @@ class DataTable(QWidget):
         """Put buttons at the right end of the bar above the table."""
         for w in widgets:
             self.bar.addWidget(w)
+
+    def more(self, *buttons, when: Callable[[dict], bool] = None):
+        """Less common actions for the selected row, in a wrapping line under the bar."""
+        for b in buttons:
+            b.setProperty("small", True)
+        if not hasattr(self, "_more"):
+            self._more = flow()
+            self.layout().insertWidget(1, self._more)
+        for b in buttons:
+            self._more.layout().addWidget(b)
+        self.needs(*buttons, when=when)
 
     def needs(self, *buttons, when: Callable[[dict], bool] = None):
         """These buttons work only while a row is selected, and only if when(row) is true."""
@@ -779,10 +845,11 @@ class Page(QWidget):
     def allow_change(self, action: str, name: str = "") -> bool:
         """Extra confirmation before changing a production database."""
         prof = self.ctx.profile(name)
-        if prof.get("environment") != "Production":
-            return True
-        if prof.get("read_only", True):
-            show_error(self, f"'{prof['name']}' is a production connection in read-only mode. Turn that off in Connections first.",
-                       "Production is protected")
+        production = prof.get("environment") == "Production"
+        if prof.get("read_only", production):
+            show_error(self, f"'{prof['name']}' is in read-only mode, so nothing was changed. Turn that off in Connections first.",
+                       "This connection is protected")
             return False
+        if not production:
+            return True
         return confirm_typed(self, "This is a PRODUCTION database", f"{action} on '{prof['name']}'.", prof["name"], "Continue")

@@ -13,7 +13,7 @@ One EXE file. No Oracle Client, no Python, no cloud, no paid service.
 - **Create an Oracle container** with a wizard, from an image that is already on the computer, for example `hunsreng/oracle12c:tufu`. Existing databases are never overwritten.
 - **Manage Docker**: containers, images, volumes, networks, resource use.
 - **Work with Oracle**: connections, explorer, users, tablespaces, SQL workspace, health, character set.
-- **Back up and restore** with Data Pump, move schemas between databases, schedule backups.
+- **Back up and restore** with Data Pump, restore to a database on another server, move schemas between databases, schedule backups.
 - **Monitor and diagnose**: sessions, storage, archive logs, performance, explanations of Oracle errors.
 
 ![Create Container](docs/images/create-container.png)

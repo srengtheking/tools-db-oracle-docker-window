@@ -6,6 +6,7 @@ It is not found by 'unittest discover' and never touches containers it did not c
     python tests/integration_live.py attach   recreate the container around the same database, with a Windows dump folder
                                               (Docker Desktop may ask to share the folder: choose Yes)
     python tests/integration_live.py run      exercise SQL, backup, restore, migration, scheduler, monitoring
+    python tests/integration_live.py remote   only the restore to another server, after 'run'
     python tests/integration_live.py clean    remove only the test container, its volume and its files
 """
 import json
@@ -109,6 +110,76 @@ def bridge_dump_folder(ctx):
     return str(host)
 
 
+def remote_checks(ctx, p, folder, path, path2, check):
+    from app.services import migration
+    from app.services import oracle_service as ora
+    # restore over the network only: the same database, but without telling the application about its container
+    from app.services import remote_restore as rr
+    far = {**p, "container": "", "windows_dump_path": "", "container_dump_path": ""}
+    with ora.session(p) as s:
+        s.run("CREATE OR REPLACE DIRECTORY IT_REMOTE AS '/opt/oracle/oradata/it_dump'")
+        for u in ("IT_FAR", "IT_OWN", "IT_CANCEL"):
+            if s.value("SELECT COUNT(*) FROM dba_users WHERE username=:u", u=u):
+                s.run(f"DROP USER {u} CASCADE")
+        check("remote: folders listed", "IT_REMOTE" in [x["name"] for x in rr.directories(s)])
+    opts = {"mode": "SCHEMA", "schemas": "IT_SRC", "remap_schema_old": "IT_SRC", "remap_schema_new": "IT_FAR", "new_user_password": "Far_Pw5xx"}
+    box = lambda: ctx.docker.call(["exec", NAME, "ls", "/opt/oracle/oradata/it_dump"])
+    before = str(box())
+
+    def far_restore(title, o, files=(str(path),), there=(), who=far):
+        return wait(ctx.jobs.submit(title, "restore", lambda j: rr.restore(j, who, "IT_REMOTE", list(files), o, list(there))))
+    job = far_restore("remote restore", opts)
+    check("remote: restore of a .gz", job.state in ("Completed", "Completed with warnings"), job.error or list(job.lines)[-6:])
+    same = migration.compare(migration.snapshot(p, "IT_SRC"), migration.snapshot(p, "IT_FAR"))
+    check("remote: data matches", not same, same)
+    check("remote: temporary files removed", str(box()) == before, box())
+    job = far_restore("remote again", {**opts, "table_exists_action": "TRUNCATE"})
+    check("remote: replace rows of existing tables", job.state.startswith("Completed") and not migration.compare(migration.snapshot(p, "IT_SRC"), migration.snapshot(p, "IT_FAR")), job.error)
+    job = far_restore("remote missing schema", {**opts, "schemas": "NOPE", "remap_schema_old": "", "remap_schema_new": ""})
+    check("remote: schema not in the dump", job.state == "Failed" and "IT_SRC" in job.error, job.error)
+    bad = Path(folder) / "BROKEN.DMP"
+    bad.write_bytes(b"this is not a dump" * 9999)
+    job = far_restore("remote broken", opts, (str(bad),))
+    check("remote: broken dump gives a reason", job.state == "Failed" and "ORA-" in job.error, job.error)
+    bad.unlink()
+    plain = path2.name
+    job = far_restore("remote on server", {"mode": "TABLES", "tables": "IT_SRC.T", "content": "DATA_ONLY", "table_exists_action": "TRUNCATE"}, (), (plain,))
+    check("remote: file already on the server is used and kept", job.state.startswith("Completed") and plain in str(box()), job.error)
+    ora.execute_all(p, ora.sql_create_user("it_own", "Own_Pw6xx", "it_ts", "temp", "UNLIMITED", ["CREATE SESSION", "CREATE TABLE"]) + ["GRANT READ, WRITE ON DIRECTORY IT_REMOTE TO IT_OWN"])
+    job = far_restore("remote no rights", opts, who={**far, "username": "it_own", "password": "Own_Pw6xx"})
+    check("remote: user without the import role is refused", job.state == "Failed" and "own schema" in job.error, job.error)
+    job = ctx.jobs.submit("remote cancel", "restore", lambda j: rr.restore(j, far, "IT_REMOTE", [str(path)], {**opts, "remap_schema_new": "IT_CANCEL"}))
+    while job.active and not job.operation.startswith("3/5"):
+        time.sleep(0.05)
+    ctx.jobs.cancel(job.id)
+    asked = time.time()
+    wait(job)
+    print(f"cancel took {time.time() - asked:.0f} s")
+    with ora.session(p) as s:
+        for _ in range(45):   # Oracle can need a minute to end the worker of a stopped job
+            left = s.value("SELECT COUNT(*) FROM dba_datapump_jobs WHERE job_name LIKE 'TUFU_IMP%' AND state <> 'NOT RUNNING'")
+            if not left:
+                break
+            time.sleep(2)
+        made = s.value("SELECT COUNT(*) FROM dba_users WHERE username='IT_CANCEL'")
+    check("remote: cancel stops and cleans up", job.state == "Cancelled" and not left and not made and str(box()) == before, (job.state, left, made, box()))
+
+
+def remote():
+    """Only the restore to another server. Needs the database and the backups that 'run' made."""
+    ctx, results = context(), []
+    p = {**json.loads(STATE.read_text(encoding="utf-8")), "name": "it"}
+    folder = WORK / "dump តេស្ត folder"
+    newest = lambda pattern: max(folder.glob(pattern), key=lambda f: f.stat().st_mtime)
+
+    def check(title, ok, detail=""):
+        results.append(bool(ok))
+        print("PASS" if ok else "FAIL", title, "|", str(detail)[:300].replace("\n", " / "), flush=True)
+    remote_checks(ctx, p, folder, newest("ITBK_*.gz"), newest("ITPAR_*_01.DMP"), check)
+    print(f"{sum(results)}/{len(results)} passed")
+    return all(results)
+
+
 def run():
     from app.services import diagnostics, dumpfiles, migration, scheduler
     from app.services import oracle_service as ora
@@ -208,6 +279,8 @@ def run():
     check("parallel works, or Oracle's reason is shown", ok2 or "ORA-39094" in msg2, msg2)
     check("shell injection refused", not ok, msg)
 
+    remote_checks(ctx, p, folder, path, path2, check)
+
     # cancel a running export: the job must be gone from the database too
     job = ctx.jobs.submit("cancel me", "backup", lambda j: ctx.backup(p).execute_backup(
         p, j.log, None, j.stop_event, "FULL", custom_prefix="ITCANCEL", compress=False))
@@ -238,7 +311,7 @@ def run():
 
     logs = "".join(f.read_text(encoding="utf-8") for f in (WORK / "data" / "logs").glob("*.log"))
     logs += "".join(ctx.store.job_log(j["id"]) for j in ctx.store.jobs())
-    leaked = [x for x in (prof["password"], "Given_Pw3x", "Mig_Pw4xx", "Other-Pw2 y") if x in logs]
+    leaked = [x for x in (prof["password"], "Given_Pw3x", "Mig_Pw4xx", "Other-Pw2 y", "Far_Pw5xx", "Own_Pw6xx") if x in logs]
     check("no password in any log", not leaked, len(leaked))
     print(f"{sum(results)}/{len(results)} passed")
     return all(results)
@@ -256,5 +329,5 @@ def clean():
 
 
 if __name__ == "__main__":
-    out = {"create": create, "attach": attach, "run": run, "clean": clean}[sys.argv[1]]()
+    out = {"create": create, "attach": attach, "run": run, "remote": remote, "clean": clean}[sys.argv[1]]()
     sys.exit(0 if out in (True, None, "Completed", "Completed with warnings") else 1)

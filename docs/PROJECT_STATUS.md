@@ -22,6 +22,7 @@ Version 2.0.0-beta.1, 2026-12-26.
 | Schema migration with comparison | Implemented | Unit, live within one database. Between two containers or versions: not tested |
 | Scheduler: run, retries, retention | Implemented | Unit, live |
 | Scheduler: registration in Windows Task Scheduler | Implemented | Command checked by unit test, **never registered for real** |
+| Restore to a database on another server (upload, import, cancel, clean-up) | Implemented | Unit, live over the network port of a 12.2 test database on this computer; not on a real second server |
 | Job history, notifications, logs, diagnostics | Implemented | Unit, screen |
 | Windows Credential Manager | Implemented | Live |
 | Import of version 1 settings | Implemented | Unit |
@@ -39,7 +40,9 @@ In all live tests the dump files were moved with `docker cp`, because no new Win
 
 ## Known limits
 
-- Backup, restore and migration need a container on this computer. Remote databases can only be browsed and queried.
+- Backup, schedules and migration need a container on this computer. For a database on another server, only restore works.
+- Restore to another server: no drop-schema-first, no datafile remap, no filters with object names. The dump travels over the normal, usually unencrypted, Oracle connection.
+- Cancelling while the server reads the contents of a dump can leave the job stopping for about a minute.
 - No RMAN and no point-in-time recovery.
 - The EXE is not signed: SmartScreen can warn.
 - A database whose files are inside its container (as with version 1's setup instructions) is only protected by warnings. Move it to a volume: full backup, new container, restore.
