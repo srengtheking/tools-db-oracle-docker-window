@@ -1,4 +1,4 @@
-"""Scheduled backups through Windows Task Scheduler, so they run while the application is closed."""
+"""Scheduled backups through Windows Task Scheduler or launchd on macOS, so they run while the application is closed."""
 
 import datetime
 import gzip
@@ -16,13 +16,14 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 from xml.sax.saxutils import escape
 
+from app import system
 from app.core.jobs import Job, JobFailed
 from app.core.paths import data_dir
 from app.security.validate import file_name
 
 FOLDER = "TUFU-DEV"
 DAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
-EXPLANATION = ("Scheduled backups run while this application is closed, but the computer must be on, you must be signed in to "
+EXPLANATION = system.words("Scheduled backups run while this application is closed, but the computer must be on, you must be signed in to "
                "Windows, and Docker Desktop and the Oracle container must be running at that time.")
 
 
@@ -67,8 +68,14 @@ def start_date(s: Dict[str, Any]) -> datetime.date:
         raise ValueError("The start date must look like 2027-01-31.")
 
 
+def launch_parts(sid: str) -> List[str]:
+    """The command for launchd, which takes a list."""
+    main = [] if getattr(sys, "frozen", False) else [str(Path(__file__).resolve().parents[2] / "main.py")]
+    return [sys.executable, *main, "--run-schedule", sid]
+
+
 def launch_command(sid: str) -> Tuple[str, str]:
-    """(program, arguments)"""
+    """(program, arguments) for Windows"""
     if getattr(sys, "frozen", False):
         return sys.executable, f"--run-schedule {sid}"
     pythonw = Path(sys.executable).with_name("pythonw.exe")
@@ -115,7 +122,10 @@ def _schtasks(args: List[str]) -> Tuple[int, str]:
 
 
 def register(s: Dict[str, Any]):
-    """Create or replace the Windows task. A schedule that is off gets a disabled task."""
+    """Create or replace the task of the system. A schedule that is off gets a disabled task."""
+    if system.current.tasks:
+        validate(s)
+        return system.current.tasks.register(s, launch_parts(s["id"]))
     path = data_dir() / f"task-{s['id']}-{os.getpid()}.xml"
     path.write_text(task_xml(s), encoding="utf-16")
     try:
@@ -127,6 +137,8 @@ def register(s: Dict[str, Any]):
 
 
 def unregister(sid: str):
+    if system.current.tasks:
+        return system.current.tasks.unregister(sid)
     if _schtasks(["/Query", "/TN", task_name(sid)])[0] == 0:
         code, out = _schtasks(["/Delete", "/F", "/TN", task_name(sid)])
         if code != 0:
@@ -134,6 +146,8 @@ def unregister(sid: str):
 
 
 def registered(sid: str) -> bool:
+    if system.current.tasks:
+        return sid in system.current.tasks.tasks()
     return _schtasks(["/Query", "/TN", task_name(sid)])[0] == 0
 
 
@@ -148,8 +162,10 @@ ConvertTo-Json -Compress -InputObject $r
 """
 
 
-def windows_tasks() -> Dict[str, Dict[str, Any]]:
-    """What Windows itself knows about our tasks, by schedule id. Raises OSError when that cannot be read."""
+def os_tasks() -> Dict[str, Dict[str, Any]]:
+    """What the system itself knows about our tasks, by schedule id. Raises OSError when that cannot be read."""
+    if system.current.tasks:
+        return system.current.tasks.tasks()
     try:
         p = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _TASKS_PS], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=40, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -174,7 +190,7 @@ def task_state(s: Dict[str, Any], task: Dict[str, Any]) -> str:
 def next_run(s: Dict[str, Any], now: datetime.datetime = None):
     """
     Calculated next time, or None when the schedule is off. This is an estimate: Windows starts the task,
-    so windows_tasks() has the real time.
+    so os_tasks() has the real time.
     """
     if not s["enabled"]:
         return None
@@ -182,38 +198,57 @@ def next_run(s: Dict[str, Any], now: datetime.datetime = None):
     h, m = map(int, s["time"].split(":"))
     start, every = start_date({"start": s.get("start") or now.date().isoformat()}), int(s["every"])
     day = max(now.date(), start)
-    sunday = lambda d: d - datetime.timedelta(days=(d.weekday() + 1) % 7)   # Task Scheduler weeks start on Sunday
     for _ in range(366 * 8):
         at = datetime.datetime.combine(day, datetime.time(h, m))
-        if s["frequency"] == "DAILY":
-            hit = (day - start).days % every == 0
-        elif s["frequency"] == "WEEKLY":
-            hit = DAYS[day.weekday()] in s["days"] and (sunday(day) - sunday(start)).days // 7 % every == 0
-        else:
-            hit = day.day == int(s["day_of_month"])
-        if hit and at > now:
+        if at > now and _hit(s, day, start, every):
             return at
         day += datetime.timedelta(days=1)
     return None
 
 
+def _hit(s: Dict[str, Any], day: datetime.date, start: datetime.date, every: int) -> bool:
+    """Is this a day of the schedule?"""
+    sunday = lambda d: d - datetime.timedelta(days=(d.weekday() + 1) % 7)   # Task Scheduler weeks start on Sunday
+    if day < start:
+        return False
+    if s["frequency"] == "DAILY":
+        return (day - start).days % every == 0
+    if s["frequency"] == "WEEKLY":
+        return DAYS[day.weekday()] in s["days"] and (sunday(day) - sunday(start)).days // 7 % every == 0
+    return day.day == int(s["day_of_month"])
+
+
+def due(s: Dict[str, Any], now: datetime.datetime = None) -> bool:
+    """
+    launchd knows no 'every 3 days' and no first day, so it starts the program on every day that is possible, and this
+    decides. A Mac that slept starts it after waking up, maybe on the next day: the planned time since the last run counts.
+    """
+    now = now or datetime.datetime.now()
+    h, m = map(int, s["time"].split(":"))
+    start, every = start_date(s), int(s["every"])
+    last = datetime.datetime.fromtimestamp(s.get("last_run") or 0) if s.get("last_run") else None
+    for back in range(0, 8):
+        day = now.date() - datetime.timedelta(days=back)
+        at = datetime.datetime.combine(day, datetime.time(h, m))
+        if at <= now + datetime.timedelta(minutes=1) and _hit(s, day, start, every):
+            return last is None or last < at
+    return False
+
+
 @contextmanager
 def only_one(sid: str):
-    """Held while a schedule runs, by any process. Windows releases it even when the process is killed."""
-    import msvcrt
+    """Held while a schedule runs, by any process. The system releases it even when the process is killed."""
     folder = data_dir() / "locks"
     folder.mkdir(exist_ok=True)
     with open(folder / f"schedule-{sid}.lock", "a+b") as f:
-        f.seek(0)
         try:
-            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            system.current.lock(f)
         except OSError:
             raise JobFailed("This schedule is already running, so it was not started a second time.")
         try:
             yield
         finally:
-            f.seek(0)
-            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            system.current.unlock(f)
 
 
 def verified(s: Dict[str, Any], path) -> bool:

@@ -29,7 +29,7 @@ from app.services import diagnostics, dumpfiles, export, migration, provision, s
 from app.services import oracle_service as ora
 from app.services.docker_service import DockerError, DockerService, database_storage, guess_oracle_version, local_time, oracle_version_from_env, parse_size
 from app.utils import mask_password
-from helpers import FakeDocker
+from helpers import IGNORES_CASE, FakeDocker, make_link
 
 GB = 1024 ** 3
 SECRET = "S3cret_Value99"
@@ -132,7 +132,7 @@ class TestContainerConfiguration(Temp):
                 spec(image=bad).create_args()
 
     def test_powershell_quoting(self):
-        self.assertIn("O''Brien", cs.preview_command(spec(dump_folder="C:\\O'Brien\\$(calc)")))
+        self.assertIn("O''Brien", cs.preview_command(spec(dump_folder="C:\\O'Brien\\$(calc)"), "powershell"))
 
     def test_host_name_has_no_underscore(self):
         a = spec(name="my_ora").create_args()
@@ -202,16 +202,15 @@ class TestPreflight(Temp):
     def test_two_containers_never_share_database_files(self):
         data = self.dir / "Data"
         (data / "sub").mkdir(parents=True)
-        for mine in (data, str(data).upper(), str(data).replace("\\", "/") + "/", data / "sub", self.dir, data / "." / "sub" / ".."):
+        for mine in (data, str(data).upper() if IGNORES_CASE else str(data) + "//", str(data).replace("\\", "/") + "/", data / "sub", self.dir, data / "." / "sub" / ".."):
             self.assertIn("fail", self.mapped([self.box(data)], storage="folder", data_folder=str(mine)), mine)
         self.assertEqual(self.mapped([self.box(data)], storage="folder", data_folder=str(self.dir / "Data2")), ["ok"])
 
     def test_junction_to_database_files_is_found(self):
-        import _winapi
         real, link = self.dir / "real", self.dir / "link"
         real.mkdir()
-        _winapi.CreateJunction(str(real), str(link))
-        self.addCleanup(os.rmdir, link)
+        make_link(real, link)
+        self.addCleanup(os.rmdir if os.name == "nt" else os.remove, link)
         self.assertIn("fail", self.mapped([self.box(real)], storage="folder", data_folder=str(link)))
 
     def test_database_and_dump_folders_stay_apart(self):
@@ -220,7 +219,7 @@ class TestPreflight(Temp):
             self.assertIn("fail", self.mapped([], storage="folder", data_folder=data, dump_folder=dump), dump)
         self.assertIn("fail", self.mapped([self.box(data)], dump_folder=str(self.dir / "d" / "x")))     # another container's database
         self.assertEqual(self.mapped([self.box(data, "/opt/oracle/dpdump")], dump_folder=data), ["warning"])   # shared dump folder: allowed, but said
-        self.assertIn("fail", self.mapped([], dump_folder=data, extra_mounts=[(data.upper(), "/x", False)]))
+        self.assertIn("fail", self.mapped([], dump_folder=data, extra_mounts=[(data.upper() if IGNORES_CASE else data + "/", "/x", False)]))
 
     def test_volumes_and_drives(self):
         other = {"name": "o", "ports": [], "mounts": [{"type": "volume", "source": "v1", "target": "/opt/oracle/oradata"}]}

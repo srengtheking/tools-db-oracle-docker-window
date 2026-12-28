@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor, QFont, QGuiApplication, QIcon, QPainter, QPale
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication, QToolTip
 
+from app import system
 from app.core import appearance as ap
 from app.services import host
 from app.utils import get_resource_dir
@@ -66,7 +67,7 @@ def _until(color: str, against: str, toward: str, wanted: float = 4.5) -> str:
 # ---- tokens ------------------------------------------------------------
 
 def is_dark(prefs: Dict[str, Any]) -> bool:
-    return host.windows_uses_dark() if prefs["color_mode"] == "system" else prefs["color_mode"] == "dark"
+    return host.system_uses_dark() if prefs["color_mode"] == "system" else prefs["color_mode"] == "dark"
 
 
 def colours(prefs: Dict[str, Any], dark: bool) -> Dict[str, str]:
@@ -94,8 +95,8 @@ def sizes(prefs: Dict[str, Any], dark: bool, c: Dict[str, str], quality: str) ->
              pad_btn=f"{y}px {x}px", pad_small=f"{max(2, y - 2)}px {x - 4}px", pad_in=f"{(3, 5, 7)[d]}px 8px", pad_nav=f"{(3, 5, 8)[d]}px 8px", pad_tab=f"{(5, 8, 10)[d]}px 16px",
              pad_head=f"{(5, 9, 12)[d]}px 8px", row=max((28, 38, 46)[d], f + 14), page=((16, 12, 16, 10), (28, 22, 28, 20), (36, 28, 36, 26))[d], gap=(10, 16, 20)[d],
              card_pad=((12, 10, 12, 10), (18, 16, 18, 16), (22, 20, 22, 20))[d], f=f, f_small=f - 1, f_head=f + 2, f_title=f + 8, f_value=f + 7,
-             family=", ".join(f'"{n}"' for n in ([prefs["font"]] if prefs["font"] else []) + ["Segoe UI", "Khmer UI", "Leelawadee UI"]),
-             arrow="" if dark else "-light", grid=style == "classic")
+             family=", ".join(f'"{n}"' for n in ([prefs["font"]] if prefs["font"] else []) + system.current.fonts),
+             mono=", ".join(f'"{n}"' for n in system.current.mono), arrow="" if dark else "-light", grid=style == "classic")
     t.update(panel=c["card"], panel_line=c["line"], side_fill=c["side"], bar_line=c["line"], field=c["input"], table=c["card"], tile=c["card"], btn=c["card"], nav_sel=c["sel"], nav_hover=c["card"],
              popup=c["card"], page_fill=c["bg"], seg="transparent", seg_sel="transparent", seg_line=c["accent"])
     if glass:
@@ -145,7 +146,7 @@ class ThemeManager(QObject):
             if restyle:
                 _cache.clear()
                 app.setPalette(palette())
-                font = QFont(prefs["font"] or "Segoe UI")
+                font = QFont(prefs["font"] or system.current.fonts[0])
                 font.setPixelSize(t["f"])
                 app.setFont(font)
                 QToolTip.setPalette(tooltip_palette())
@@ -178,7 +179,7 @@ def choose_quality(prefs: Dict[str, Any], performance: str = "Balanced") -> Tupl
     if g["remote"]:
         return "low", "Low: this is a remote desktop session."
     if not g["transparency"]:
-        return "low", "Low: transparency effects are turned off in Windows."
+        return "low", f"Low: transparency effects are turned off in {system.current.name}."
     if performance == "Low Resource":
         return "low", "Low: the performance mode is Low Resource."
     ram = g["ram_total"]
@@ -187,7 +188,7 @@ def choose_quality(prefs: Dict[str, Any], performance: str = "Balanced") -> Tupl
     gb = ram / 1024 ** 3
     if gb < 7:
         return "low", f"Low: this computer has {gb:.0f} GB of memory."
-    if gb > 24 and g["windows11"]:
+    if gb > 24 and g["modern"]:
         return "high", f"High: this computer has {gb:.0f} GB of memory."
     return "balanced", f"Balanced: a good choice for {gb:.0f} GB of memory."
 
@@ -254,6 +255,9 @@ ICONS = {
     "archive": "M3 4h18v5H3z M5 9v11h14V9 M10 13h4",
     "speed": "M4 18a9 9 0 1116 0 M12 14l4-5",
     "log": "M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h4",
+    "book": "M4 5a2 2 0 012-2h14v16H6a2 2 0 00-2 2z M4 21a2 2 0 002 0h14v-2 M8 7h8 M8 11h6", "flag": "M5 21V4 M5 4h13l-3 4.500 3 4.500H5",
+    "help": "M12 21a9 9 0 100-18 9 9 0 000 18z M9.500 9.500a2.500 2.500 0 115 0c0 1.700-2.500 2-2.500 3.700 M12 16.800h.01", "keyboard": "M3 6h18v12H3z M7 10h.01 M11 10h.01 M15 10h.01 M17 14h.01 M7 14h.01 M10 14h4",
+    "bookmark": "M6 3h12v18l-6-4.500L6 21z",
     "alert": "M12 3l10 18H2z M12 10v5 M12 18h.01",
     "bell": "M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7 M10 20a2 2 0 004 0",
     "info": "M12 21a9 9 0 100-18 9 9 0 000 18z M12 11v6 M12 7h.01",
@@ -370,7 +374,7 @@ QComboBox::drop-down { border: none; width: 24px; } QComboBox::down-arrow { imag
 QSpinBox, QDoubleSpinBox, QTimeEdit, QDateEdit { padding-right: 22px; } QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { border: none; background: transparent; width: 20px; }
 QAbstractSpinBox::up-arrow { image: url($IMG/ui-up@arrow.svg); width: 10px; height: 10px; } QAbstractSpinBox::down-arrow { image: url($IMG/ui-down@arrow.svg); width: 10px; height: 10px; }
  QComboBox QAbstractItemView { background: @popup; border: 1px solid @border; selection-background-color: @sel; selection-color: @text; outline: 0; }
-QPlainTextEdit[mono="true"] { font-family: "Cascadia Mono", "Consolas", "Khmer UI"; font-size: @f_smallpx; }
+QPlainTextEdit[mono="true"] { font-family: @mono; font-size: @f_smallpx; }
 QTableWidget, QTreeWidget, QListWidget { background: @table; border: 1px solid @line; border-radius: @r_cardpx; gridline-color: @line; outline: 0; alternate-background-color: @card; }
 QTableWidget::item { padding: 4px 8px; border-bottom: 1px solid @line; } QTableWidget::item:selected, QTreeWidget::item:selected, QListWidget::item:selected { background: @sel; color: @text; }
 QTreeWidget::item, QListWidget::item { padding: 4px; }

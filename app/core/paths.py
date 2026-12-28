@@ -3,15 +3,13 @@
 import os
 from pathlib import Path
 
+from app import system
+
 
 def data_dir() -> Path:
     """Per-user data folder. TUFU_DATA_DIR overrides it (tests, portable use)."""
     override = os.environ.get("TUFU_DATA_DIR")
-    if override:
-        root = Path(override)
-    else:
-        base = os.environ.get("LOCALAPPDATA") or str(Path.home())
-        root = Path(base) / "TUFU-DEV" / "TUFU DB Tools"
+    root = Path(override) if override else system.current.data_root()
     root.mkdir(parents=True, exist_ok=True)
     return root
 

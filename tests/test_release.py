@@ -55,7 +55,7 @@ class TestRelease(unittest.TestCase):
 
     def test_uninstall_removes_only_its_own_tasks(self):
         tasks = {"mine": {"program": f'"{sys.executable}"'}, "other": {"program": "C:\\elsewhere\\TUFU-DB-Tools.exe"}}
-        with mock.patch.object(scheduler, "windows_tasks", return_value=tasks), mock.patch.object(scheduler, "unregister") as u:
+        with mock.patch.object(scheduler, "os_tasks", return_value=tasks), mock.patch.object(scheduler, "unregister") as u:
             self.assertEqual(main.release_schedules(), 0)
         u.assert_called_once_with("mine")
 

@@ -6,6 +6,7 @@ from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPlainTextEdit, QSplitter, QTextBrowser, QVBoxLayout, QWidget
 
+from app import system
 from app import APP_NAME, APP_SUBTITLE, BRAND, __version__
 from app.core.paths import data_dir
 from app.core.settings import PERFORMANCE
@@ -166,7 +167,7 @@ class SettingsPage(Page):
                     "Performance and Oracle Client changes take effect after a restart.", "muted", True))
         box.addWidget(d)
         e = Card("Data")
-        e.add(label(f"Settings, logs and job history: {data_dir()}\nPasswords: {'Windows Credential Manager' if self.ctx.config.store.persistent else 'this session only'}", "", True))
+        e.add(label(f"Settings, logs and job history: {data_dir()}\nPasswords: {system.current.vault if self.ctx.config.store.persistent else 'this session only'}", "", True))
         e.add(row(button("Open folder", lambda: self.guard(open_folder, str(data_dir())), icon_name="folder")))
         box.addWidget(e)
         box.addStretch(1)

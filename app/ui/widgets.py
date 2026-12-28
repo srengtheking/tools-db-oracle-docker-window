@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComb
                                QScrollArea, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 from shiboken6 import isValid
 
+from app import system
 from app.logger import logger
 from app.ui.i18n import t
 from app.ui import theme
@@ -534,7 +535,7 @@ def _box(parent, kind, title, text) -> QMessageBox:
     b.setIcon(kind)
     b.setWindowTitle(title)
     b.setTextFormat(Qt.PlainText)
-    b.setText(logger.scrub(text))
+    b.setText(system.words(logger.scrub(text)))
     dress(b)
     return b
 
@@ -703,7 +704,7 @@ class Toast(QFrame):
 
 def toast(owner: QWidget, text: str, kind: str = "info"):
     w = owner.window()
-    text = logger.scrub(text)
+    text = system.words(logger.scrub(text))
     if hasattr(w, "notify"):
         w.notify(text, kind)
     else:
@@ -815,7 +816,7 @@ class LineChart(QWidget):
 
 def open_folder(path: str):
     if path and Path(path).is_dir():
-        os.startfile(path)   # noqa: S606 - opens Explorer on a folder the user chose
+        system.current.open_path(path)
     else:
         raise ValueError(f"The folder does not exist: {path or '(none set)'}")
 

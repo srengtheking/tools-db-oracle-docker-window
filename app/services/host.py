@@ -1,9 +1,14 @@
-"""What this computer has. Every Windows call is here, so tests can replace it. None means 'could not be measured'."""
+"""What this computer has. The Windows calls are here, those of macOS in app/system/macos.py. None means 'could not be measured'."""
 
 import ctypes
 import os
 import sys
 from typing import Any, Dict, Optional, Set, Tuple
+
+from app import system
+from app.system.base import HostApi
+
+_PERSONALIZE = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
 
 
 class _Memory(ctypes.Structure):
@@ -11,7 +16,7 @@ class _Memory(ctypes.Structure):
         (n, ctypes.c_ulonglong) for n in ("total", "avail", "totalPage", "availPage", "totalVirt", "availVirt", "ext")]
 
 
-class WindowsApi:
+class WindowsApi(HostApi):
     """The real calls. Each one returns None (or False) instead of failing."""
 
     @staticmethod
@@ -87,6 +92,12 @@ class WindowsApi:
         except (ImportError, OSError):
             return None
 
+    def transparency(self) -> bool:
+        return self.registry(_PERSONALIZE, "EnableTransparency") != 0
+
+    def dark(self) -> bool:
+        return self.registry(_PERSONALIZE, "AppsUseLightTheme") == 0
+
     @staticmethod
     def build() -> int:
         try:
@@ -95,8 +106,7 @@ class WindowsApi:
             return 0
 
 
-api = WindowsApi()
-_PERSONALIZE = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+api = system.current.host_api()
 
 
 def host_resources() -> Dict[str, Optional[int]]:
@@ -126,10 +136,10 @@ class CpuMeter:
 def graphics() -> Dict[str, Any]:
     """What decides how much visual effect this computer should get."""
     m = api.memory()
-    return {"build": api.build(), "windows11": api.build() >= 22000, "native_backdrop": api.build() >= 22621,
+    return {"build": api.build(), "modern": api.build() >= 22000 or system.current.menu_bar, "native_backdrop": api.build() >= 22621,
             "remote": api.remote_session(), "ram_total": m[0] if m else None,
-            "transparency": api.registry(_PERSONALIZE, "EnableTransparency") != 0, "animations": api.animations()}
+            "transparency": api.transparency(), "animations": api.animations()}
 
 
-def windows_uses_dark() -> bool:
-    return api.registry(_PERSONALIZE, "AppsUseLightTheme") == 0
+def system_uses_dark() -> bool:
+    return api.dark()

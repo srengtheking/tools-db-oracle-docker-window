@@ -332,7 +332,7 @@ def schedule():
         ctx.store.save_schedule(s)
         with __import__("unittest.mock").mock.patch.object(scheduler, "launch_command", return_value=(str(wrapper), "")):
             scheduler.register(s)
-        task = scheduler.windows_tasks()[s["id"]]
+        task = scheduler.os_tasks()[s["id"]]
         print("registered; Windows says next run:", task["next"], "expected:", scheduler.next_run(s), flush=True)
         for _ in range(140):
             time.sleep(2)
@@ -340,14 +340,14 @@ def schedule():
             if job:
                 break
         time.sleep(3)
-        task = scheduler.windows_tasks()[s["id"]]
+        task = scheduler.os_tasks()[s["id"]]
         print("job:", job and (job["state"], job["error"]), "| last run:", task["last"], "| result:", task["result"])
         ok = bool(job) and job["state"] == "Completed" and task["result"] == "0"
         shutil.copy2(wrapper, WORK / "run.txt")
     finally:
         scheduler.unregister(s["id"])
         ctx.config.store.delete(name)       # only the test's own entry in Credential Manager
-    left = s["id"] in scheduler.windows_tasks()
+    left = s["id"] in scheduler.os_tasks()
     print("PASS" if ok and not left else "FAIL", "Windows ran the schedule; task left behind:", left)
     return ok and not left
 

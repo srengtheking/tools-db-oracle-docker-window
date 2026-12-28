@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFileDialog, QHBoxLayout, QLineEdit, QListWidget, QSpinBox, QSplitter, QTabWidget,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
+from app import system
 from app.docker_manager import DockerManager
 from app.services import export
 from app.services import oracle_service as ora
@@ -264,7 +265,7 @@ class OraclePage(Page):
             self.layout().addWidget(self.blocked, 1)
         no_password = not self.ctx.profile().get("password")
         self.blocked.show_("Enter your password to continue" if no_password else "Not connected to the database",
-                           f"No password is saved for '{name}'. It is kept in Windows Credential Manager, so you enter it only once." if no_password else f"{name}: {text}")
+                           f"No password is saved for '{name}'. It is kept in {system.words('Windows Credential Manager')}, so you enter it only once." if no_password else f"{name}: {text}")
         self._block(True)
 
     def _block(self, on):
@@ -847,7 +848,7 @@ class CharsetPage(OraclePage):
         def show(i):
             self.fine()
             self.info.setText(f"NLS_CHARACTERSET: {i['charset']}        NLS_NCHAR_CHARACTERSET: {i['ncharset']}\nNLS_LANGUAGE: {i['language']}        NLS_TERRITORY: {i['territory']}\n"
-                              f"This application talks to Oracle in UTF-8. Windows code page: {locale.getpreferredencoding(False)}")
+                              f"This application talks to Oracle in UTF-8. Code page of the system: {locale.getpreferredencoding(False)}")
             self.report.clear()
             for kind, text in ora.charset_report(i):
                 self.report.addItem(text)

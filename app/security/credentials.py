@@ -1,9 +1,14 @@
-"""Passwords in Windows Credential Manager (encrypted by Windows for the signed-in user)."""
+"""
+Passwords in the protected store of the system: Windows Credential Manager here, the macOS Keychain in keychain.py.
+There is no fallback to a file: without such a store they are kept in memory until the application closes.
+"""
 
 import ctypes
 import os
 from ctypes import wintypes
 from typing import Dict, Optional
+
+from app import system
 
 PREFIX = "TUFU-DB-Tools/"
 
@@ -13,7 +18,7 @@ class CredentialError(Exception):
 
 
 class MemoryStore:
-    """Keeps secrets for this session only. Used by tests and off Windows."""
+    """Keeps secrets for this session only. Used by tests, and where the system has no protected store."""
     persistent = False
 
     def __init__(self):
@@ -82,6 +87,5 @@ class WindowsStore:
 
 
 def default_store():
-    if os.name == "nt" and not os.environ.get("TUFU_MEMORY_CREDENTIALS"):
-        return WindowsStore()
-    return MemoryStore()
+    make = None if os.environ.get("TUFU_MEMORY_CREDENTIALS") else system.current.credential_store()
+    return make() if make else MemoryStore()

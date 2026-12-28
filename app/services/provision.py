@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
+from app import system
 from app.core.jobs import Job, JobFailed
 from app.logger import logger
 from app.services import oracle_service
@@ -14,7 +15,7 @@ from app.services.docker_service import DockerService
 
 # What has really been proven so far, in this order. "login" is the only one that means: ready to use from Windows.
 STAGES = [("created", "Container created"), ("running", "Container running"), ("listener", "Listener ready"), ("open", "Instance open"),
-          ("pdb", "Pluggable database open"), ("login", "Login from Windows tested")]
+          ("pdb", "Pluggable database open"), ("login", system.words("Login from Windows tested"))]
 READY, UNVERIFIED, NOT_READY = "ready", "login not tested", "not ready"
 
 STEPS = ["Creating container", "Starting container", "Initializing database", "Starting listener",

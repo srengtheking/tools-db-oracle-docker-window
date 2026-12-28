@@ -264,4 +264,4 @@ def backend(native: str) -> str:
         return "Not used by this style"
     if theme.T["quality"] == "low":
         return "Flat translucent colours, without blur or shadows"
-    return "Drawn by TUFU DB Tools (processor)" + (f" + Windows {native}" if native else "; Windows effects are not available here")
+    return "Drawn by TUFU DB Tools (processor)" + (f" + Windows {native}" if native else "; native window effects are not available here")

@@ -3,9 +3,10 @@
 import datetime
 
 from PySide6.QtCore import QObject, QPropertyAnimation, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QAction, QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMainWindow, QSplitter, QSplitterHandle, QStackedWidget, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
+from app import system
 from app import APP_NAME, APP_SUBTITLE, BRAND, __version__
 from app.core import appearance
 from app.logger import logger
@@ -20,6 +21,8 @@ from app.ui.pages import system_pages as sp
 from app.ui.pages.appearance_page import AppearancePage
 from app.ui.pages.dashboard import DashboardPage
 from app.ui.pages.sql_page import SqlPage
+from app.ui.pages.guide_page import GuidePage
+from app.ui.pages.start_page import StartPage
 from app.ui.pages.wizard import WizardPage
 from app.ui.widgets import Toast, combo, confirm, label, run_async
 from app.utils import get_resource_dir
@@ -34,12 +37,14 @@ NAV = [
     ("Docker", [("Containers", "container", "containers", {}), ("Create Container", "add", "create", {}), ("Images", "image", "images", {}), ("Volumes", "volume", "volumes", {}),
                 ("Networks", "network", "networks", {}), ("Docker Status", "info", "engine", {})]),
     ("Monitoring", [("Database Monitor", "session", "dbmon", {}), ("Docker Monitor", "chart", "dockermon", {})]),
-    ("System", [("Error Diagnostics", "alert", "diagnostics", {}), ("Logs", "log", "logs", {}), ("Notifications", "bell", "notifications", {}), ("Settings", "settings", "settings", {}), ("Appearance", "palette", "appearance", {}), ("About", "info", "about", {})]),
+    ("System", [("Error Diagnostics", "alert", "diagnostics", {}), ("Logs", "log", "logs", {}), ("Notifications", "bell", "notifications", {}), ("Settings", "settings", "settings", {}), ("Appearance", "palette", "appearance", {})]),
+    ("Help and Support", [("User Guide", "book", "guide", {}), ("Getting Started", "flag", "start", {}), ("Troubleshooting", "help", "guide", {"topic": "troubleshooting"}),
+                          ("Keyboard Shortcuts", "keyboard", "guide", {"topic": "shortcuts"}), ("About", "info", "about", {})]),
 ]
 PAGES = {"dashboard": DashboardPage, "containers": dp.ContainersPage, "create": WizardPage, "images": dp.ImagesPage, "volumes": dp.VolumesPage, "networks": dp.NetworksPage, "engine": dp.EnginePage,
          "connections": op.ConnectionsPage, "explorer": op.ExplorerPage, "users": op.UsersPage, "tablespaces": op.TablespacesPage, "sql": SqlPage, "health": op.HealthPage, "charset": op.CharsetPage,
          "backup": bp.BackupPage, "restore": bp.RestorePage, "dumps": bp.DumpsPage, "migration": bp.MigrationPage, "scheduler": bp.SchedulerPage, "jobs": bp.JobsPage,
-         "dockermon": dp.DockerMonitorPage, "dbmon": op.DbMonitorPage, "logs": sp.LogsPage, "diagnostics": sp.DiagnosticsPage, "notifications": sp.NotificationsPage, "settings": sp.SettingsPage, "appearance": AppearancePage, "about": sp.AboutPage}
+         "dockermon": dp.DockerMonitorPage, "dbmon": op.DbMonitorPage, "logs": sp.LogsPage, "diagnostics": sp.DiagnosticsPage, "notifications": sp.NotificationsPage, "settings": sp.SettingsPage, "appearance": AppearancePage, "guide": GuidePage, "start": StartPage, "about": sp.AboutPage}
 
 
 class JobBridge(QObject):
@@ -68,6 +73,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.ctx, self.notifications, self.unread, self.children_windows = ctx, [], 0, []
         self.pages, self.docker_info, self.oracle_info, self.current = {}, None, None, ("dashboard", {})
+        self.help_from = ""
         self.setWindowTitle(f"{APP_NAME} - {APP_SUBTITLE}")
         self.setWindowIcon(QIcon(str(get_resource_dir() / "assets" / "image" / "TUFU-DB-Tools-app.ico")))
         self.resize(1360, 840)
@@ -81,6 +87,9 @@ class MainWindow(QMainWindow):
         for k in ("Ctrl+R", "F6"):
             QShortcut(QKeySequence(k), self, activated=self._refresh)
         QShortcut(QKeySequence("Ctrl+B"), self, activated=self._toggle_side)
+        QShortcut(QKeySequence("F1"), self, activated=self.help)
+        if system.current.menu_bar:
+            self._menu_bar()
         self._build()
 
     # ---- layout
@@ -115,6 +124,37 @@ class MainWindow(QMainWindow):
         theme.bind(root, look)
         theme.manager.changed.connect(self._native)
         self.go(self.current[0], **self.current[1])
+
+    def _menu_bar(self):
+        """macOS: the menu at the top of the screen. Qt moves About, Settings and Quit to the menu of the application."""
+        bar = self.menuBar()
+        for name, entries in (("File", (("New connection", "Ctrl+N", lambda: self.go("connections")), ("Settings…", "Ctrl+,", lambda: self.go("settings")), ("Close", "Ctrl+W", self.close), ("Quit TUFU DB Tools", "Ctrl+Q", self.close))),
+                              ("View", (("Refresh", "", self._refresh), ("Show or hide the sidebar", "", self._toggle_side), ("Dark or light", "", self._toggle_theme))),
+                              ("Window", (("Minimize", "Ctrl+M", self.showMinimized), ("Zoom", "", lambda: self.showNormal() if self.isMaximized() else self.showMaximized()))),
+                              ("Help", (("User Guide", "Ctrl+?", self.help), ("Getting Started", "", lambda: self.go("start")), ("About TUFU DB Tools", "", lambda: self.go("about"))))):
+            m = bar.addMenu(t(name))
+            for text, keys, fn in entries:
+                a = m.addAction(t(text))
+                a.triggered.connect(lambda _=False, fn=fn: fn())
+                a.setShortcut(QKeySequence(keys))
+                a.setMenuRole({"Settings…": QAction.PreferencesRole, "About TUFU DB Tools": QAction.AboutRole, "Quit TUFU DB Tools": QAction.QuitRole}.get(text, QAction.NoRole))
+
+    def help(self):
+        """The guide for the page that is open. F1 in the guide itself goes back to that page."""
+        if self.current[0] != "guide":
+            self.help_from = self.current[0]
+            self.go("guide", context=self.help_from)
+        elif self.help_from:
+            self.go(self.help_from)
+
+    def first_start(self):
+        """The welcome page, once, and never for somebody who already works with the program."""
+        s = self.ctx.settings
+        if s["onboarding"] is None:
+            known = bool(self.ctx.config.imported_from or self.ctx.store.jobs(1) or any(p.get("password") for p in self.ctx.config.get_all_profiles().values()))
+            s.set("onboarding", {"query": False})
+            if not known:
+                self.go("start")
 
     def _tool(self, icon_name, tip, fn):
         b = QToolButton()
@@ -163,6 +203,7 @@ class MainWindow(QMainWindow):
         h.addWidget(self._tool("sun", "Switch between dark and light", self._toggle_theme))
         h.addWidget(self._tool("palette", "Appearance", lambda: self.go("appearance")))
         h.addWidget(self._tool("settings", "Settings", lambda: self.go("settings")))
+        h.addWidget(self._tool("help", "Guide for this page (F1)", self.help))
         self.reload_profiles()
         self.mark_read(False)
         return f
@@ -301,7 +342,8 @@ class MainWindow(QMainWindow):
         page = self.pages[key]
         self.stack.setCurrentWidget(page)
         self.current = (key, {k: v for k, v in args.items() if k == "tab"})
-        best = next((it for it in self.nav_pages if it.data(0, Qt.UserRole)[0] == key), None)
+        same = [it for it in self.nav_pages if it.data(0, Qt.UserRole)[0] == key]
+        best = next((it for it in same if it.data(0, Qt.UserRole)[1] == args), same[0] if same else None)
         if best:
             self.nav.setCurrentItem(best)
             self.nav.scrollToItem(best)
@@ -312,7 +354,7 @@ class MainWindow(QMainWindow):
         wanted = [s for s in self.ctx.store.schedules() if s["enabled"]]
         if wanted:
             def look():
-                tasks = scheduler.windows_tasks()
+                tasks = scheduler.os_tasks()
                 return [s["name"] for s in wanted if scheduler.task_state(s, tasks.get(s["id"])) != "ok"]
             run_async(self, look, self._schedules_checked, lambda e: None)     # the Schedules page shows "Unknown"
 
@@ -379,7 +421,7 @@ class MainWindow(QMainWindow):
                 QApplication.alert(self, 0)
 
     def notify(self, text, kind="info"):
-        text = logger.scrub(text)
+        text = system.words(logger.scrub(text))
         self.notifications.append({"time": f"{datetime.datetime.now():%H:%M:%S}", "kind": kind, "text": text})
         del self.notifications[:-300]
         if kind in ("error", "warning"):

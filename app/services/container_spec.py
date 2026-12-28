@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -10,9 +11,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from app import system
 from app.security.validate import container_name, image_ref
 from app.services import host
-from app.services.docker_service import DockerService, host_resources, oracle_version_from_env, guess_oracle_version
+from app.services.docker_service import ARCH_NAMES, DockerService, architecture, host_resources, oracle_version_from_env, guess_oracle_version
 from app.utils import format_bytes
 
 GB = 1024 ** 3
@@ -68,6 +70,7 @@ class ImageFacts:
     verified: bool = False
     data_path_exists: bool = False
     exposed: List[int] = field(default_factory=list)
+    architecture: str = ""
     detail: str = ""
 
     def supports(self, variable: str) -> Optional[bool]:
@@ -88,7 +91,7 @@ def probe_image(docker: DockerService, ref: str) -> ImageFacts:
     meta = docker.inspect("image", image_ref(ref))
     cfg = meta.get("Config") or {}
     env = dict(e.split("=", 1) for e in cfg.get("Env") or [] if "=" in e)
-    facts = ImageFacts(ref=ref, version=oracle_version_from_env(env) or guess_oracle_version(ref))
+    facts = ImageFacts(ref=ref, version=oracle_version_from_env(env) or guess_oracle_version(ref), architecture=architecture(meta.get("Architecture", "")))
     m = re.search(r"/product/([\d.]+c?)", env.get("ORACLE_HOME", ""))
     facts.full_version = m.group(1) if m else ""
     facts.exposed = sorted(int(p.split("/")[0]) for p in (cfg.get("ExposedPorts") or {}))
@@ -145,6 +148,7 @@ class ContainerSpec:
     labels: Dict[str, str] = field(default_factory=dict)
     health_interval: int = 0
     arguments: List[str] = field(default_factory=list)
+    emulate: str = ""                  # 'amd64' or 'arm64': the user accepted emulation of this processor
 
     @property
     def image_profile(self) -> ImageProfile:
@@ -195,7 +199,7 @@ class ContainerSpec:
         if self.dump_folder:
             out.append(("bind", self.dump_folder, self.dump_path, False))
         for src, target, ro in self.extra_mounts:
-            out.append(("bind" if re.match(r"^[A-Za-z]:[\\/]", src) else "volume", src, target, ro))
+            out.append(("bind" if system.current.is_folder(src) else "volume", src, target, ro))
         return out
 
     def all_labels(self) -> Dict[str, str]:
@@ -210,6 +214,8 @@ class ContainerSpec:
         a = ["create", "--name", container_name(self.name),
              # Oracle's scripts refuse host names with an underscore
              "--hostname", re.sub(r"[^A-Za-z0-9-]", "-", self.name)[:63]]
+        if self.emulate:
+            a += ["--platform", f"linux/{self.emulate}"]
         for ip, host, cont in self.publish():
             a += ["--publish", f"{ip}:{int(host)}:{int(cont)}"]
         for kind, src, target, ro in self.mounts():
@@ -246,17 +252,19 @@ def _ps(value: str) -> str:
     return value if re.fullmatch(r"[A-Za-z0-9_./:=-]+", value) else "'" + value.replace("'", "''") + "'"
 
 
-def preview_command(spec: ContainerSpec) -> str:
-    """PowerShell command equal to what the application runs. Passwords are not in it."""
+def preview_command(spec: ContainerSpec, shell: str = "") -> str:
+    """Command for the shell of this system, equal to what the application runs. Passwords are not in it."""
+    bash = (shell or system.current.shell) == "bash"
+    quote, more = (shlex.quote, " \\\n  ") if bash else (_ps, " `\n  ")
     args, lines, i = spec.create_args(), [], 1
     while i < len(args):
         if args[i].startswith("--") and i + 1 < len(args):
-            lines.append(f"{args[i]} {_ps(args[i + 1])}")
+            lines.append(f"{args[i]} {quote(args[i + 1])}")
             i += 2
         else:
-            lines.append(" ".join(_ps(x) for x in args[i:]))
+            lines.append(" ".join(quote(x) for x in args[i:]))
             break
-    return "docker create `\n  " + " `\n  ".join(lines)
+    return "docker create" + more + more.join(lines)
 
 
 def powershell_script(spec: ContainerSpec) -> str:
@@ -270,7 +278,23 @@ def powershell_script(spec: ContainerSpec) -> str:
         tail += ["# The image generates a first password and prints it in 'docker logs'.",
                  "# When the database is ready, change it:",
                  f"#   docker exec -it {spec.name} sqlplus / as sysdba"]
-    return "\n".join(head + ["", preview_command(spec)] + tail) + "\n"
+    return "\n".join(head + ["", preview_command(spec, "powershell")] + tail) + "\n"
+
+
+def bash_script(spec: ContainerSpec) -> str:
+    """The same for macOS and Linux."""
+    out = ["#!/bin/bash", "# Created by TUFU DB Tools. Passwords are not stored in this file.", "set -euo pipefail"]
+    for name in spec.secret_env():
+        out += [f"read -rsp 'Value for {name}: ' {name}; echo", f"export {name}"]
+    out += ["", preview_command(spec, "bash"), f"docker start {shlex.quote(spec.name)}"]
+    if spec.image_profile.generates_password and not spec.password_in_env and not spec.reuse_database:
+        out += ["# The image generates a first password and prints it in 'docker logs'.", "# When the database is ready, change it:",
+                f"#   docker exec -it {spec.name} sqlplus / as sysdba"]
+    return "\n".join(out) + "\n"
+
+
+def shell_script(spec: ContainerSpec) -> str:
+    return bash_script(spec) if system.current.shell == "bash" else powershell_script(spec)
 
 
 def compose_yaml(spec: ContainerSpec) -> str:
@@ -278,6 +302,8 @@ def compose_yaml(spec: ContainerSpec) -> str:
     out = ["services:", f"  {q(spec.name)}:", f"    image: {q(spec.image)}", f"    container_name: {q(spec.name)}",
            f"    hostname: {q(re.sub(r'[^A-Za-z0-9-]', '-', spec.name)[:63])}",
            f"    restart: {q(spec.restart or 'no')}", "    stop_grace_period: 120s", "    ports:"]
+    if spec.emulate:
+        out.insert(-1, f"    platform: {q('linux/' + spec.emulate)}")
     out += [f"      - {q(f'{ip}:{h}:{c}')}" for ip, h, c in spec.publish()]
     if spec.environment():
         out.append("    environment:")
@@ -317,6 +343,9 @@ class Check:
     title: str
     status: str
     detail: str
+
+    def __post_init__(self):
+        self.title, self.detail = system.words(self.title), system.words(self.detail)
 
 
 def port_in_use(port: int) -> bool:
@@ -426,17 +455,13 @@ def inspect_volume(docker: DockerService, volume: str, image: str) -> Optional[S
 
 def canonical(path: str) -> str:
     """One spelling for one folder: links, junctions, SUBST drives, short names, slashes and letter case are resolved."""
-    try:
-        path = os.path.realpath(path)
-    except OSError:
-        path = os.path.abspath(path)
-    return os.path.normcase(path[4:] if path.startswith("\\\\?\\") else path).rstrip("\\")
+    return system.current.canonical(path)
 
 
 def overlap(a: str, b: str) -> bool:
     """The same folder, or one inside the other."""
     x, y = canonical(a), canonical(b)
-    return x == y or x.startswith(y + "\\") or y.startswith(x + "\\")
+    return system.current.inside(x, y) or system.current.inside(y, x)
 
 
 def _holds_database(path: str) -> bool:
@@ -449,7 +474,7 @@ def _holds_database(path: str) -> bool:
 
 
 def _is_windows(path: str) -> bool:
-    return bool(re.match(r"^[A-Za-z]:[\\/]", path or ""))
+    return system.current.is_folder(path or "")
 
 
 def check_mapped_folders(spec: ContainerSpec, containers: List[Dict[str, Any]]) -> List[Check]:
@@ -460,8 +485,8 @@ def check_mapped_folders(spec: ContainerSpec, containers: List[Dict[str, Any]]) 
     mine = [("dump", spec.dump_folder)] if _is_windows(spec.dump_folder) else []
     mine += [("extra", src) for src, _, _ in spec.extra_mounts if _is_windows(src)]
     if data:
-        if len(canonical(data)) <= 2:
-            fail(f"{data} is a whole drive. Choose a folder of its own for the database files.")
+        if system.current.is_root(canonical(data)):
+            fail(f"{data} is a whole drive or a folder of the system. Choose a folder of its own for the database files.")
         for _, folder in mine:
             if overlap(data, folder):
                 fail(f"The database folder {data} and the mapped folder {folder} overlap. Keep database files apart from every other folder.")
@@ -523,6 +548,7 @@ def preflight(docker: DockerService, spec: ContainerSpec, facts: Optional[ImageF
     except ValueError as e:
         exists = False
         add("Image", FAIL, str(e))
+    check_architecture(add, facts.architecture if facts else "", info.get("arch", ""), spec.emulate)
 
     containers = docker.containers()
     try:
@@ -658,28 +684,41 @@ def preflight(docker: DockerService, spec: ContainerSpec, facts: Optional[ImageF
     return checks
 
 
+def check_architecture(add, image: str, engine: str, emulate: str):
+    """An image for another processor is refused until the user asked for emulation. It is never turned on by itself."""
+    if not image or not engine:
+        return
+    if image == engine:
+        add("Processor", OK, f"Image and Docker both use {ARCH_NAMES.get(engine, engine)}.")
+        return
+    text = f"The image is made for {ARCH_NAMES.get(image, image)}, but Docker runs on {ARCH_NAMES.get(engine, engine)}."
+    if emulate == image:
+        add("Processor", WARN, text + " It will run with emulation, as you chose: this is slow, not tested by this project, and Oracle can fail or crash. "
+                                      "Do not keep data in it that you cannot lose.")
+    else:
+        add("Processor", FAIL, text + " Use an image for this processor, or connect to a database on another computer (Connections). "
+                                      "You can also turn on emulation in Advanced options > Image, but Oracle is not reliable with it.")
+
+
 def shared_folders() -> Optional[List[str]]:
     """Windows folders already approved in Docker Desktop. None when that is unknown or not needed (WSL2)."""
     try:
-        path = Path(os.environ["APPDATA"]) / "Docker" / "settings-store.json"
+        path = system.current.docker_settings()
         data = json.loads(path.read_text(encoding="utf-8-sig"))
-    except (KeyError, OSError, ValueError):
+    except (AttributeError, OSError, ValueError):
         return None
     folders = data.get("FilesharingDirectories")
     return [str(f) for f in folders] if isinstance(folders, list) else None
 
 
 def _inside(folder: Path, parent: str) -> bool:
-    a, b = os.path.normcase(os.path.normpath(str(folder))), os.path.normcase(os.path.normpath(parent))
-    return a == b or a.startswith(b.rstrip("\\") + "\\")
+    return system.current.inside(system.current.key(str(folder)), system.current.key(parent))
 
 
 def _check_folder(add, title: str, folder: Path, needed: int):
-    if not folder.is_absolute() or str(folder).startswith("\\\\"):
-        add(title, FAIL, "Use a full path on a local drive, for example C:\\Oracle12cData\\dpdump.")
-        return
-    if not Path(folder.anchor).exists():
-        add(title, FAIL, f"Drive {folder.anchor} does not exist.")
+    wrong = system.current.usable(folder)
+    if wrong:
+        add(title, FAIL, wrong)
         return
     parent = folder
     while not parent.exists():
@@ -696,7 +735,7 @@ def _check_folder(add, title: str, folder: Path, needed: int):
     if shared is not None and not any(_inside(folder, s) for s in shared):
         add("Sharing permission", WARN, f"Docker Desktop has not shared {folder} yet. It may ask 'Do you want to share it?' when the "
             "container is created. Choose Yes, or creation cannot continue.")
-    free = shutil.disk_usage(folder.anchor).free
+    free = shutil.disk_usage(system.current.disk_of(folder)).free
     text = f"{folder} · {format_bytes(free)} free" + ("" if folder.exists() else " · will be created")
     add(title, OK if free > needed else FAIL,
         text if free > needed else f"{text}. At least {format_bytes(needed)} is needed.")

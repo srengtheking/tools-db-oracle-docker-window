@@ -10,6 +10,7 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from app import system
 from app.docker_manager import DockerManager
 from app.logger import logger
 from app.security.validate import container_name, image_ref
@@ -28,6 +29,15 @@ def parse_size(text: str) -> int:
         return 0
     base = 1024 if m.group(3) else 1000
     return int(float(m.group(1)) * base ** " KMGTP".index(m.group(2).upper() or " "))
+
+
+def architecture(name: str) -> str:
+    """'x86_64', 'aarch64' and 'arm64/v8' as Docker writes them for images: amd64, arm64."""
+    name = (name or "").lower().split("/")[0]
+    return {"x86_64": "amd64", "x64": "amd64", "aarch64": "arm64"}.get(name, name)
+
+
+ARCH_NAMES = {"amd64": "Intel/AMD (amd64)", "arm64": "ARM / Apple Silicon (arm64)"}
 
 
 class DockerService(DockerManager):
@@ -73,13 +83,7 @@ class DockerService(DockerManager):
     # ---- engine -------------------------------------------------------
     @staticmethod
     def desktop_exe() -> Optional[Path]:
-        for root in (os.environ.get("ProgramFiles"), os.environ.get("ProgramW6432"), os.environ.get("LOCALAPPDATA")):
-            if root:
-                for sub in ("Docker/Docker", "Programs/DockerDesktop"):
-                    exe = Path(root) / sub / "Docker Desktop.exe"
-                    if exe.exists():
-                        return exe
-        return None
+        return system.current.docker_desktop()
 
     def engine_info(self) -> Dict[str, Any]:
         """What is really there. running is True only when the engine itself answered."""
@@ -103,20 +107,23 @@ class DockerService(DockerManager):
                     containers=data.get("Containers", 0), containers_running=data.get("ContainersRunning", 0),
                     containers_stopped=data.get("ContainersStopped", 0), images=data.get("Images", 0),
                     context=(data.get("ClientInfo") or {}).get("Context", ""), kernel=data.get("KernelVersion", ""),
-                    root=data.get("DockerRootDir", ""), wsl2="wsl2" in data.get("KernelVersion", "").lower())
+                    root=data.get("DockerRootDir", ""), arch=architecture(data.get("Architecture", "")), wsl2="wsl2" in data.get("KernelVersion", "").lower())
         return info
 
     def start_desktop(self):
         exe = self.desktop_exe()
         if not exe:
             raise DockerError("Docker Desktop is not installed in the usual folder.")
-        subprocess.Popen([str(exe)], close_fds=True)
+        system.current.start_docker_desktop(exe)
 
     @staticmethod
     def wsl_status() -> str:
+        """'' where there is no WSL."""
+        if system.current.guide_os != "windows":
+            return ""
         try:
             p = subprocess.run(["wsl.exe", "--list", "--verbose"], capture_output=True, timeout=15,
-                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                               **system.current.hidden)
             return p.stdout.decode("utf-16-le", "ignore").replace("\x00", "").strip() or "No WSL distribution is installed."
         except (OSError, subprocess.SubprocessError):
             return "WSL is not available."

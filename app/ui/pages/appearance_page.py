@@ -4,6 +4,7 @@ from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontDatabase, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QButtonGroup, QCheckBox, QColorDialog, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
 
+from app import system
 from app.core import appearance as ap
 from app.ui import glass, theme
 from app.ui.i18n import t
@@ -238,7 +239,7 @@ class AppearancePage(Page):
 
         d = Card("Text and layout")
         families = [f for f in QFontDatabase.families() if QFontDatabase.isSmoothlyScalable(f) and not f.startswith("@")]
-        self.font_ = combo([("Segoe UI (default)", "")] + [(f, f) for f in families])
+        self.font_ = combo([("System font" if system.current.fonts[0].startswith(".") else f"{system.current.fonts[0]} (default)", "")] + [(f, f) for f in families])
         self.size, self.width_ = Range("font_size", " px"), Range("sidebar_width", " px")
         self.density = combo([(t(v), k) for k, v in ap.DENSITIES.items()])
         self.animate, self.reduced = QCheckBox(t("Short animations for the sidebar and messages")), QCheckBox(t("Reduce motion (turns all animations off)"))

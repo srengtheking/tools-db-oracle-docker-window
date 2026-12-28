@@ -65,7 +65,7 @@ class TestColours(unittest.TestCase):
                     self.assertGreaterEqual(theme.contrast("#FFFFFF", c["primary"]), 4.5, (style, dark, accent))
 
     def test_automatic_quality(self):
-        base = {"build": 26100, "windows11": True, "native_backdrop": True, "remote": False, "ram_total": 16 * GB, "transparency": True, "animations": True}
+        base = {"build": 26100, "modern": True, "native_backdrop": True, "remote": False, "ram_total": 16 * GB, "transparency": True, "animations": True}
         for change, want in (({}, "balanced"), ({"remote": True}, "low"), ({"transparency": False}, "low"), ({"ram_total": 4 * GB}, "low"), ({"ram_total": 64 * GB}, "high"), ({"ram_total": None}, "balanced")):
             with mock.patch.object(host, "graphics", return_value={**base, **change}):
                 self.assertEqual(theme.choose_quality(ap.DEFAULTS)[0], want, change)
@@ -100,7 +100,7 @@ class TestSwitching(unittest.TestCase):
     def test_nine_combinations(self):
         for style in ap.STYLES:
             for mode in ap.MODES:
-                with self.subTest(style=style, mode=mode), mock.patch.object(host, "windows_uses_dark", return_value=False):
+                with self.subTest(style=style, mode=mode), mock.patch.object(host, "system_uses_dark", return_value=False):
                     self.win.set_look(style=style, color_mode=mode)
                     self.assertEqual((theme.T["style"], theme.manager.dark), (style, mode == "dark"))
                     self.assertNotRegex(theme.stylesheet().split("url(")[0], r"@[a-z]")
@@ -110,7 +110,7 @@ class TestSwitching(unittest.TestCase):
                     self.assertTrue(middle < 128 if mode == "dark" else middle > 128, (style, mode, middle))
 
     def test_system_mode_follows_windows(self):
-        with mock.patch.object(host, "windows_uses_dark", return_value=True) as dark:
+        with mock.patch.object(host, "system_uses_dark", return_value=True) as dark:
             self.win.set_look(style="solid", color_mode="system")
             self.assertTrue(theme.manager.dark)
             dark.return_value = False
@@ -247,7 +247,7 @@ class TestSwitching(unittest.TestCase):
         from app.services import scheduler
         s = {**scheduler.new_schedule(profile="Look"), "name": "Nightly", "enabled": True}
         with mock.patch.object(self.ctx.store, "schedules", return_value=[s, {**s, "id": "x", "name": "Paused", "enabled": False}]), \
-                mock.patch.object(scheduler, "windows_tasks", return_value={}), mock.patch.object(self.win, "notify") as n:
+                mock.patch.object(scheduler, "os_tasks", return_value={}), mock.patch.object(self.win, "notify") as n:
             self.win.check_schedules()
             self.spin(5, lambda: n.called)
         self.assertIn("Nightly", n.call_args[0][0])

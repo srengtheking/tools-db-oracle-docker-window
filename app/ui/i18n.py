@@ -1,5 +1,7 @@
 """English source text -> Khmer. Anything without a translation stays in English."""
 
+from app.system import words
+
 LANG = "en"
 KM = {
     "Overview": "ទិដ្ឋភាពទូទៅ", "Dashboard": "ផ្ទាំងគ្រប់គ្រង", "Docker Management": "ការគ្រប់គ្រង Docker", "Containers": "កុងតឺន័រ",
@@ -379,6 +381,51 @@ KM = {
     "Short animations for the sidebar and messages": 'ចលនាខ្លីៗសម្រាប់របារចំហៀង និងសារ',
     "Khmer text always uses the Khmer fonts of Windows, also when another font is chosen.": 'អត្ថបទខ្មែរតែងតែប្រើពុម្ពអក្សរខ្មែររបស់ Windows ទោះបីជ្រើសពុម្ពអក្សរផ្សេងក៏ដោយ។',
     "Keyboard shortcuts": 'គ្រាប់ចុចផ្លូវកាត់',
+    "User Guide": "ការណែនាំ",
+    "Help and Support": "ជំនួយ និងការគាំទ្រ",
+    "Getting Started": "ចាប់ផ្តើម",
+    "Troubleshooting": "ដោះស្រាយបញ្ហា",
+    "Keyboard Shortcuts": "គ្រាប់ចុចផ្លូវកាត់",
+    "Works without an internet connection": "ដំណើរការដោយគ្មានអ៊ីនធឺណិត",
+    "Open this feature": "បើកមុខងារនេះ",
+    "Bookmark": "ចំណាំ",
+    "Remove bookmark": "ដកចំណាំ",
+    "Bookmarks": "ចំណាំ",
+    "Recently viewed": "បានមើលថ្មីៗ",
+    "Search, or an error such as ORA-01017": "ស្វែងរក ឬកំហុសដូចជា ORA-01017",
+    "All systems": "ប្រព័ន្ធទាំងអស់",
+    "Show the instructions for this system": "បង្ហាញការណែនាំសម្រាប់ប្រព័ន្ធនេះ",
+    "On this page": "ក្នុងទំព័រនេះ",
+    "Related guides": "ការណែនាំពាក់ព័ន្ធ",
+    "This topic is not translated yet.": "ប្រធានបទនេះមិនទាន់បានបកប្រែនៅឡើយទេ។",
+    "Copied.": "បានចម្លង។",
+    "Nothing was found. Try one word, or the number of the error.": "រកមិនឃើញអ្វីទេ។ សាកពាក្យមួយ ឬលេខកំហុស។",
+    "Guide for this page (F1)": "ការណែនាំសម្រាប់ទំព័រនេះ (F1)",
+    "Skip, open the dashboard": "រំលង បើកផ្ទាំងគ្រប់គ្រង",
+    "What do you want to do?": "តើអ្នកចង់ធ្វើអ្វី?",
+    "Create a new Oracle container": "បង្កើតកុងតឺន័រ Oracle ថ្មី",
+    "A database in Docker on this computer": "មូលដ្ឋានទិន្នន័យក្នុង Docker លើកុំព្យូទ័រនេះ",
+    "Connect to an existing database": "ភ្ជាប់ទៅមូលដ្ឋានទិន្នន័យដែលមានស្រាប់",
+    "On this computer or on a server": "លើកុំព្យូទ័រនេះ ឬលើម៉ាស៊ីនមេ",
+    "Explore the program": "ស្វែងយល់កម្មវិធី",
+    "Look around. Nothing is changed": "មើលជុំវិញ។ គ្មានអ្វីផ្លាស់ប្តូរទេ",
+    "Read the User Guide": "អានការណែនាំ",
+    "Step by step, also without internet": "មួយជំហានម្តងៗ ទោះគ្មានអ៊ីនធឺណិត",
+    "Checklist": "បញ្ជីពិនិត្យ",
+    "Only what was really checked is marked as done.": "មានតែអ្វីដែលបានពិនិត្យពិតប្រាកដទេ ដែលត្រូវបានសម្គាល់ថារួចរាល់។",
+    "Docker is running": "Docker កំពុងដំណើរការ",
+    "An Oracle image is on this computer": "មានរូបភាព Oracle លើកុំព្យូទ័រនេះ",
+    "An Oracle container exists": "មានកុងតឺន័រ Oracle",
+    "Login to the active database works": "ការចូលទៅមូលដ្ឋានទិន្នន័យដំណើរការ",
+    "A query was run in the SQL Workspace": "បានដំណើរការសំណួរក្នុង SQL Workspace",
+    "The guide about backups was opened": "បានបើកការណែនាំអំពីការបម្រុងទុក",
+    "Read it": "អាន",
+    "Learned about backups": "បានរៀនអំពីការបម្រុងទុក",
+    "You find this page again under Help and Support.": "អ្នករកទំព័រនេះឃើញម្តងទៀតក្រោម ជំនួយ និងការគាំទ្រ។",
+    "None was found": "រកមិនឃើញ",
+    "Docker must run first": "Docker ត្រូវដំណើរការជាមុន",
+    "Not needed for a database on a server": "មិនត្រូវការសម្រាប់មូលដ្ឋានទិន្នន័យលើម៉ាស៊ីនមេ",
+    "Copy": "ចម្លង",
 }
 
 
@@ -388,16 +435,17 @@ def set_language(code: str):
 
 
 def t(text: str) -> str:
-    return KM.get(text, text) if LANG == "km" else text
+    """In the chosen language, with the names this system uses."""
+    return words(KM.get(text, text) if LANG == "km" else text)
 
 
 def switch(code: str, widgets) -> None:
     """Change the language of widgets that already exist. Only texts from the table above change; what the user typed never does."""
     from PySide6.QtWidgets import QAbstractButton, QGroupBox, QLabel, QLineEdit, QPlainTextEdit, QTableWidget, QTabWidget
-    back = {}
+    back = {words(en): en for en in KM if words(en) != en}      # macOS: 'Mac folder' was 'Windows folder'
     if LANG == "km":
         for en, km in KM.items():
-            back.setdefault(km, en)
+            back.setdefault(km, en), back.setdefault(words(km), en)
     set_language(code)
 
     def swap(w, key, get, put):
@@ -408,7 +456,7 @@ def switch(code: str, widgets) -> None:
         if seen is None:
             seen = w._english = {}
         en = seen.get(key)
-        if en is None or now not in (en, KM.get(en)):
+        if en is None or now not in (en, KM.get(en), words(en), words(KM.get(en, ""))):
             en = back.get(now, now)
         if en in KM:
             seen[key] = en

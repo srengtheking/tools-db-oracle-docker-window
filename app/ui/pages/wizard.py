@@ -9,6 +9,7 @@ from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QPlainTextEdit,
                                QRadioButton, QSpinBox, QStackedWidget, QVBoxLayout, QWidget)
 
+from app import system
 from app.security.validate import generate_password, image_ref
 from app.services import container_spec as cs
 from app.services.container_spec import GB, PROFILES, ContainerSpec
@@ -115,7 +116,7 @@ class WizardPage(Page):
         p.add(flow(button("Generate a strong password", self._generate), button("Copy password", lambda: QApplication.clipboard().setText(self.password.text()))))
         box.addWidget(p)
         s = Card("Port and storage")
-        self.q_port, self.q_volume, self.q_dump = QSpinBox(), QLineEdit(), PathEdit(placeholder="C:\\Oracle12cData\\dpdump")
+        self.q_port, self.q_volume, self.q_dump = QSpinBox(), QLineEdit(), PathEdit(placeholder=system.current.dump_folder("oracle12c"))
         self.q_port.setRange(1, 65535)
         self.q_note = label("", "muted")
         s.add(form(("Database port on Windows", self.q_port), ("", self.q_note), ("Docker volume for the database", self.q_volume), ("Windows folder for dump files", self.q_dump)))
@@ -219,6 +220,10 @@ class WizardPage(Page):
         self.version = combo(["12c", "19c", "11g", "18c", "21c", "23ai"])
         d.add(form(("Image", self.image), ("Image type", self.kind), ("Oracle version", self.version)))
         self.fact_text = d.add(label("", "muted", True))
+        self.emulate = QCheckBox("Run with emulation (slow, not reliable for Oracle)")
+        self.emulate_note = label("", "warning", True)
+        self.emulate.hide(), self.emulate_note.hide()       # only for an image that is made for another processor
+        d.add(self.emulate), d.add(self.emulate_note)
         v.addWidget(d)
 
     def _database(self, v):
@@ -282,7 +287,7 @@ class WizardPage(Page):
         c = Card("Database files")
         self.use_volume, self.use_folder = QRadioButton("Docker volume (recommended: fast and reliable)"), QRadioButton("Windows folder")
         self.use_volume.setChecked(True)
-        self.volume, self.data_folder, self.data_path = QLineEdit(), PathEdit(placeholder="C:\\Oracle12cData\\oradata"), QLineEdit("/opt/oracle/oradata")
+        self.volume, self.data_folder, self.data_path = QLineEdit(), PathEdit(placeholder=system.current.example("OracleData", "oracle12c", "oradata")), QLineEdit("/opt/oracle/oradata")
         self.data_folder.setEnabled(False)
         self.use_folder.toggled.connect(lambda on: (self.data_folder.setEnabled(on), self.volume.setEnabled(not on), bad.setVisible(on)))
         c.add(self.use_volume), c.add(form(("Volume name", self.volume)))
@@ -293,14 +298,14 @@ class WizardPage(Page):
         c.add(bad), c.add(form(("Path in the container", self.data_path)))
         iv.addWidget(c)
         d = Card("Dump files (backup and restore)")
-        self.dump_folder, self.dump_path = PathEdit(placeholder="C:\\Oracle12cData\\dpdump"), QLineEdit("/opt/oracle/dpdump")
+        self.dump_folder, self.dump_path = PathEdit(placeholder=system.current.dump_folder("oracle12c")), QLineEdit("/opt/oracle/dpdump")
         self.disk = label("", "muted")
         self.dump_folder.changed.connect(self._disk)
         d.add(form(("Windows folder", self.dump_folder), ("Path in the container", self.dump_path))), d.add(self.disk)
         d.add(label("The folder is created if it does not exist. Several databases should not share one dump folder.", "muted", True))
         self.mounts = QPlainTextEdit()
         self.mounts.setMaximumHeight(70)
-        self.mounts.setPlaceholderText("One per line: C:\\Scripts => /opt/oracle/scripts/startup    (add  ,ro  for read-only)")
+        self.mounts.setPlaceholderText(f"One per line: {system.current.example('Scripts')} => /opt/oracle/scripts/startup    (add  ,ro  for read-only)")
         d.add(form(("More mappings", self.mounts)))
         iv.addWidget(d)
         iv.addStretch(1)
@@ -346,7 +351,7 @@ class WizardPage(Page):
         self.preview = LogView()
         c.add(self.preview)
         c.add(row(button("Copy command", lambda: (QApplication.clipboard().setText(self.preview.toPlainText()), toast(self, "Copied."))),
-                  button("Export PowerShell script…", lambda: self._export("ps1")), button("Export Docker Compose…", lambda: self._export("yml")),
+                  button("Export PowerShell script…" if system.current.shell == "powershell" else "Export shell script…", lambda: self._export("sh" if system.current.shell == "bash" else "ps1")), button("Export Docker Compose…", lambda: self._export("yml")),
                   button("Save template…", self._save)))
         v.addWidget(c, 1)
 
@@ -437,6 +442,7 @@ class WizardPage(Page):
             if self.image.text().strip() != f.ref:
                 return
             self.facts = f
+            self._architecture(f.architecture)
             self.kind.setCurrentIndex(self.kind.findData(f.profile))
             if f.version:
                 self.version.setCurrentText(f.version)
@@ -450,6 +456,16 @@ class WizardPage(Page):
             self.q_facts.setText(t("This image could not be read."))
             self.fact_text.setText("This image is not on this computer. Import or pull it first." if "No such image" in str(e) or "not found" in str(e).lower() else str(e))
         self.run(lambda: cs.probe_image(self.ctx.docker, image_ref(ref)), show, fail)
+
+    def _architecture(self, image):
+        docker = self.info.get("arch", "")
+        other = bool(image and docker and image != docker)
+        self.emulate.setVisible(other), self.emulate_note.setVisible(other)
+        if not other:
+            self.emulate.setChecked(False)
+        else:
+            self.emulate_note.setText(f"This image is made for {cs.ARCH_NAMES.get(image, image)}, but Docker on this computer runs on {cs.ARCH_NAMES.get(docker, docker)}. Oracle can fail to start or crash "
+                                      "with emulation. A better way is an image for this processor, or a connection to a database on another computer.")
 
     def _profile_changed(self):
         p, f = PROFILES[self.kind.currentData()], self.facts
@@ -476,7 +492,7 @@ class WizardPage(Page):
         if not self.volume.text() or self.volume.text().endswith("-data"):
             self.volume.setText(self.name.text() + "-data")
         if not self.dump_folder.text():
-            self.dump_folder.setText(f"C:\\OracleData\\{self.name.text()}\\dpdump")
+            self.dump_folder.setText(system.current.dump_folder(self.name.text()))
         self.env_note.setText(f"Read by this image: {', '.join(f.variables)}" if f and f.verified else "The variables of this image are not known.")
 
     def _generate(self):
@@ -504,7 +520,7 @@ class WizardPage(Page):
     def _disk(self, text):
         import shutil
         try:
-            self.disk.setText(f"{format_bytes(shutil.disk_usage(Path(text).anchor).free)} free on {Path(text).anchor}" if Path(text).is_absolute() else "")
+            self.disk.setText(f"{format_bytes(shutil.disk_usage(system.current.disk_of(Path(text))).free)} free on {system.current.disk_of(Path(text))}" if Path(text).is_absolute() else "")
         except OSError:
             self.disk.setText("This drive is not available.")
 
@@ -527,7 +543,7 @@ class WizardPage(Page):
         try:
             ports = [(int(a), int(b)) for a, b in parse_pairs(self.extra_ports.toPlainText(), ":")]
         except ValueError:
-            raise ValueError("More ports: use one 'Windows port:container port' per line.")
+            raise ValueError(system.words("More ports: use one 'Windows port:container port' per line."))
         env = dict(parse_pairs(self.env.toPlainText(), "="))
         for k in env:
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k):
@@ -542,7 +558,8 @@ class WizardPage(Page):
             data_folder=self.data_folder.text(), data_path=self.data_path.text().strip(), dump_folder=self.dump_folder.text(), dump_path=self.dump_path.text().strip(),
             extra_mounts=mounts, reuse_database=self.reuse.isChecked(), memory=int(self.mem.value() * GB), cpus=self.cpus.value(), shm=int(self.shm.value() * GB),
             restart=self.restart.currentData(), network=self.network.currentData() or "", env=env, labels=dict(parse_pairs(self.labels.toPlainText(), "=")),
-            health_interval=self.health.value(), arguments=self.args.text().split())
+            health_interval=self.health.value(), arguments=self.args.text().split(),
+            emulate=self.facts.architecture if self.facts and self.emulate.isChecked() else "")
 
     def _apply(self, s: ContainerSpec):
         self.image.setText(s.image), self.kind.setCurrentIndex(max(0, self.kind.findData(s.profile))), self.name.setText(s.name)
@@ -585,9 +602,9 @@ class WizardPage(Page):
     def _export(self, kind):
         def go():
             s = self.spec()
-            p = QFileDialog.getSaveFileName(self, "Export", f"{s.name}.{kind}", "PowerShell (*.ps1)" if kind == "ps1" else "Docker Compose (*.yml)")[0]
+            p = QFileDialog.getSaveFileName(self, "Export", f"{s.name}.{kind}", {"ps1": "PowerShell (*.ps1)", "sh": "Shell script (*.sh)"}.get(kind, "Docker Compose (*.yml)"))[0]
             if p:   # PowerShell 5 needs the BOM to read Khmer folder names
-                Path(p).write_text(cs.powershell_script(s) if kind == "ps1" else cs.compose_yaml(s), encoding="utf-8-sig" if kind == "ps1" else "utf-8")
+                Path(p).write_text(cs.compose_yaml(s) if kind == "yml" else cs.shell_script(s), encoding="utf-8-sig" if kind == "ps1" else "utf-8")
                 toast(self, f"Saved {p}", "success")
         self.guard(go)
 
@@ -729,7 +746,7 @@ class WizardPage(Page):
             self.win.reload_profiles()
             toast(self, f"The database is ready. Connection '{saved}' was saved and is active.", "success")
         elif done.get("pdb"):
-            self.verdict.setText("The database is open, but the login from Windows " + ("failed. Correct the connection, then test again." if job.error else "was not tested, because no password was given."))
+            self.verdict.setText(system.words("The database is open, but the login from Windows ") + ("failed. Correct the connection, then test again." if job.error else "was not tested, because no password was given."))
             tint(self.verdict, "warning")
         elif done.get("created"):
             self.verdict.setText("The container exists, but the database is not ready. Nothing was removed.")

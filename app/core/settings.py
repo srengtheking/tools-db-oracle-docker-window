@@ -16,6 +16,8 @@ DEFAULTS: Dict[str, Any] = {
     "dump_folders": [],
     "remote_backup_folder": "",
     "page_size": 200,
+    "guide": None,          # bookmarks and what was read last
+    "onboarding": None,     # None = the program was never started
 }
 
 # heavy = heavy jobs allowed at once, refresh = seconds between monitor refreshes

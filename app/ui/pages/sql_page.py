@@ -314,6 +314,9 @@ class SqlTab(QWidget):
 
     def _show(self, results):
         self.busy, shown = False, None
+        first = self.ctx.settings["onboarding"] or {}
+        if not first.get("query") and any(r and r["kind"] == "query" for _, r, err in results if not err):
+            self.ctx.settings.set("onboarding", {**first, "query": True})     # for the checklist of Getting Started
         for s, r, err in results:
             head = " ".join(ora.safe_sql(s).split())[:90]
             if err:

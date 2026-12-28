@@ -20,6 +20,7 @@ from app.oracle_manager import OracleManager
 from app.backup_manager import BackupManager
 from app.restore_manager import RestoreManager
 from app.logger import logger
+from app import system
 from app.utils import mask_password, sanitize_windows_path, format_bytes, get_base_dir, get_resource_dir
 
 
@@ -939,7 +940,7 @@ class OracleDBToolGUI:
     def _open_log_folder(self):
         log_dir = logger.get_log_dir()
         log_dir.mkdir(parents=True, exist_ok=True)
-        os.startfile(str(log_dir))
+        system.current.open_path(str(log_dir))
 
     def _filter_logs(self):
         query = self.log_filter_var.get().strip().lower()
@@ -1139,7 +1140,7 @@ class OracleDBToolGUI:
         if clean_path:
             p = Path(clean_path)
             p.mkdir(parents=True, exist_ok=True)
-            os.startfile(str(p))
+            system.current.open_path(str(p))
         else:
             messagebox.showwarning("Folder", "Windows dump folder path is empty.", parent=self.root)
 

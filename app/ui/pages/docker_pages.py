@@ -2,23 +2,24 @@
 
 import json
 import os
-import subprocess
+import shutil
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QMenu, QWidget
 
+from app import system
 from app.core.jobs import JobFailed
 from app.security.validate import container_name, image_ref
-from app.services.container_spec import GB, ContainerSpec, compose_yaml, is_secret
+from app.services.container_spec import ARCH_NAMES, GB, ContainerSpec, compose_yaml, is_secret
 from app.services.docker_service import local_time, DockerError, summary
 from app.ui.theme import dress, tint
 from app.ui.widgets import (Card, DataTable, Dialog, JobPanel, LineChart, Section, LogView, Page, ask_text, button, combo, confirm, confirm_typed,
                             form, label, open_folder, row, show_error, show_info, text_dialog, toast)
 from app.utils import format_bytes
 
-STORAGE_TEXT = {"container": "Inside the container!", "volume": "Docker volume", "folder": "Windows folder", "": ""}
+STORAGE_TEXT = {"container": "Inside the container!", "volume": "Docker volume", "folder": system.words("Windows folder"), "": ""}
 
 
 def spec_from_container(c: dict) -> ContainerSpec:
@@ -39,8 +40,8 @@ def spec_from_container(c: dict) -> ContainerSpec:
 
 
 def windows_folders(c: dict) -> list:
-    """Windows folders that are mapped into the container."""
-    return [x["source"] for x in c.get("mounts") or () if x["type"] == "bind" and x["source"][1:2] == ":"]
+    """Folders of this computer that are mapped into the container."""
+    return [x["source"] for x in c.get("mounts") or () if x["type"] == "bind" and system.current.is_folder(x["source"])]
 
 
 class ContainersPage(Page):
@@ -182,8 +183,7 @@ class ContainersPage(Page):
             LogWindow(self, c["name"])
 
     def _console(self, name, *command):
-        subprocess.Popen(["cmd.exe", "/k", self.ctx.docker.docker_path, "exec", "-it", container_name(name), *command],
-                         creationflags=subprocess.CREATE_NEW_CONSOLE)
+        system.current.console([shutil.which(self.ctx.docker.docker_path) or self.ctx.docker.docker_path, "exec", "-it", container_name(name), *command])
 
     def terminal(self):
         c = self.need(self.table, "a container")
@@ -251,7 +251,7 @@ class ContainersPage(Page):
 
     def _recreate_plan(self, c):
         safe = {"volume": "The database is on a Docker volume. A new container can reuse it.",
-                "folder": "The database is in a Windows folder. A new container can reuse it.",
+                "folder": system.words("The database is in a Windows folder. A new container can reuse it."),
                 "container": "The database is INSIDE this container. A new container cannot see it: you must back up and restore."}.get(c["storage"], "")
         steps = ("1. Make a full backup now.\n2. Stop the old container. Keep it.\n3. Create a new container in the wizard with another name"
                  + (" and a new, empty volume.\n4. Restore the backup into the new database."
@@ -490,9 +490,10 @@ class EnginePage(Page):
         self.help = h = Section("If Docker does not answer", "What to try")
         h.add(label("1. Open Docker Desktop and wait for 'Engine running'. The first start can take a few minutes.\n"
                     "2. If it stays on 'Starting', quit Docker Desktop from the tray icon and open it again.\n"
-                    "3. Check WSL2: run  wsl --status  in PowerShell. Docker Desktop needs WSL2 or Hyper-V.\n"
-                    "4. Use Linux containers. Oracle images do not run as Windows containers.\n"
-                    "5. Memory and CPU limits are in Docker Desktop > Settings > Resources, or in the .wslconfig file for WSL2.\n\n"
+                    + ("3. Check WSL2: run  wsl --status  in PowerShell. Docker Desktop needs WSL2 or Hyper-V.\n" if system.current.guide_os == "windows" else
+                     "3. Check that you installed Docker Desktop for the processor of this Mac: Apple silicon or Intel chip.\n")
+                    + "4. Use Linux containers. Oracle images do not run as Windows containers.\n"
+                    "5. Memory and CPU limits are in Docker Desktop > Settings > Resources, or in the .wslconfig file for WSL2 on Windows.\n\n"
                     "This application never changes Docker Desktop or WSL2 settings.", "", True))
         self.add(h)
         self.body.addStretch(1)
@@ -523,7 +524,9 @@ class EnginePage(Page):
                 lines += [("Version", i["version"]), ("Context", i["context"]), ("System", i["os"]), ("Containers", f"{i['os_type']} containers"),
                           ("WSL2 kernel", "Yes" if i["wsl2"] else f"No ({i['kernel']})"), ("CPUs", i["cpus"]), ("Memory", format_bytes(i["memory"])),
                           ("Disk use", "\n" + self.ctx.docker.call(["system", "df"], 60))]
-            lines.append(("WSL distributions", "\n" + self.ctx.docker.wsl_status()))
+            lines.append(("Processor", f"Docker {ARCH_NAMES.get(i.get('arch'), i.get('arch') or '?')}, this computer {ARCH_NAMES.get(system.current.machine(), system.current.machine())}"))
+            if self.ctx.docker.wsl_status():
+                lines.append(("WSL distributions", "\n" + self.ctx.docker.wsl_status()))
             return i, "\n".join(f"{k + ':':<20}{v}" for k, v in lines)
         self.run(work, self._show)
 

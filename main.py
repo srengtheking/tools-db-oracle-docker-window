@@ -3,11 +3,10 @@ Entry point of TUFU DB Tools.
 
     main.py                      the application
     main.py --classic            the original Tkinter interface (source only)
-    main.py --run-schedule ID    one scheduled backup without a window (Windows Task Scheduler)
+    main.py --run-schedule ID    one scheduled backup without a window (Windows Task Scheduler, launchd)
     main.py --self-test FILE     start hidden, open every page, write the result to FILE (build check)
 """
 
-import ctypes
 import os
 import sys
 import traceback
@@ -17,6 +16,7 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+from app import system
 from app.logger import logger
 from app.utils import get_resource_dir
 
@@ -24,6 +24,7 @@ from app.utils import get_resource_dir
 def set_windows_dpi_awareness():
     """Enable high-DPI awareness on Windows 10/11 to avoid blurry fonts."""
     if os.name == "nt":
+        import ctypes
         try:
             # Per-monitor DPI awareness v2 (Windows 10 1703+)
             ctypes.windll.shcore.SetProcessDpiAwareness(2)
@@ -91,6 +92,9 @@ def run_schedule(schedule_id: str) -> int:
     if s and not s["enabled"]:
         logger.info(f"The schedule '{s['name']}' is turned off: nothing was backed up.")
         return 0
+    if s and system.current.tasks and not scheduler.due(s):
+        logger.info(f"The schedule '{s['name']}' is not planned for today.")
+        return 0
     job = ctx.jobs.submit(f"Scheduled backup: {s['name'] if s else schedule_id}", "scheduled backup",
                           lambda j: scheduler.run(j, ctx, schedule_id), meta={"profile": s["profile"] if s else ""})
     while job.ended is None or job.active:
@@ -121,24 +125,16 @@ def _test_looks(window, app) -> list:
 
 
 def release_schedules() -> int:
-    """For the uninstaller: remove the Windows tasks that start this copy. The schedules stay and can be repaired later."""
+    """For the uninstaller: remove the tasks of the system that start this copy. The schedules stay and can be repaired later."""
     from app.services import scheduler
     try:
-        for sid, task in scheduler.windows_tasks().items():
+        for sid, task in scheduler.os_tasks().items():
             if os.path.normcase(os.path.expandvars((task.get("program") or "").strip('"'))) == os.path.normcase(sys.executable):
                 scheduler.unregister(sid)
     except OSError as e:
         logger.warning(str(e))
         return 1
     return 0
-
-
-def mark_running():
-    """The installers look for this name, so they never replace or close the program during a backup."""
-    try:
-        return ctypes.windll.kernel32.CreateMutexW(None, False, "TUFU-DB-Tools-running")
-    except (AttributeError, OSError):
-        return None
 
 
 def self_test(report: str) -> int:
@@ -197,7 +193,8 @@ def main() -> int:
     if "--release-schedules" in args:
         return release_schedules()
     if "--self-test" not in args:
-        mark_running()
+        system.current.mark_running()
+    system.current.prepare("tufu.dbtools.oracle.v2")
     if "--run-schedule" in args:
         return run_schedule(args[args.index("--run-schedule") + 1])
     if "--self-test" in args:
@@ -210,10 +207,6 @@ def main() -> int:
     from app import APP_NAME, BRAND
     from app.core.context import AppContext
     from app.ui.main_window import MainWindow
-    try:
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("tufu.dbtools.oracle.v2")
-    except (AttributeError, OSError):
-        pass
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(BRAND)
@@ -228,10 +221,11 @@ def main() -> int:
     window = MainWindow(ctx)
     window.show()
     if ctx.config.imported_from:
-        window.notify(f"Your connections were imported from {ctx.config.imported_from}. Passwords are now in Windows Credential Manager. "
+        window.notify(f"Your connections were imported from {ctx.config.imported_from}. Passwords are now in {system.current.vault}. "
                       "The old file was not changed and still contains them: delete it when you no longer need it.", "warning")
     if ctx.interrupted:
         window.notify(f"{ctx.interrupted} job(s) did not finish because the application closed. See Job History.", "warning")
+    window.first_start()
     window.check_schedules()
     code = app.exec()
     # Worker threads may still wait for Docker or Oracle: do not keep the process alive for them

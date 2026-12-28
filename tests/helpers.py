@@ -3,6 +3,7 @@
 import atexit
 import os
 import shutil
+import sys
 import tempfile
 
 ROOT = tempfile.mkdtemp(prefix="tufu-tests-")
@@ -12,6 +13,17 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 atexit.register(shutil.rmtree, ROOT, ignore_errors=True)
 
 from app.services.docker_service import DockerService  # noqa: E402
+
+IGNORES_CASE = os.name == "nt" or sys.platform == "darwin"      # /Data and /data are one folder
+
+
+def make_link(target, link):
+    """A junction on Windows, which needs no special rights, or a symbolic link."""
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        os.symlink(target, link)
 
 
 class FakeDocker(DockerService):

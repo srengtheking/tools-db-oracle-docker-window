@@ -10,6 +10,7 @@ import uuid
 from collections import deque
 from typing import Any, Callable, Dict, List, Optional
 
+from app import system
 from app.core.store import Store
 from app.logger import logger
 
@@ -80,12 +81,10 @@ def _pid_alive(pid: int) -> bool:
     if pid == os.getpid():
         return True
     try:
-        out = subprocess.run(["tasklist", "/FI", f"PID eq {int(pid)}", "/FO", "CSV", "/NH"],
-                             capture_output=True, text=True, timeout=15,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.lower()
+        out = system.current.process_name(pid)
     except (OSError, subprocess.SubprocessError):
         return False
-    return f'"{pid}"' in out and ("python" in out or "tufu" in out)
+    return "python" in out or "tufu" in out
 
 
 class JobManager:

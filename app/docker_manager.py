@@ -7,13 +7,13 @@ import os
 import re
 import json
 import uuid
-import ntpath
 import subprocess
 import threading
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple, Callable
 from app.logger import logger
 from app.security.validate import ident
+from app import system
 from app.utils import mask_password, sanitize_windows_path
 
 
@@ -39,9 +39,7 @@ class DockerManager:
 
     def _get_subprocess_flags(self) -> int:
         """Prevent console window popups on Windows."""
-        if os.name == "nt":
-            return getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
-        return 0
+        return system.current.hidden.get("creationflags", 0)
 
     def run_docker_command(
         self,
@@ -151,21 +149,15 @@ class DockerManager:
     @staticmethod
     def host_source_to_windows(src: str) -> str:
         """
-        Convert a bind-mount Source as Docker reports it into a Windows path, or "" if it
-        is not a Windows host path. Docker Desktop reports sources in several forms:
+        Convert a bind-mount Source as Docker reports it into a path of this computer, or "" if it
+        is not one. Docker Desktop reports sources in several forms:
         'C:\\data', 'C:/data', '/run/desktop/mnt/host/c/data', '/host_mnt/c/data', '/mnt/c/data', '/c/data'.
         """
-        s = (src or "").strip().replace("\\", "/")
-        if re.match(r"^[a-zA-Z]:(/|$)", s):
-            return ntpath.normpath(s)
-        m = re.match(r"^(?:/run/desktop/mnt/host|/host_mnt|/mnt/host|/mnt|/mnt/wsl/docker-desktop-bind-mounts/[^/]+)?/([a-zA-Z])(/.*)?$", s)
-        if m:
-            return ntpath.normpath(f"{m.group(1).upper()}:{m.group(2) or '/'}")
-        return ""
+        return system.current.local_folder(src)
 
     @staticmethod
     def _win_key(path: str) -> str:
-        return ntpath.normcase(ntpath.normpath(path)).rstrip("\\")
+        return system.current.key(path)
 
     def resolve_dump_mount(
         self,
@@ -195,7 +187,7 @@ class DockerManager:
             return False, {}, (
                 f"Container '{container_name}' has no folder mapped from Windows.\n"
                 f"Recreate it with a bind mount, for example:\n"
-                f'  docker run ... -v "C:\\OracleDump:/opt/oracle/dpdump" ...'
+                f'  docker run ... -v "{system.current.example("OracleDump")}:/opt/oracle/dpdump" ...'
             )
 
         win_clean = sanitize_windows_path(windows_path) if windows_path.strip() else ""
@@ -206,11 +198,12 @@ class DockerManager:
             best_len = -1
             for win_src, dst, m in binds:
                 src_key = self._win_key(win_src)
-                if key == src_key or key.startswith(src_key + "\\"):
+                if system.current.inside(key, src_key):
                     if len(src_key) > best_len:
                         best_len = len(src_key)
                         chosen = (win_src, dst, m)
-                        rel = win_clean[len(ntpath.normpath(win_src).rstrip("\\")):].strip("\\/")
+                        deeper = [x for x in key[len(src_key):].split(system.current.sep) if x]
+                        rel = "/".join(re.split(r"[\\/]", win_clean.rstrip("\\/"))[-len(deeper):]) if deeper else ""
             if not chosen:
                 mapped = "\n".join(f"  {w}  ->  {d}" for w, d, _ in binds)
                 return False, {}, (
@@ -231,10 +224,10 @@ class DockerManager:
                     f"Container '{container_name}' has several folders mapped from Windows:\n{mapped}\n\n"
                     f"Set the Windows Dump Folder in the profile to the one to use."
                 )
-            win_clean = ntpath.normpath(chosen[0])
+            win_clean = system.current.normal(chosen[0])
 
         win_src, dst, _ = chosen
-        ctr_path = dst if not rel else f"{dst.rstrip('/')}/{rel.replace(chr(92), '/')}"
+        ctr_path = dst if not rel else f"{dst.rstrip('/')}/{rel}"
         info = {
             "windows_path": win_clean,
             "container_path": ctr_path,

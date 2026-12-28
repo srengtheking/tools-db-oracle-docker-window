@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QHBoxLayout, QLineEdit, QRadioButton, QSpinBox, QSplitter, QDateEdit, QTimeEdit, QVBoxLayout, QWidget)
 from PySide6.QtCore import QDate, QTime
 
+from app import system
 from app.backup_manager import BackupManager
 from app.core.jobs import JobFailed
 from app.services import dumpfiles, migration, remote_backup, remote_restore, scheduler
@@ -165,7 +166,7 @@ class BackupPage(Page):
             free = f"{format_bytes(shutil.disk_usage(folder).free)} free" if folder else "found automatically from the container"
         except OSError:
             free = "folder not found; it will be detected from the container"
-        self.who.setText(f"{self.ctx.active_name} · container {p.get('container') or 'none'} · service {p.get('service')}\nDestination: {folder or 'Windows dump folder'} ({free})")
+        self.who.setText(f"{self.ctx.active_name} · container {p.get('container') or 'none'} · service {p.get('service')}\nDestination: {folder or system.words('Windows dump folder')} ({free})")
         self.files.set_rows([f for f in dumpfiles.scan({folder: ""}) if f["kind"].startswith("Dump")] if folder else [])
 
     def _list_local(self):
@@ -820,7 +821,7 @@ class SchedulerPage(Page):
         def work():
             rows = []
             try:
-                tasks = scheduler.windows_tasks()
+                tasks = scheduler.os_tasks()
             except OSError:
                 tasks = None
             for s in self.ctx.store.schedules():

@@ -7,6 +7,7 @@ import shutil
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
+from app import system
 from app.services import oracle_service as ora
 from app.services.docker_service import CpuMeter, host_resources
 from app.ui.i18n import t
@@ -240,7 +241,7 @@ class DashboardPage(Page):
     def _advise(self, kind, head, text, action="", fn=None):
         self.next_kind = kind
         self._next_look()
-        self.next_head.setText(t(head)), self.next_text.setText(text)
+        self.next_head.setText(t(head)), self.next_text.setText(system.words(text))
         self.next_button.setText(t(action))
         self.next_button.setVisible(bool(action))
         self.fix = fn
@@ -300,8 +301,8 @@ class DashboardPage(Page):
             m["Memory"].show_(r["ram_percent"], f"{format_bytes(r['ram_free'])} free of {format_bytes(r['ram_total'])}", r["ram_percent"] > 90)
         else:
             m["Memory"].show_(0, "Not measured")
-        folder = self.ctx.profile().get("windows_dump_path") or "C:\\"
-        drive = folder[:3] if folder[1:3] == ":\\" else "C:\\"
+        folder = self.ctx.profile().get("windows_dump_path") or ""
+        drive = str(system.current.disk_of(folder if system.current.is_folder(folder) else system.current.example()))
         try:
             u = shutil.disk_usage(drive)
             m["Disk space"].show_(100 * u.used / u.total, f"{format_bytes(u.free)} free on {drive}", u.free < u.total * 0.1)
