@@ -30,8 +30,8 @@ Version 2.0.0-rc.1, 2026-12-28.
 | Windows Credential Manager | Implemented | Live |
 | Settings of version 1 and of the beta | Implemented | Unit, self-test of the EXE |
 | EXE, portable and folder | Implemented | Built with `build.bat`; portable file and folder version: every page and all styles opened, settings of an older version read, real login to the test database. Idle on the test computer: 90 to 100 MB memory, below 1% of one processor |
-| Setup EXE and MSI | Written | **Never built**: Inno Setup and WiX were not on the test computer |
-| Development signature | Implemented | Portable EXE signed and checked. Changed, unsigned and self-signed-as-production files are refused |
+| Setup EXE and MSI | Implemented | Per user, silent, on Windows 11: install, start, repair (MSI), upgrade, refused downgrade, refusing to install next to each other, uninstall; settings unchanged. Not tested: for all users, clicking through the pages, upgrade from `install.ps1`, removal of Windows tasks at uninstall |
+| Development signature | Implemented | Portable EXE, Setup EXE and MSI signed and checked. Changed, unsigned and self-signed-as-production files are refused |
 | GitHub workflows | Written | Syntax and rules checked by unit tests. **Never run on GitHub** |
 | Khmer interface | Navigation, buttons, fields, columns; long explanations in English | Unit, screen. Needs review by a native speaker |
 
@@ -55,7 +55,7 @@ Version 2.0.0-rc.1, 2026-12-28.
 ## Remaining tasks
 
 1. Repeat the live test with a 19c image (`TUFU_IT_IMAGE`), and migrate 12c to 19c.
-2. Build and test both installers.
+2. Install for all users, and click through both installers once.
 3. Test the parts marked "not tested live".
 4. Review of the Khmer texts by a native speaker.
 5. Create the `release` environment on GitHub and run both workflows once.

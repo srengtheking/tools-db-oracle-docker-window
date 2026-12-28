@@ -51,6 +51,7 @@ Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Exe}"; Comment: "Oracle Manag
 Name: "{autodesktop}\{#Name}"; Filename: "{app}\{#Exe}"; Tasks: desktopicon
 
 [Registry]
+Root: HKA; Subkey: "Software\TUFU-DEV"; Flags: uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\TUFU-DEV\TUFU DB Tools"; ValueType: string; ValueName: "InstallType"; ValueData: "EXE"; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\TUFU-DEV\TUFU DB Tools"; ValueType: string; ValueName: "Version"; ValueData: "{#NumericVersion}"; Flags: uninsdeletevalue
 

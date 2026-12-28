@@ -2,7 +2,7 @@
 
 ## 2.0.0-rc.1 (2026-12-28)
 
-Release candidate. Not yet proven: Oracle 19c, and the installers. See docs/PROJECT_STATUS.md.
+Release candidate. Not yet proven: Oracle 19c. See docs/PROJECT_STATUS.md.
 
 ### Appearance
 - Three styles: **Solid**, **Liquid Glass** and **Classic**, each in dark, light or following Windows. Page *Appearance* with accent colours, font, density, motion and glass settings

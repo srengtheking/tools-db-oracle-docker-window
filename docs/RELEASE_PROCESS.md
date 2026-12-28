@@ -9,7 +9,7 @@
    ```
 
    The files are in `release\v2.0.0`. Nothing is published. Without Inno Setup and WiX add `-SkipInstallers`.
-4. Test the installers on a computer where the program is not installed:
+4. Test the installers on a computer where the program is not installed. Use a normal terminal: programs such as packaged desktop applications give their children a private copy of the registry, and then the two installers do not see each other.
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts\test-release.ps1 -Version "2.0.0" -Install

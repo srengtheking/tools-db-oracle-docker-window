@@ -58,13 +58,27 @@ if ($Install -and -not $SkipInstallers) {
         if ($key | Where-Object { Test-Path $_ }) { throw "$What left its registry key behind." }
         Write-Host "ok   $What installs, starts and removes itself"
     }
-    if ($code = Run-Quiet $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$dir`" /TASKS=`"`"" "Setup EXE") { throw "Setup EXE: exit code $code" }
+    function Assert-Type([string]$Type) {
+        $found = (Get-ItemProperty $key[0] -ErrorAction SilentlyContinue).InstallType
+        if ($found -ne $Type) { throw "The registry says '$found' instead of '$Type'. Run this script from a normal terminal: some programs give their children a private copy of the registry." }
+    }
+    # Names and times only: what is in the settings is nobody's business here
+    function Get-DataState { @(Get-ChildItem -LiteralPath "$env:LOCALAPPDATA\TUFU-DEV" -Recurse -File -ErrorAction SilentlyContinue | Where-Object Extension -ne ".log" | ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" }) -join "`n" }
+    $before = Get-DataState
+    $quiet = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER"
+    $running = New-Object Threading.Mutex $false, "TUFU-DB-Tools-running"
+    try { if (-not (Run-Quiet $setup "$quiet /DIR=`"$dir`"" "Setup EXE")) { throw "The Setup EXE did not stop although the program was running." } } finally { $running.Dispose() }
+    if (Test-Path -LiteralPath $dir) { throw "The Setup EXE copied files although the program was running." }
+    Write-Host "ok   the Setup EXE stops while the program runs"
+    if ($code = Run-Quiet $setup "$quiet /DIR=`"$dir`" /TASKS=`"`"" "Setup EXE") { throw "Setup EXE: exit code $code" }
+    Assert-Type "EXE"
     Test-Program "$dir\TUFU-DB-Tools.exe" "program installed by the Setup EXE"
-    if (-not (Run-Quiet "msiexec.exe" "/i `"$msi`" /qn /norestart INSTALLDIR=`"$dir msi`"" "MSI")) { throw "The MSI was accepted next to the Setup EXE." }
+    if ((Run-Quiet "msiexec.exe" "/i `"$msi`" /qn /norestart INSTALLDIR=`"$dir msi`"" "MSI") -ne 1603) { throw "The MSI was accepted next to the Setup EXE." }
     Write-Host "ok   the MSI refuses to install next to the Setup EXE"
     if ($code = Run-Quiet "$dir\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" "uninstall") { throw "Uninstall: exit code $code" }
     Assert-Gone "Setup EXE"
     if ($code = Run-Quiet "msiexec.exe" "/i `"$msi`" /qn /norestart INSTALLDIR=`"$dir`"" "MSI") { throw "MSI: exit code $code" }
+    Assert-Type "MSI"
     Test-Program "$dir\TUFU-DB-Tools.exe" "program installed by the MSI"
     if (-not (Run-Quiet $setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /DIR=`"$dir exe`"" "Setup EXE")) { throw "The Setup EXE was accepted next to the MSI." }
     Write-Host "ok   the Setup EXE refuses to install next to the MSI"
@@ -74,5 +88,8 @@ if ($Install -and -not $SkipInstallers) {
     Write-Host "ok   MSI repair"
     if ($code = Run-Quiet "msiexec.exe" "/x `"$msi`" /qn /norestart" "MSI uninstall") { throw "MSI uninstall: exit code $code" }
     Assert-Gone "MSI"
+    if ($links | Where-Object { Test-Path -LiteralPath $_ }) { throw "A shortcut was left behind." }
+    if ((Get-DataState) -ne $before) { throw "Settings, schedules or saved data changed during the test." }
+    Write-Host "ok   settings and saved data are unchanged, no shortcuts left"
 }
 Write-Host "The release files passed."
