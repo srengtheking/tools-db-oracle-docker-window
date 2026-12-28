@@ -2,7 +2,7 @@
 
 ## 2.0.0-rc.2 (2026-12-28)
 
-Release candidate. Not yet proven: Oracle 19c, and use on a real Mac. See docs/PROJECT_STATUS.md.
+Release candidate. Not yet proven: Oracle 19c, and daily use on a Mac. See docs/PROJECT_STATUS.md.
 
 ### macOS
 - The same program for Macs with Apple Silicon (macOS 14 or newer) and Intel (macOS 15 or newer), as a DMG

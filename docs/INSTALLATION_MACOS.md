@@ -1,6 +1,6 @@
 # Installation on macOS
 
-> Not tested on a real Mac yet. GitHub can build and start it on both kinds of Mac, but nobody has used it there. See [PROJECT_STATUS](PROJECT_STATUS.md).
+> GitHub builds, tests and starts it on both kinds of Mac, but nobody has used it by hand yet. See [PROJECT_STATUS](PROJECT_STATUS.md).
 
 | Your Mac | File | Needs |
 |---|---|---|

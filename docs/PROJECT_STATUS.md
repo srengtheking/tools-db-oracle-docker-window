@@ -5,8 +5,8 @@ Version 2.0.0-rc.2, 2026-12-28.
 | Platform | State |
 |---|---|
 | Windows 11 x64 | Tested, with Oracle 12.2. Details below |
-| macOS, Apple Silicon | Code, build and tests are written. **Never run on a Mac** |
-| macOS, Intel | Code, build and tests are written. **Never run on a Mac** |
+| macOS 15, Apple Silicon | On GitHub's Macs: all tests, with the real Keychain and launchd; application and DMG built; program started from the DMG and every page opened. **Not used by a person, not with Docker or Oracle** |
+| macOS 15, Intel | The same as Apple Silicon |
 | Oracle 19c | **Never tested** |
 
 For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were skipped), and the live test again: 51 of 51, plus 10 of 10 for a server without Docker.
@@ -37,8 +37,8 @@ For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were s
 | Scheduler: Windows starts the backup at the planned time | Implemented | Live: registered, started by Windows at the planned minute, backup completed. rc.2: started from the packaged program |
 | User Guide, F1, search, bookmarks, first steps | Implemented | Unit, screen (English and Khmer) |
 | Processor of image and computer, emulation only by choice | Implemented | Unit. Emulation itself: **not tested** |
-| macOS: Keychain, launchd, folders, menus | Implemented | Rules checked on Windows and Linux with stand-ins. **Not tested on a Mac** |
-| macOS: application and DMG | Written | The recipe runs with stand-ins. **Never built** |
+| macOS: Keychain, launchd, folders, menus | Implemented | Unit on GitHub's Macs, with the real Keychain and launchd. The visible program, menus and first start: **not tested** |
+| macOS: application and DMG | Implemented | Built on GitHub for both processors; ad-hoc signature and DMG checked, self-test from the mounted DMG. Installing by hand and Gatekeeper: **not tested** |
 | Website | Implemented, not published | Unit; looked at in light, dark, Khmer and phone size |
 | Job history, notifications, logs, diagnostics | Implemented | Unit, screen |
 | Windows Credential Manager | Implemented | Live |
@@ -46,7 +46,7 @@ For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were s
 | EXE, portable and folder | Implemented | rc.2: built with `build.bat`; portable file and folder version: every page and all styles opened, settings of an older version read, real login to the test database. Idle on the test computer: 90 to 100 MB memory, below 1% of one processor |
 | Setup EXE and MSI | Implemented | Per user, silent, on Windows 11: install, start, repair (MSI), upgrade, refused downgrade, refusing to install next to each other, uninstall; settings unchanged. rc.2 also replaced a real installation of rc.1, with both installers. Not tested: for all users, clicking through the pages, upgrade from `install.ps1`, removal of Windows tasks at uninstall |
 | Development signature | Implemented | Portable EXE, Setup EXE and MSI signed and checked. Changed, unsigned and self-signed-as-production files are refused |
-| GitHub: `ci.yml` | Implemented | The version of rc.1 passed on GitHub for Windows. The new macOS and website jobs: **never run** |
+| GitHub: `ci.yml` | Implemented | Passed on GitHub for commit `ad808e0`: Windows x64, macOS Apple Silicon, macOS Intel, website |
 | GitHub: `release.yml`, `pages.yml` | Written | Syntax and rules checked. **Never run** |
 | Khmer interface | Navigation, buttons, fields, columns; long explanations in English | Unit, screen. Needs review by a native speaker |
 
@@ -56,7 +56,7 @@ For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were s
 - Windows 10, computers with 8 GB memory, WSL2-based Docker Desktop.
 - Dumps of several gigabytes and databases with thousands of objects.
 - A signature from a public certificate authority.
-- Everything on macOS. What a person must check there: [ACCEPTANCE.md](ACCEPTANCE.md).
+- macOS in the hands of a person, and with Docker or an Oracle database. What a person must check there: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 ## Known limits
 
@@ -75,6 +75,6 @@ For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were s
 2. Install for all users, and click through both installers once.
 3. Test the parts marked "not tested live".
 4. Review of the Khmer texts by a native speaker.
-5. Run CI on GitHub for macOS, then let the owner of a Mac do the list in [ACCEPTANCE.md](ACCEPTANCE.md).
+5. Let the owner of a Mac do the list in [ACCEPTANCE.md](ACCEPTANCE.md).
 6. Create the `release` environment on GitHub and run the release workflow once.
 7. Publish the website: [WEBSITE.md](WEBSITE.md).

@@ -13,8 +13,8 @@ No Oracle Client, no Python, no cloud, no paid service.
 | | Needs | State |
 |---|---|---|
 | Windows x64 | Windows 10 or 11 | Tested on Windows 11 |
-| Mac with Apple Silicon | macOS 14 or newer | Written. **Not tested on a real Mac yet** |
-| Mac with Intel | macOS 15 or newer | Written. **Not tested on a real Mac yet** |
+| Mac with Apple Silicon | macOS 14 or newer | Built and tested automatically on GitHub's Macs. **Nobody has used it on a Mac yet** |
+| Mac with Intel | macOS 15 or newer | Built and tested automatically on GitHub's Macs. **Nobody has used it on a Mac yet** |
 
 Docker Desktop is only needed for databases on your own computer. Oracle's images for Intel processors are not reliable on Apple Silicon: [read this first](docs/APPLE_SILICON.md).
 

@@ -9,7 +9,7 @@
   ["windows.zip", "Windows, version 1", "windows"]
  ],
  "versions": {
-  "2.0.0-rc.2": {"windows": {"signed": "Self-signed CN=TUFU-DEV, not publicly trusted", "tested": "Windows 11 with Oracle 12.2"}, "macos-arm64": {"signed": "Ad-hoc, not notarized", "tested": "Not tested on a real Mac"}, "macos-intel": {"signed": "Ad-hoc, not notarized", "tested": "Not tested on a real Mac"}},
+  "2.0.0-rc.2": {"windows": {"signed": "Self-signed CN=TUFU-DEV, not publicly trusted", "tested": "Windows 11 with Oracle 12.2"}, "macos-arm64": {"signed": "Ad-hoc, not notarized", "tested": "Not used by a person yet; automatic tests only"}, "macos-intel": {"signed": "Ad-hoc, not notarized", "tested": "Not used by a person yet; automatic tests only"}},
   "1.0.0": {"windows": {"signed": "Not signed", "tested": "In use since version 1"}}
  }
 }
