@@ -9,7 +9,7 @@ Version 2.0.0-rc.3, 2026-12-28.
 | macOS 15, Intel | The same as Apple Silicon |
 | Oracle 19c | **Never tested** |
 
-For rc.3 on Windows: 272 automated tests (2 of them only run on a Mac and were skipped), and the live test again: 51 of 51. New live tests: 9 of 9 for the full backup, all compressions and a 2 GB dump, 7 of 7 between two containers.
+For rc.3 on Windows: 273 automated tests (2 of them only run on a Mac and were skipped), and the live test again: 51 of 51. New live tests: 9 of 9 for the full backup, all compressions and a 2 GB dump, 7 of 7 between two containers.
 
 **How it was tested**: *Unit* = automated test without Docker or Oracle. *Live* = against a real Oracle 12.2.0.1 Standard Edition database, created for the test in Docker Desktop on Windows 11. *Screen* = the page was rendered and looked at. *Not tested* = written, never run for real.
 
