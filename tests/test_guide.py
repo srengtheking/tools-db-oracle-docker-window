@@ -183,7 +183,9 @@ class TestHelp(unittest.TestCase):
         s = self.ctx.settings
         s.data["onboarding"] = None
         self.win.go("dashboard")
-        self.win.first_start()
+        # Other test files use the same folder: their jobs and passwords must not count here
+        with mock.patch.object(self.ctx.store, "jobs", return_value=[]), mock.patch.object(self.ctx.config, "get_all_profiles", return_value={}), mock.patch.object(self.ctx.config, "imported_from", None):
+            self.win.first_start()
         self.assertEqual(self.win.current[0], "start")
         self.win.go("dashboard")
         self.win.first_start()          # the second start
