@@ -1,15 +1,42 @@
 {
- "_": "What was really tested and how each file is signed, by version. Used by the Downloads page. Never write 'tested' for something that was not tested.",
+ "_": "What was really tested, by version and file. Written by a person. How a file is signed is not written here: it comes from release-metadata.json.",
+ "url": "https://tufu-db-tools.vercel.app/",
  "files": [
-  ["Windows-x64-Setup.exe", "Windows, installer", "windows"],
-  ["Windows-x64.msi", "Windows, MSI", "windows"],
-  ["Windows-x64-Portable.exe", "Windows, portable", "windows"],
-  ["macOS-ARM64.dmg", "macOS, Apple Silicon", "macos-arm64"],
-  ["macOS-Intel.dmg", "macOS, Intel", "macos-intel"],
-  ["windows.zip", "Windows, version 1", "windows"]
+  [
+   "Windows-x64-Setup.exe",
+   "Windows, installer"
+  ],
+  [
+   "Windows-x64.msi",
+   "Windows, MSI"
+  ],
+  [
+   "Windows-x64-Portable.exe",
+   "Windows, portable"
+  ],
+  [
+   "macOS-ARM64.dmg",
+   "macOS, Apple Silicon"
+  ],
+  [
+   "macOS-Intel.dmg",
+   "macOS, Intel"
+  ],
+  [
+   "windows.zip",
+   "Windows, version 1"
+  ]
  ],
- "versions": {
-  "2.0.0-rc.2": {"windows": {"signed": "Self-signed CN=TUFU-DEV, not publicly trusted", "tested": "Windows 11 with Oracle 12.2"}, "macos-arm64": {"signed": "Ad-hoc, not notarized", "tested": "Not used by a person yet; automatic tests only"}, "macos-intel": {"signed": "Ad-hoc, not notarized", "tested": "Not used by a person yet; automatic tests only"}},
-  "1.0.0": {"windows": {"signed": "Not signed", "tested": "In use since version 1"}}
+ "tested": {
+  "2.0.0-rc.2": {
+   "Windows-x64-Setup.exe": "Windows 11 with Oracle 12.2",
+   "Windows-x64.msi": "Windows 11 with Oracle 12.2",
+   "Windows-x64-Portable.exe": "Windows 11 with Oracle 12.2",
+   "macOS-ARM64.dmg": "Automatic tests on macOS 15 only. Not used by a person yet",
+   "macOS-Intel.dmg": "Automatic tests on macOS 15 only. Not used by a person yet"
+  },
+  "1.0.0": {
+   "windows.zip": "In use since version 1"
+  }
  }
 }

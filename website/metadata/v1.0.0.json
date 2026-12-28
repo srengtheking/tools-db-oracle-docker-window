@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "note": "Version 1 has no release-metadata.json. The EXE inside the ZIP with this checksum was read with Get-AuthenticodeSignature: NotSigned.",
+  "artifacts": [
+    {
+      "filename": "TUFU-DB-Tools-v1.0.0-windows.zip",
+      "version": "1.0.0",
+      "platform": "Windows",
+      "architecture": "x64",
+      "size": 13333383,
+      "sha256": "c6024ffc0300e05900857c72e94861421fe47c5206df9a326ef407171b7c4c11",
+      "signing": {
+        "mode": "None",
+        "signer": "",
+        "thumbprint": "",
+        "timestamp": false
+      }
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 """The version has one source, and the release files agree with it."""
 
 import helpers  # first: isolates settings and credentials
+import hashlib
 import importlib.util
+import json
 import re
 import struct
 import subprocess
@@ -103,7 +105,7 @@ class TestRelease(unittest.TestCase):
 
     def test_guide_never_asks_to_weaken_the_system(self):
         for f in (ROOT / "guide").rglob("*.md"):
-            text = "\n".join(x for x in f.read_text(encoding="utf-8").splitlines() if "[!WARNING] Do not" not in x)     # a warning may name them
+            text = "\n".join(x for x in f.read_text(encoding="utf-8").splitlines() if not re.search(r"\[!WARNING\] (Do not|\u1780\u17bb\u17c6\u1794\u17d2\u179a\u17be)", x))     # a warning may name them
             self.assertIsNone(re.search(r"(?i)spctl|master-disable|Set-MpPreference|ExecutionPolicy Unrestricted|docker (volume|system) prune", text), f.name)
 
     def test_no_secrets_in_the_repository(self):
@@ -136,10 +138,17 @@ class TestCollect(unittest.TestCase):
         (self.mac / f"{self.name}macOS-ARM64.dmg").write_bytes(b"arm")
         self.tool.write_sums(self.mac)
 
-    def run_tool(self, signing="Development", *more):
-        with mock.patch("sys.argv", ["x", __version__, str(self.folder), "--signing", signing, *more]), mock.patch("builtins.print"):
+    def run_tool(self, signing="Development", *more, really=None):
+        """really: how the files are signed in truth; by default as expected."""
+        def look(path):
+            mode = really or ("Ad-hoc" if path.suffix == ".dmg" else signing)
+            return {"mode": mode, "signer": "CN=TUFU-DEV" if mode == "Development" else "", "thumbprint": "", "timestamp": False}
+        with mock.patch("sys.argv", ["x", __version__, str(self.folder), "--signing", signing, *more]), mock.patch("builtins.print"), mock.patch.object(self.tool, "inspect", side_effect=look) as self.looked:
             self.tool.main()
         return (self.folder / "RELEASE_NOTES.md").read_text(encoding="utf-8")
+
+    def entries(self):
+        return {e["filename"].removeprefix(self.name): e for e in json.loads((self.folder / "release-metadata.json").read_text(encoding="utf-8"))["artifacts"]}
 
     def test_files_of_two_computers(self):
         text = self.run_tool("Development", "--add", str(self.mac))
@@ -147,12 +156,65 @@ class TestCollect(unittest.TestCase):
         for part in ("macOS-ARM64.dmg", "not publicly trusted", "not notarized", "Not in this release: Mac with an Intel processor."):
             self.assertIn(part, text)
         self.assertNotIn("macOS-Intel.dmg", text)
-        self.assertEqual(len(self.tool.sums(self.folder)), 3)
+        self.assertLessEqual({f"{self.name}Windows-x64-Setup.exe", f"{self.name}macOS-ARM64.dmg", "release-metadata.json"}, set(self.tool.sums(self.folder)))
+
+    def test_metadata_of_each_file(self):
+        self.run_tool("Development", "--add", str(self.mac))
+        e = self.entries()
+        self.assertEqual(set(e), {"Windows-x64-Setup.exe", "macOS-ARM64.dmg"})
+        self.assertEqual({k: (x["platform"], x["architecture"], x["signing"]["mode"], x["size"], x["version"]) for k, x in e.items()},
+                         {"Windows-x64-Setup.exe": ("Windows", "x64", "Development", 5, __version__), "macOS-ARM64.dmg": ("macOS", "arm64", "Ad-hoc", 3, __version__)})
+        for name, x in e.items():
+            self.assertEqual(x["sha256"], hashlib.sha256((self.folder / f"{self.name}{name}").read_bytes()).hexdigest())
+            self.assertTrue(x["tested"])
+
+    def test_metadata_from_the_computer_that_could_read_the_signature(self):
+        """The Mac file is not looked at again on Windows: its own entry travels with it, tied to the checksum."""
+        with mock.patch("sys.argv", ["x", __version__, str(self.mac), "--signing", "None"]), mock.patch("builtins.print"), \
+                mock.patch.object(self.tool, "inspect", return_value={"mode": "Ad-hoc", "signer": "", "thumbprint": "", "timestamp": False}):
+            self.tool.main()
+        self.run_tool("Development", "--add", str(self.mac))
+        self.assertEqual([c.args[0].suffix for c in self.looked.call_args_list], [".exe"])
+        self.assertEqual(self.entries()["macOS-ARM64.dmg"]["signing"]["mode"], "Ad-hoc")
+        f = self.mac / "release-metadata.json"
+        for old, new in (('"Ad-hoc"', '"Signed by Apple"'), (f'"version": "{__version__}"', '"version": "9.9.9"'), ('"size": 3', '"size": 4')):
+            good = f.read_text(encoding="utf-8")
+            f.write_text(good.replace(old, new), encoding="utf-8")
+            self.tool.write_sums(self.mac)
+            with self.assertRaisesRegex(SystemExit, "is wrong"):
+                self.tool.check(self.mac, __version__)
+            f.write_text(good, encoding="utf-8")
 
     def test_unsigned_is_said(self):
         text = self.run_tool("None")
         self.assertIn("**The Windows files are not signed.**", text)
         self.assertNotIn("CN=TUFU-DEV", text)
+        self.assertEqual(self.entries()["Windows-x64-Setup.exe"]["signing"]["mode"], "None")
+
+    def test_a_file_that_is_not_signed_as_said_stops_the_release(self):
+        for said, really in (("Development", "None"), ("Production", "Development"), ("None", "Development")):
+            with self.subTest(said=said, really=really), self.assertRaisesRegex(SystemExit, f"signed as '{really}', but '{said}'"):
+                self.run_tool(said, really=really)
+        self.assertFalse((self.folder / "release-metadata.json").exists())
+
+    def test_signature_is_never_guessed(self):
+        own, other = self.tool.release_thumbprint(), "0" * 40
+        found = lambda status, subject="", issuer="", thumb="", stamp=False: {"name": "x", "status": status, "subject": subject, "issuer": issuer, "thumbprint": thumb, "timestamp": stamp}
+        dev = ("CN=TUFU-DEV", "CN=TUFU-DEV")
+        good = {"None": found("NotSigned"), "Development": found("UnknownError", *dev, own), "Production": found("Valid", "CN=Company", "CN=Public CA", other, True)}
+        for mode, f in good.items():
+            self.assertEqual(self.tool.windows_mode(f, own), mode)
+        for f in (found("HashMismatch", *dev, own), found("UnknownError", *dev, other), found("UnknownError"), found("Valid", "CN=Company", "CN=Public CA", other, False), found("NotTrusted", "CN=Company", "CN=Some CA", other, True)):
+            with self.assertRaises(SystemExit):
+                self.tool.windows_mode(f, own)
+
+    @unittest.skipUnless(sys.platform == "win32", "reads a Windows signature")
+    def test_real_unsigned_and_damaged_files(self):
+        with self.assertRaises(SystemExit):                  # five letters are not a program
+            self.tool.inspect(self.folder / f"{self.name}Windows-x64-Setup.exe")
+        plain = self.folder / "plain.ps1"
+        plain.write_text("'hello'", encoding="utf-8")
+        self.assertEqual(self.tool.inspect(plain)["mode"], "None")
 
     def test_changed_foreign_and_double_files_are_refused(self):
         dmg = self.mac / f"{self.name}macOS-ARM64.dmg"

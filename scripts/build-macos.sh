@@ -79,5 +79,7 @@ TUFU_DATA_DIR="$work/data" TUFU_MEMORY_CREDENTIALS=1 "$mount/TUFU DB Tools.app/C
 grep -q '^PASS' "$work/data/report.txt" || { cat "$work/data/report.txt"; exit 1; }
 echo "ok   $(grep -c '^ok ' "$work/data/report.txt") checks inside the program"
 
-(cd "$out" && shasum -a 256 TUFU-DB-Tools-*.dmg > SHA256SUMS.txt)
+hdiutil detach "$mount" -quiet && mount=""
+# Reads the signature from the DMG again and writes release-metadata.json, notes and checksums
+"$python" scripts/collect-release.py "$version" "$out" --signing None
 echo "Done: $dmg ($(du -h "$dmg" | cut -f1 | tr -d ' ')). Ad-hoc signature, not notarized. Nothing was published."

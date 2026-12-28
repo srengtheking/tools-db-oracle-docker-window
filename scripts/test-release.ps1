@@ -14,7 +14,7 @@ $listed = @{}
 foreach ($line in Get-Content -LiteralPath (Join-Path $release "SHA256SUMS.txt")) { $hash, $name = $line -split "  ", 2; $listed[$name] = $hash }
 foreach ($f in Get-ChildItem -LiteralPath $release -File | Where-Object Name -ne "SHA256SUMS.txt") {
     if ($listed[$f.Name] -ne (Get-FileHash -LiteralPath $f.FullName).Hash.ToLower()) { throw "Wrong or missing checksum: $($f.Name)" }
-    if ($f.Extension -in ".pfx", ".p12", ".key", ".pem", ".json", ".dmp") { throw "$($f.Name) must not be in a release." }
+    if ($f.Extension -in ".pfx", ".p12", ".key", ".pem", ".json", ".dmp" -and $f.Name -ne "release-metadata.json") { throw "$($f.Name) must not be in a release." }
 }
 Write-Host "ok   names and checksums ($($listed.Count) files)"
 if ($SigningMode -ne "None") { & "$PSScriptRoot\verify-signature.ps1" -Path $programs -Mode $SigningMode | Format-Table | Out-Host }
