@@ -633,7 +633,8 @@ class RestoreManager:
             return False, "Restore cancelled. Objects imported before the stop remain in the database."
 
         # Check outcome
-        error_lines = re.findall(r"ORA-\d{5}[^\r\n]*", full_output)
+        # ORA-31684 for USER is expected: the target users exist before the import (step above)
+        error_lines = [x for x in re.findall(r"ORA-\d{5}[^\r\n]*", full_output) if not x.startswith("ORA-31684: Object type USER")]
         has_fatal = bool(re.search(r"Job \".*\" stopped due to fatal error", full_output, re.IGNORECASE))
         has_completed = bool(re.search(r"Job \".*\" completed", full_output, re.IGNORECASE))
 

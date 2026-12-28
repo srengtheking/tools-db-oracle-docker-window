@@ -7,7 +7,9 @@ It is not found by 'unittest discover' and never touches containers it did not c
                                               (Docker Desktop may ask to share the folder: choose Yes)
     python tests/integration_live.py run      exercise SQL, backup, restore, migration, scheduler, monitoring
     python tests/integration_live.py remote   only the restore to another server, after 'run'
-    python tests/integration_live.py clean    remove only the test container, its volume and its files
+    python tests/integration_live.py full     a full backup to the end, every compression, a dump of 2 GB there and back
+    python tests/integration_live.py pair     a second database in a second container, and a migration between the two
+    python tests/integration_live.py clean    remove only the test containers, their volumes and their files
 """
 import json
 import os
@@ -26,6 +28,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 NAME, VOLUME = "tufu-it-oracle", "tufu-it-oracle-data"
 IMAGE = os.environ.get("TUFU_IT_IMAGE", "hunsreng/oracle12c:tufu")
+SECOND = NAME + "-2"
 STATE = WORK / "state.json"          # holds the throwaway password of the test database only
 
 
@@ -45,25 +48,25 @@ def wait(job, echo=False):
     return job
 
 
-def create():
+def create(name=NAME, state=STATE, folder="", image=IMAGE):
     from app.security.validate import generate_password
     from app.services.container_spec import GB, ContainerSpec, probe_image, reserved_ports, suggest_port
     from app.services.provision import provision
     WORK.mkdir(parents=True, exist_ok=True)
     ctx = context()
-    assert NAME not in [c["name"] for c in ctx.docker.containers()], "Test container already exists: run 'clean' first."
-    facts = probe_image(ctx.docker, IMAGE)
-    spec = ContainerSpec(image=IMAGE, name=NAME, profile=facts.profile, version=facts.version, password=generate_password(),
-                         host_port=suggest_port(1533, reserved_ports(ctx.docker.containers())), volume=VOLUME,
+    assert name not in [c["name"] for c in ctx.docker.containers()], "Test container already exists: run 'clean' first."
+    facts = probe_image(ctx.docker, image)
+    spec = ContainerSpec(image=image, name=name, profile=facts.profile, version=facts.version, password=generate_password(),
+                         host_port=suggest_port(1533, reserved_ports(ctx.docker.containers())), volume=name + "-data", dump_folder=folder,
                          memory=int(2.5 * GB), cpus=2, restart="no")
     saved = {}
     job = wait(ctx.jobs.submit("create", "container", lambda j: provision(
         j, ctx.docker, spec, facts, lambda p: saved.update(p) or "test")), echo=True)
-    (WORK / "create.log").write_text("\n".join(job.lines), encoding="utf-8")
+    (WORK / f"{name}.log").write_text("\n".join(job.lines), encoding="utf-8")
     assert spec.password not in "\n".join(job.lines), "PASSWORD LEAKED INTO THE JOB LOG"
-    assert spec.password not in json.dumps(ctx.docker.inspect("container", NAME)), "PASSWORD VISIBLE IN DOCKER INSPECT"
+    assert spec.password not in json.dumps(ctx.docker.inspect("container", name)), "PASSWORD VISIBLE IN DOCKER INSPECT"
     if job.state in ("Completed", "Completed with warnings"):
-        STATE.write_text(json.dumps(saved), encoding="utf-8")
+        state.write_text(json.dumps(saved), encoding="utf-8")
         print("connected:", job.result["connected"], job.result.get("info"))
     return job.state
 
@@ -506,17 +509,146 @@ def run():
     return all(results)
 
 
+def checker(results):
+    def check(title, ok, detail=""):
+        results.append(bool(ok))
+        print(time.strftime("%H:%M:%S"), "PASS" if ok else "FAIL", title, "|", str(detail)[:300].replace("\n", " / "), flush=True)
+    return check
+
+
+def full():
+    """The parts that 'run' leaves out because they are slow. Needs the mapped folder of 'attach', and 7 GB of free disk space."""
+    from app.services import migration
+    from app.services import oracle_service as ora
+    ctx, results = context(), []
+    p, check = {**json.loads(STATE.read_text(encoding="utf-8")), "name": "it"}, checker(results)
+    ctx.config.save_profile("it", dict(p))
+    folder = Path(p["windows_dump_path"])
+    new = {"new_user_password": "Full_Pw9xx", "table_exists_action": "SKIP"}
+
+    def save(kind, target="", prefix="ITFULL", **k):
+        lines, start = [], time.time()
+        ok, msg, path = ctx.backup(p).execute_backup(p, lines.append, None, None, kind, target, prefix, profile_name="it", **k)
+        return ok, f"{msg} | {time.time() - start:.0f} s | {path and path.stat().st_size / 1e6:.1f} MB", path, "\n".join(lines)
+
+    def drop(*users):
+        with ora.session(p) as s:
+            for u in users:
+                if s.value("SELECT COUNT(*) FROM dba_users WHERE username=:u", u=u):
+                    s.run(f"DROP USER {u} CASCADE")
+
+    def back(path, source, target):
+        ok, msg = ctx.restore(p).execute_restore(p, path.name, {**new, "mode": "SCHEMA", "schemas": source, "remap_schema_old": source, "remap_schema_new": target}, profile_name="it")
+        return (migration.compare(migration.snapshot(p, source), migration.snapshot(p, target)) if ok else ["restore failed"]), msg
+
+    # a small schema with Khmer text, and one with 2 GB of rows
+    drop("IT_FS", "IT_FC", "IT_HUGE", "IT_HUGE2")
+    with ora.session(p) as s:
+        if s.value("SELECT COUNT(*) FROM dba_tablespaces WHERE tablespace_name='IT_BIGTS'"):
+            s.run("DROP TABLESPACE IT_BIGTS INCLUDING CONTENTS AND DATAFILES")
+    ora.execute_all(p, [ora.sql_create_tablespace("it_bigts", "/opt/oracle/oradata/it_big01.dbf", "200M", "200M", "6G")])
+    for u in ("it_fs", "it_huge"):
+        ora.execute_all(p, ora.sql_create_user(u, "Full_Pw9xx", "it_bigts", "temp", "UNLIMITED", ["CREATE SESSION", "CREATE TABLE"]))
+    ora.execute_all(p, ["CREATE TABLE it_fs.t (id NUMBER PRIMARY KEY, name VARCHAR2(200 CHAR))",
+                        f"BEGIN INSERT INTO it_fs.t SELECT level, '{ora.KHMER_SAMPLE}' || level FROM dual CONNECT BY level <= 20000; COMMIT; END;"])
+    ora.execute_all(p, ["CREATE TABLE it_huge.b (id NUMBER, r RAW(2000)) NOLOGGING",
+                        "BEGIN FOR i IN 1..10000 LOOP INSERT INTO it_huge.b VALUES (i, UTL_RAW.CAST_TO_RAW(DBMS_RANDOM.STRING('P', 2000))); END LOOP; COMMIT; END;",
+                        "BEGIN FOR i IN 1..99 LOOP INSERT /*+ APPEND */ INTO it_huge.b SELECT id + i * 10000, UTL_RAW.CONCAT(UTL_RAW.CAST_FROM_BINARY_INTEGER(i), UTL_RAW.SUBSTR(r, 5)) FROM it_huge.b WHERE id <= 10000; COMMIT; END LOOP; END;"])
+
+    # every compression, each restored under a new name
+    for form, ending in (("GZIP", ".gz"), ("ZIP", ".zip"), ("ORACLE_NATIVE", (".gz", ".DMP")), ("METADATA_ONLY", ".DMP")):
+        ok, msg, path, log = save("SCHEMA", "it_fs", "ITZ" + form[:4], compress_format=form)
+        diff, why = back(path, "IT_FS", "IT_FC") if ok else ([msg], "")
+        check(f"compression {form}: backup and restore", ok and path.name.endswith(ending) and not diff, (msg, diff, why))
+        drop("IT_FC")
+
+    ok, msg, path, log = save("FULL")
+    check("full backup to the end", ok and "successfully completed" in log, (msg, log[-300:]))
+    if ok:
+        good, _, why = ctx.restore(p).validate_dump_file(p, path.name)
+        check("full backup: file is a valid dump", good, why)
+        diff, why = back(path, "IT_FS", "IT_FC")
+        check("one schema out of the full backup", not diff, (diff, why))
+        path.unlink()
+    drop("IT_FC")
+
+    ok, msg, path, log = save("SCHEMA", "it_huge", "ITHUGE", compress=False)
+    check("2 GB: backup", ok and path.stat().st_size > 1.9e9, msg)
+    start = time.time()
+    diff, why = back(path, "IT_HUGE", "IT_HUGE2") if ok else (["no dump"], "")
+    with ora.session(p, 600) as s:
+        total = lambda u: s.value(f"SELECT SUM(ORA_HASH(id || RAWTOHEX(UTL_RAW.SUBSTR(r, 1, 900)))) || '/' || COUNT(*) FROM {u}.b")
+        same = not diff and total("it_huge") == total("it_huge2")
+    check("2 GB: restore, every row is the same", same, (diff, why, f"{time.time() - start:.0f} s"))
+    if path:
+        path.unlink(missing_ok=True)
+    drop("IT_HUGE", "IT_HUGE2", "IT_FS")
+    ora.execute_all(p, ["DROP TABLESPACE IT_BIGTS INCLUDING CONTENTS AND DATAFILES"])
+    print(f"{sum(results)}/{len(results)} passed; left in the folder: {[f.name for f in folder.iterdir() if f.name.startswith(('ITZ', 'ITFULL', 'ITHUGE'))]}")
+    return all(results)
+
+
+def pair():
+    """TUFU_IT_IMAGE2 selects the image of the second database, for example 19c."""
+    from app.services import migration
+    from app.services import oracle_service as ora
+    state, results = WORK / "state2.json", []
+    check = checker(results)
+    if not state.exists():
+        made = create(SECOND, state, "" if os.environ.get("TUFU_IT_NO_FOLDER") else str(WORK / "dump second"), os.environ.get("TUFU_IT_IMAGE2", IMAGE))
+        check("second database created next to the first", made in ("Completed", "Completed with warnings"), made)
+        if not results[-1]:
+            return False
+    ctx = context()
+    for name, file in (("it", STATE), ("second", state)):
+        ctx.config.save_profile(name, json.loads(file.read_text(encoding="utf-8")))
+    a, b = ctx.profile("it"), ctx.profile("second")
+    with ora.session(a) as x, ora.session(b) as y:
+        print("from", ora.database_info(x)["version"], "to", ora.database_info(y)["version"], flush=True)
+        for s, u in ((x, "IT_MOVE"), (y, "IT_MOVE"), (y, "IT_MOVED")):
+            if s.value("SELECT COUNT(*) FROM dba_users WHERE username=:u", u=u):
+                s.run(f"DROP USER {u} CASCADE")
+        if not x.value("SELECT COUNT(*) FROM dba_tablespaces WHERE tablespace_name='IT_ONLY_A'"):
+            x.run(ora.sql_create_tablespace("it_only_a", "/opt/oracle/oradata/it_only_a.dbf", "20M", "10M", "200M"))
+    ora.execute_all(a, ora.sql_create_user("it_move", "Move_Pw1xx", "it_only_a", "temp", "UNLIMITED", ["CREATE SESSION", "CREATE TABLE", "CREATE VIEW", "CREATE SEQUENCE", "CREATE PROCEDURE", "CREATE TRIGGER"]))
+    ora.execute_all(a, ["CREATE TABLE it_move.parent (id NUMBER PRIMARY KEY, name VARCHAR2(200 CHAR), n NVARCHAR2(200), c CLOB, d DATE, x BLOB)",
+                        "CREATE TABLE it_move.child (id NUMBER PRIMARY KEY, p NUMBER REFERENCES it_move.parent(id))",
+                        f"INSERT INTO it_move.parent SELECT level, '{ora.KHMER_SAMPLE}' || level, '{ora.KHMER_SAMPLE}', TO_CLOB('{ora.KHMER_SAMPLE}') || RPAD('x', 3000, 'x'), DATE '2026-01-01' + level, UTL_RAW.CAST_TO_RAW('b' || level) FROM dual CONNECT BY level <= 5000",
+                        "INSERT INTO it_move.child SELECT level, MOD(level, 5000) + 1 FROM dual CONNECT BY level <= 20000",
+                        "CREATE INDEX it_move.i ON it_move.child(p)", "CREATE SEQUENCE it_move.q START WITH 500",
+                        "CREATE VIEW it_move.v AS SELECT p.name, COUNT(*) k FROM parent p JOIN child c ON c.p = p.id GROUP BY p.name",
+                        "CREATE VIEW it_move.w AS SELECT id FROM it_move.parent",       # names its schema: breaks when the schema gets a new name
+                        "CREATE FUNCTION it_move.f RETURN NUMBER IS k NUMBER; BEGIN SELECT COUNT(*) INTO k FROM parent; RETURN k; END;"])
+    for title, mapping, expected in (("same name", {}, []), ("new name", {"IT_MOVE": "IT_MOVED"}, ["1 newly invalid object(s): VIEW W"])):
+        job = wait(ctx.jobs.submit("pair", "migration", lambda j: migration.migrate(j, ctx, "it", "second", ["IT_MOVE"], mapping, "Moved_Pw2xx")))
+        check(f"between two containers, {title}", job.state in ("Completed", "Completed with warnings") and job.result["report"][0]["differences"] == expected
+              and any("correct it there" in x for x in job.lines) == bool(expected), job.error or (job.state, job.result["report"], [x for x in job.lines if "warning]" in x]))
+    sums = ("SELECT COUNT(*) || '/' || SUM(ORA_HASH(name)) || '/' || SUM(ORA_HASH(n)) || '/' || SUM(DBMS_LOB.GETLENGTH(c)) || '/' || SUM(ORA_HASH(TO_CHAR(SUBSTR(c, 1, 200))))"
+            " || '/' || SUM(ORA_HASH(d)) || '/' || SUM(ORA_HASH(UTL_RAW.CAST_TO_VARCHAR2(DBMS_LOB.SUBSTR(x, 100)))) FROM {}.parent")
+    with ora.session(a) as x, ora.session(b) as y:
+        have = [x.value(sums.format("it_move")), y.value(sums.format("it_move")), y.value(sums.format("it_moved"))]
+        check("text, Khmer, CLOB, BLOB and dates are the same", len(set(have)) == 1, have)
+        check("function and view work in the target", y.value("SELECT it_moved.f FROM dual") == 5000 and y.value("SELECT COUNT(*) FROM it_moved.v") == 5000)
+        check("rows arrived", have[0].startswith("5000/"), have[0])
+        check("no DBA role in the target", not y.value("SELECT COUNT(*) FROM dba_role_privs WHERE grantee IN ('IT_MOVE', 'IT_MOVED') AND granted_role = 'DBA'"))
+    with ora.session({**b, "username": "it_moved", "password": "Moved_Pw2xx"}) as y:
+        check("the new password works", y.value("SELECT USER FROM dual") == "IT_MOVED")
+    print(f"{sum(results)}/{len(results)} passed")
+    return all(results)
+
+
 def clean():
     ctx = context()
-    if NAME in [c["name"] for c in ctx.docker.containers()]:
-        ctx.docker.container_action("stop", NAME)
-        ctx.docker.remove_container(NAME)
-    if VOLUME in [v["name"] for v in ctx.docker.volumes()]:
-        ctx.docker.remove_volume(VOLUME)
+    for name in (NAME, SECOND):
+        if name in [c["name"] for c in ctx.docker.containers()]:
+            ctx.docker.container_action("stop", name)
+            ctx.docker.remove_container(name)
+        if name + "-data" in [v["name"] for v in ctx.docker.volumes()]:
+            ctx.docker.remove_volume(name + "-data")
     ctx.store.close()
     shutil.rmtree(WORK, ignore_errors=True)
 
 
 if __name__ == "__main__":
-    out = {"create": create, "attach": attach, "run": run, "remote": remote, "network": network, "schedule": schedule, "clean": clean}[sys.argv[1]]()
+    out = {"create": create, "attach": attach, "run": run, "remote": remote, "network": network, "schedule": schedule, "full": full, "pair": pair, "clean": clean}[sys.argv[1]]()
     sys.exit(0 if out in (True, None, "Completed", "Completed with warnings") else 1)

@@ -178,6 +178,8 @@ def migrate(job: Job, ctx, source_name: str, target_name: str, schemas: List[str
                 + ("everything matches" if not diff else f"{len(diff)} difference(s)"))
         for d in diff:
             job.warn(d)
+        if t != n and any("invalid object" in d for d in diff):
+            job.warn(f"Views and code that name the old schema inside their text ({n}.TABLE) do not work in {t}. Oracle does not change that text: correct it there and compile again.")
     job.status("Migration verified" if not problems else f"Finished with {problems} difference(s)", 100)
     return {"report": report, "checks": pre["checks"], "dump": str(dump)}
 

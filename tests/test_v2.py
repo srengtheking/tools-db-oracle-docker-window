@@ -507,6 +507,22 @@ class TestSqlSafety(unittest.TestCase):
                 self.assertNotIn(word, out)
         self.assertEqual(ora.safe_sql("select replace(a, b) from t"), "select replace(a, b) from t")
 
+    def test_restore_message_counts_only_real_errors(self):
+        """The program creates the target user itself, so Oracle's note about it is no error."""
+        d, o, c = FakeDocker(), mock.MagicMock(), mock.MagicMock()
+        d.check_docker_engine, d.check_container_status = lambda: (True, ""), lambda n: ("running", "")
+        o.test_oracle_connection.return_value, o.ensure_oracle_directory.return_value, o.ensure_user_exists.return_value = (True, {}, ""), (True, ""), (True, "")
+        note = 'ORA-31684: Object type USER:"B" already exists\n'
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "A.DMP").write_bytes(b"x")
+            prof = {"container": "c", "windows_dump_path": folder, "password": "x"}
+            for text, words in ((note, "finished successfully"), (note + 'ORA-39151: Table "B"."T" exists\n', "with 1 error message")):
+                d.resolve_profile_paths = lambda q, strict=False: (True, {**prof, "container_dump_path": "/d"}, "")
+                d.run_datapump = lambda *a, **k: (5, text + 'Job "X" completed with 1 error(s)')
+                ok, msg = RestoreManager(d, o, c).execute_restore(prof, "A.DMP", {"mode": "SCHEMA", "schemas": "A", "remap_schema": "A:B", "dump_schemas": ["A"]}, profile_name="p")
+                self.assertTrue(ok, msg)
+                self.assertIn(words, msg)
+
     def test_services_refuse_a_read_only_connection(self):
         prod = {"name": "P", "environment": "Production", "container": "c"}
         with mock.patch.object(ora, "connect") as c:
