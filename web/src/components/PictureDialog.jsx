@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { usePage } from "../page.js";
+import { usePage } from "../hooks.js";
 
 /** A picture in a window of its own. A click shows it in full size. */
 export default function PictureDialog({ picture, onClose }) {

@@ -1,6 +1,7 @@
-import { usePage } from "../page.js";
+import { Link } from "react-router";
+import { usePage } from "../hooks.js";
 
 export default function Lost() {
   const { text, link } = usePage();
-  return <><h1>{text.lost}</h1><p><a className="button main" href={link("index.html")}>{text.home}</a></p></>;
+  return <><h1>{text.lost}</h1><p><Link className="button main" to={link("")}>{text.home}</Link></p></>;
 }

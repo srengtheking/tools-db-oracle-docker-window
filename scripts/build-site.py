@@ -22,6 +22,7 @@ import re
 import struct
 import sys
 import urllib.request
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -55,26 +56,29 @@ def picture(src, alt):
 
 
 class WebStyle(guide.Style):
-    """base: the address of the top folder, for example "/". folder: "" or "km/"."""
-
-    def __init__(self, lang, base, folder, text):
-        super().__init__(lang)
-        self.base, self.folder, self.text = base, folder, text
+    """Marks the blocks of a text by name. Nodes turns them into data, and web/src/components/Text.jsx has a component for each."""
 
     def link(self, target, text):
         if target.startswith("https://"):
-            return f'<a href="{esc(target)}" rel="noopener">{text}</a>'
-        topic, _, anchor = target.partition("#")
-        return f'<a href="{self.base}{self.folder}docs/{topic}.html{"#" + anchor if anchor else ""}">{text}</a>'
+            return f'<a href="{esc(target)}">{text}</a>'
+        return f'<a to="docs/{esc(target)}">{text}</a>'
 
     def image(self, src, alt):
-        """A link to the picture, so it can be opened without JavaScript too. src/Html.jsx shows it in a window."""
-        p, src = picture(src, alt), f"{self.base}images/{esc(src)}"
-        return (f'<figure><a class="shot" href="{src}" title="{esc(self.text["enlarge"])}"><img src="{src}" alt="{alt}" width="{p["width"]}" height="{p["height"]}" loading="lazy"></a>'
-                f'<figcaption>{alt}</figcaption></figure>')
+        p = picture(src, alt)
+        return f'<picture src="{esc(src)}" alt="{alt}" width="{p["width"]}" height="{p["height"]}"></picture>'
 
     def code(self, language, text):
-        return f'<div class="codebox">{super().code(language, text)}<button class="copy" type="button">{esc(self.text["copy"])}</button></div>'
+        return f"<pre>{self.colour(language, text)}</pre>"
+
+    def note(self, kind, title, inner):
+        return f'<note kind="{kind.lower()}" title="{esc(title)}">{inner}</note>'
+
+    def only(self, system, inner):
+        return f'<only system="{system}">{inner}</only>'
+
+    def table(self, head, rows):
+        line = lambda tag, cells: "<tr>" + "".join(f"<{tag}>{c}</{tag}>" for c in cells) + "</tr>"
+        return f"<table><thead>{line('th', head)}</thead><tbody>{''.join(line('td', x) for x in rows)}</tbody></table>"
 
     def colour(self, language, text):
         words = WORDS.get(language)
@@ -89,6 +93,39 @@ class WebStyle(guide.Style):
         return out + esc(text[at:])
 
 
+class Nodes(HTMLParser):
+    """[text or {type, ..., children}] for React. Anything that is not on the list stops the build."""
+    KNOWN = {"a", "b", "i", "code", "span", "p", "h2", "h3", "h4", "ul", "ol", "li", "table", "thead", "tbody", "tr", "th", "td", "pre", "picture", "note", "only"}
+
+    def __init__(self, text):
+        super().__init__()
+        self.top = []
+        self.open = [("", self.top)]
+        self.feed(text)
+        self.close()
+        if len(self.open) != 1:
+            raise SystemExit(f"Not closed: <{self.open[-1][0]}>")
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in self.KNOWN:
+            raise SystemExit(f"Unknown block: <{tag}>")
+        node = {"type": tag, **{"className" if k == "class" else k: int(v) if k in ("width", "height") else v for k, v in attrs}, "children": []}
+        self.open[-1][1].append(node)
+        self.open.append((tag, node["children"]))
+
+    def handle_endtag(self, tag):
+        if self.open.pop()[0] != tag:
+            raise SystemExit(f"Wrong order: </{tag}>")
+
+    def handle_data(self, data):
+        if data.strip() or self.open[-1][0] not in ("", "note", "only"):         # not the line breaks between blocks
+            self.open[-1][1].append(data)
+
+
+def blocks(text, lang):
+    return Nodes(guide.render(text, WebStyle(lang))).top
+
+
 class Site:
     """What the pages say. How they look is in web/src."""
     LISTS = ("ways", "systems", "care", "features", "more", "cannot", "modes", "tests")     # texts that only some pages need
@@ -99,19 +136,15 @@ class Site:
         self.text = json.loads((SITE / "text.json").read_text(encoding="utf-8"))
         self.platforms = json.loads((SITE / "platforms.json").read_text(encoding="utf-8"))
         self.url = url or self.platforms["url"]
-        self.base = urlsplit(self.url).path
-        self.pages = []      # [{lang, path, key, view, title, summary, props}]
+        self.pages = []      # [{lang, path, view, title, summary, and what this view needs}]
         self.data = {}       # {name: content} of the files
 
     def put(self, name, content):
         self.data[name] = content.encode("utf-8") if isinstance(content, str) else content
 
-    def style(self, lang, words=""):
-        """words: the language of the buttons, when it is not the one of the text."""
-        return WebStyle(lang, self.base, "km/" if (words or lang) == "km" else "", self.text[words or lang])
-
-    def page(self, lang, path, key, view, title, summary="", **props):
-        self.pages.append({"lang": lang, "path": path, "key": key, "view": view, "title": title, "summary": summary or self.text[lang]["description"], "props": props})
+    def page(self, lang, path, view, title, summary="", **more):
+        """path: the address after the language, for example "docs/backup"."""
+        self.pages.append({"lang": lang, "path": path, "view": view, "title": title, "summary": summary or self.text[lang]["description"], **more})
 
     def features(self, lang, only=()):
         return [{"image": picture(f"{image}.jpg", name), "name": name, "text": text, "topic": topic, "topicTitle": guide.library(lang)[topic].title}
@@ -119,10 +152,10 @@ class Site:
 
     def start(self, lang):
         x, r = self.text[lang], self.releases[0] if self.releases else None
-        self.page(lang, "index.html", "index", "Home", "TUFU DB Tools – " + x["headline"].rstrip(".។"), picture=picture("dashboard.jpg", x["shot"]),
+        self.page(lang, "", "Home", "TUFU DB Tools – " + x["headline"].rstrip(".។"), picture=picture("dashboard.jpg", x["shot"]),
                   latest={"tag": r["tag_name"], "date": (r["published_at"] or "")[:10]} if r else None, version2=any(v["tag_name"].startswith("v2") for v in self.releases),
                   features=self.features(lang, ("create", "sql", "backup")), systems=x["systems"], care=x["care"], ways=x["ways"])
-        self.page(lang, "features.html", "features", "Features", x["features_title"], features=self.features(lang), more=x["more"], cannot=x["cannot"])
+        self.page(lang, "features", "Features", x["features_title"], features=self.features(lang), more=x["more"], cannot=x["cannot"])
 
     def text_page(self, lang, key):
         text = (SITE / "pages" / lang / f"{key}.md").read_text(encoding="utf-8")
@@ -130,21 +163,20 @@ class Site:
         for target in re.findall(r"(?<!!)\[[^\]]+\]\(([^)\s]+)\)", text):
             if not target.startswith("https://") and target not in guide.library(lang).topics:
                 raise SystemExit(f"website/pages/{lang}/{key}.md: no topic '{target}'")
-        self.page(lang, f"{key}.html", key, "Article", re.fullmatch(r"# (.+)", head.strip()).group(1), html=guide.render(body, self.style(lang)))
+        self.page(lang, key, "Article", re.fullmatch(r"# (.+)", head.strip()).group(1), blocks=blocks(body, lang))
 
     def docs(self, lang):
         x, lib = self.text[lang], guide.library(lang)
         short = lambda t: t and {"id": t.id, "title": t.title}
-        self.page(lang, "docs/index.html", "docs", "Docs", x["docs_title"],
-                  categories=[{"name": name, "topics": [{**short(t), "summary": t.summary} for t in topics]} for _, name, topics in lib.categories()])
-        side = [{"key": key, "name": name, "topics": [short(t) for t in topics]} for key, name, topics in lib.categories()]
+        x["categories"] = [{"key": key, "name": name, "topics": [{**short(t), "summary": t.summary} for t in topics]} for key, name, topics in lib.categories()]
+        self.page(lang, "docs", "Docs", x["docs_title"])
         for t in lib.topics.values():
             before, after = lib.beside(t.id)
-            body = guide.render(t.body, self.style(t.lang, lang))
-            self.page(lang, f"docs/{t.id}.html", "docs", "Topic", t.title, t.summary, id=t.id, lead=t.summary, category=t.category, categories=side, html=body, htmlLang=t.lang, systems='class="os ' in body,
+            body = blocks(t.body, t.lang)
+            self.page(lang, f"docs/{t.id}", "Topic", t.title, t.summary, id=t.id, category=t.category, blocks=body, blocksLang=t.lang, systems='"type": "only"' in json.dumps(body),
                       headings=t.headings, related=[short(lib[k]) for k in t.related], before=short(before), after=short(after))
-        index = [{"id": t.id, "title": t.title, "url": f"docs/{t.id}.html", "keys": f"{t.keywords} {t.summary}", "text": guide.text_of(t)} for t in lib.topics.values()]
-        self.put("search.json" if lang == "en" else "km/search.json", json.dumps(index, ensure_ascii=False, separators=(",", ":")))
+        index = [{"id": t.id, "title": t.title, "keys": f"{t.keywords} {t.summary}", "text": guide.text_of(t)} for t in lib.topics.values()]
+        self.put(f"search/{lang}.json", json.dumps(index, ensure_ascii=False, separators=(",", ":")))
 
     # ---- downloads
     def signature(self, version, asset):
@@ -187,12 +219,12 @@ class Site:
             version = r["tag_name"].removeprefix("v")
             shown.append({"title": r["name"] or version, "kind": x["pre"] if r["prerelease"] else x["stable"], "date": (r["published_at"] or "")[:10], "url": r["html_url"],
                           "rows": self.rows(lang, version, r["assets"], [f for f in self.platforms["files"] if (f[0] == "windows.zip") == version.startswith("1.")])})
-        self.page(lang, "downloads.html", "downloads", "Downloads", x["downloads_title"], releases=shown)
+        self.page(lang, "downloads", "Downloads", x["downloads_title"], releases=shown)
 
     def changelog(self, lang):
         text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("\n", 1)[1]
         text = re.sub(r"\[([^\]]+)\]\((?!https://)[^)]+\)", r"\1", text)       # links to files of the repository
-        self.page(lang, "changelog.html", "changelog", "Article", self.text[lang]["changelog_title"], html=guide.render(text, self.style("en", lang)), htmlLang="en")
+        self.page(lang, "changelog", "Article", self.text[lang]["changelog_title"], blocks=blocks(text, "en"), blocksLang="en")
 
     def build(self):
         bad = guide.problems()
@@ -205,9 +237,18 @@ class Site:
             self.start(lang), self.docs(lang), self.downloads(lang), self.changelog(lang)
             for key in ("installation", "tutorials", "about", "privacy"):
                 self.text_page(lang, key)
-        self.page("en", "404.html", "", "Lost", self.text["en"]["lost"])
-        self.put("site.json", json.dumps({"url": self.url, "base": self.base, "repo": REPO, "text": {k: {a: b for a, b in v.items() if a not in self.LISTS} for k, v in self.text.items()},
-                                          "pages": self.pages}, ensure_ascii=False, indent=1) + "\n")
+        self.page("en", "404", "Lost", self.text["en"]["lost"])
+        text = {k: {a: b for a, b in v.items() if a not in self.LISTS} for k, v in self.text.items()}
+        self.put("site.json", json.dumps({"url": self.url, "repo": REPO, "text": text}, ensure_ascii=False, indent=1) + "\n")
+        for p in self.pages:
+            self.put(f"pages/{p['lang']}/{p['path'] or 'index'}.json", json.dumps(p, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+
+def file_of(page: dict) -> str:
+    """The finished file of a page: /about is about/index.html."""
+    if page["path"] == "404":
+        return "404.html"
+    return "/".join(x for x in ("km" if page["lang"] == "km" else "", page["path"], "index.html") if x)
 
 
 def read_pages(folder: Path) -> dict:
@@ -237,6 +278,7 @@ def check(data: dict, url: str) -> list:
                 f = path[len(prefix):] if path.startswith(prefix) else path
             else:
                 f = posixpath.normpath(posixpath.join(posixpath.dirname(p), path)) if path else p
+            f = next((x for x in (f, f"{f}/index.html".lstrip("/").replace("//", "/")) if x in data), f)      # /about is about/index.html
             if f not in data:
                 bad.append(f"{p}: {target} does not exist")
             elif u.fragment and u.fragment not in ids.get(f, ()):
@@ -247,7 +289,7 @@ def check(data: dict, url: str) -> list:
 def check_pages(data: dict, site: Site) -> list:
     """The finished pages: all there, links right, nothing from other servers, no code inside the pages."""
     bad = check(data, site.url)
-    wanted = {("km/" if p["lang"] == "km" else "") + p["path"] for p in site.pages}
+    wanted = {file_of(p) for p in site.pages}
     have = {n for n in data if n.endswith(".html")}
     bad += [f"missing: {n}" for n in sorted(wanted - have)] + [f"unknown page: {n}" for n in sorted(have - wanted)]
     kinds = {Path(n).suffix for n in data} - {".html", ".css", ".js", ".json", ".jpg", ".png", ".xml", ".txt"}
@@ -257,7 +299,7 @@ def check_pages(data: dict, site: Site) -> list:
         shell = re.sub(r'<script type="application/json"[^>]*>.*?</script>', "", text, flags=re.S)
         if "default-src 'self'" not in text or re.search(r'<script(?![^>]* src="[^":]+")|<[^>]+\son\w+="|<[^>]+\sstyle="|<[^>]+\ssrc="https?:|<link[^>]+stylesheet[^>]+href="https?:', shell):
             bad.append(f"{n}: code in the page, or something from another server")
-        if f'<html lang="{"km" if n.startswith("km/") else "en"}">' not in text or f'<link rel="canonical" href="{site.url}{n}">' not in text:
+        if f'<html lang="{"km" if n.startswith("km/") else "en"}">' not in text or f'<link rel="canonical" href="{site.url}{n.removesuffix("index.html").removesuffix("/")}"' not in text and n != "404.html":
             bad.append(f"{n}: wrong language or address")
     for n, text in data.items():
         if n.endswith(".css") and re.search(rb"url\((?!data:)|@import", text):

@@ -29,6 +29,7 @@ button,.button { font:inherit; cursor:pointer }
 .tool { background:none; color:var(--text); border:1px solid var(--line); border-radius:7px; padding:5px 11px; font-size:.9rem; text-decoration:none; white-space:nowrap; min-height:36px; display:inline-flex; align-items:center }
 .tool:hover { border-color:var(--accent) } .tool kbd { color:var(--muted); font:inherit; margin-left:8px; font-size:.8rem }
 .tool.menu { display:none }
+main:focus { outline:none }
 .page { max-width:1320px; margin:auto; padding:40px 24px 72px } .narrow { max-width:860px }
 .lead { color:var(--muted); font-size:1.12rem; margin-top:0 }
 .button { display:inline-block; padding:11px 22px; border-radius:8px; text-decoration:none; font-weight:600; border:1px solid var(--line); color:var(--text) }
@@ -83,6 +84,6 @@ footer { border-top:1px solid var(--line); color:var(--muted); font-size:.88rem 
   .docs,.js[data-side=off] .docs { grid-template-columns:minmax(0,1fr); gap:16px } .docs article { order:-1 } .side { position:static; max-height:none; border:1px solid var(--line); border-radius:12px; padding:4px 14px } .js .docs:not(.topics) .side { display:none } .js .docs.topics .side { display:block; order:-2 } html { scroll-padding-top:120px }
   .files thead { display:none } .files tr { display:block; border-bottom:1px solid var(--line); padding:10px 0 } .files td { display:block; border:0; padding:2px 0 } .files td[data-name]::before { content:attr(data-name) ": "; color:var(--muted) } }
 @media (max-width:460px) { .bar { flex-wrap:nowrap } .bar:has(#nav.open) { flex-wrap:wrap } .brand { font-size:0; gap:0 } .tool { padding:5px 10px } }
-@media (prefers-reduced-motion:no-preference) { html { scroll-behavior:smooth } .hero .say,.hero figure { animation:rise .7s cubic-bezier(.2,.7,.2,1) both } .hero figure { animation-delay:.08s } dialog[open] { animation:rise .18s ease-out } }
+@media (prefers-reduced-motion:no-preference) { .hero .say,.hero figure { animation:rise .7s cubic-bezier(.2,.7,.2,1) both } .hero figure { animation-delay:.08s } dialog[open] { animation:rise .18s ease-out } }
 @keyframes rise { from { opacity:0; transform:translateY(14px) } }
 @media print { header.top,.side,.toc,.beside,.copy,.ospick,footer { display:none } .docs { display:block } }

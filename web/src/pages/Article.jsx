@@ -1,12 +1,13 @@
-import { usePage } from "../page.js";
-import Html from "../components/Html.jsx";
+import { usePage } from "../hooks.js";
+import Text from "../components/Text.jsx";
 
+/** A page of text: About, Installation, Tutorials, Changelog, Privacy. */
 export default function Article() {
-  const { title, html, htmlLang } = usePage();
+  const { title, blocks, blocksLang } = usePage();
   return (
     <article>
       <h1>{title}</h1>
-      <Html html={html} lang={htmlLang} />
+      <Text blocks={blocks} lang={blocksLang} />
     </article>
   );
 }

@@ -11,7 +11,7 @@ python scripts/build-site.py
 cd web && npm ci && npm run build
 ```
 
-The first one turns the texts of the project into `web/content`, which is in Git, and stops without changing anything when a link in a text or a release entry is wrong. The second one draws the pages into `web/dist`, which is not in Git; Vercel does it itself. Working on the look: [web/README.md](../web/README.md).
+The first one turns the texts of the project into data (JSON, no HTML) in `web/content`, which is in Git, and stops without changing anything when a link in a text or a release entry is wrong. The second one draws the pages into `web/dist`, which is not in Git; Vercel does it itself. Working on the look: [web/README.md](../web/README.md).
 
 | Option of `build-site.py` | |
 |---|---|

@@ -1,6 +1,6 @@
 # Website
 
-React with JSX, made from the template of `npm create vite@latest web -- --template react`. Every page is also written as finished HTML, so it opens at once and search engines can read it.
+React with JSX, made from the template of `npm create vite@latest web -- --template react`. Every page is drawn by React components, and React Router changes the pages. `npm run build` also writes each page as a finished file, so that it opens at once and search engines can read it.
 
 ```bash
 npm install
@@ -18,11 +18,14 @@ npm run dev
 
 | Folder | |
 |---|---|
+| `src/main.jsx`, `src/App.jsx` | The start |
+| `src/routes.jsx` | The addresses: `/about`, `/docs/backup`, `/km/about` ... |
 | `src/pages/` | One component for each kind of page |
-| `src/components/` | Header, search, pictures, lists |
+| `src/components/` | Header, search, pictures. `Text.jsx` draws the texts, with a component for each kind of block |
+| `src/content.js` | Loads the texts from `content/` |
 | `src/index.css` | The look |
-| `content/` | Texts, pictures and downloads. **Made by a script, do not edit**: change the sources and run `python scripts/build-site.py` in the main folder ([docs/WEBSITE.md](../docs/WEBSITE.md)) |
-| `site.js`, `prerender.js` | How a page of `content/` becomes an HTML file |
+| `content/` | Texts and downloads as JSON, and pictures. **Made by a script, do not edit**: change the sources and run `python scripts/build-site.py` in the main folder ([docs/WEBSITE.md](../docs/WEBSITE.md)) |
+| `prerender.js` | Last step of the build: the finished files in `dist/` |
 
 ## Publish on Vercel
 

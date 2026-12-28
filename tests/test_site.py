@@ -38,26 +38,45 @@ class TestSite(unittest.TestCase):
 
     def test_every_page_in_both_languages(self):
         names = {k: {p["path"] for p in self.site.pages if p["lang"] == k} for k in ("en", "km")}
-        self.assertEqual(names["en"] - {"404.html"}, names["km"])
+        self.assertEqual(names["en"] - {"404"}, names["km"])
         for t in guide.library("en").topics:
-            self.assertIn(f"docs/{t}.html", names["en"])
-        self.assertEqual(len(self.site.pages), len({(p["lang"], p["path"]) for p in self.site.pages}))
+            self.assertIn(f"docs/{t}", names["en"])
+        self.assertEqual(len(self.site.pages), len({site.file_of(p) for p in self.site.pages}))
 
-    def test_every_view_exists_in_react(self):
-        views = {p["view"] for p in self.site.pages}
-        self.assertEqual(views, {p.stem for p in (ROOT / "web" / "src" / "pages").glob("*.jsx")})
+    def test_react_has_every_page_and_every_block(self):
+        src = ROOT / "web" / "src"
+        routes = (src / "routes.jsx").read_text(encoding="utf-8")
+        for p in self.site.pages:
+            self.assertTrue((src / "pages" / f"{p['view']}.jsx").is_file())
+            if p["path"] not in ("", "404") and not p["path"].startswith("docs/"):
+                self.assertIn(f'page("{p["path"]}", {p["view"]})', routes)
+        text = (src / "components" / "Text.jsx").read_text(encoding="utf-8")
+        for own in ("a", "pre", "note", "only", "table", "picture"):
+            self.assertRegex(text, rf"COMPONENTS = .*\b{own}: ")
+
+    def test_content_is_data_and_never_html(self):
+        def walk(items):
+            for x in items:
+                if isinstance(x, dict):
+                    yield x
+                    yield from walk(x["children"])
+        for p in self.site.pages:
+            for x in walk(p.get("blocks", [])):
+                with self.subTest(p["path"], x=x["type"]):
+                    self.assertIn(x["type"], site.Nodes.KNOWN)
+                    self.assertLessEqual(set(x), {"type", "children", "id", "className", "to", "href", "src", "alt", "width", "height", "kind", "title", "system"})
+                    self.assertTrue(x.get("href", "https://").startswith("https://"))
+        for f in (ROOT / "web" / "src").rglob("*.js*"):
+            self.assertNotRegex(f.read_text(encoding="utf-8"), r"dangerouslySetInnerHTML|\.innerHTML|\.html\b", f.name)
+        for bad in ("<script>x</script>", "<p>x", "<b><i>x</b></i>"):
+            with self.subTest(bad), self.assertRaises(SystemExit):
+                site.Nodes(bad)
 
     def test_links_inside_the_texts(self):
-        """From the top of the website, because the page of a missing address can have any depth."""
-        files = {("km/" if p["lang"] == "km" else "") + p["path"] for p in self.site.pages} | set(self.site.data)
+        pages = {(p["lang"], p["path"]) for p in self.site.pages}
         for p in self.site.pages:
-            for target in re.findall(r'(?:href|src)="([^"#]+)', p["props"].get("html", "")):
-                with self.subTest(p["path"], target=target):
-                    self.assertTrue(target.startswith("https://") or (target.startswith("/") and target[1:] in files))
-                    self.assertFalse(p["lang"] == "km" and target.startswith("/docs/"), "leaves the Khmer pages")
-        inside = site.Site([], url="https://example.com/part/")
-        inside.docs("km")
-        self.assertIn('href="/part/km/docs/', "".join(p["props"].get("html", "") for p in inside.pages))
+            for target in re.findall(r'"to": "([^"#]+)', json.dumps(p)):
+                self.assertIn((p["lang"], target), pages, p["path"])
 
     def test_both_languages_have_the_same_texts(self):
         text = json.loads((ROOT / "website" / "text.json").read_text(encoding="utf-8"))
@@ -66,17 +85,17 @@ class TestSite(unittest.TestCase):
         self.assertEqual(len(text["en"]["care"]), len(text["km"]["care"]))
 
     def test_search_data(self):
-        for folder in ("", "km/"):
-            data = json.loads(self.site.data[folder + "search.json"])
+        for lang in ("en", "km"):
+            data = json.loads(self.site.data[f"search/{lang}.json"])
             self.assertEqual(len(data), len(guide.library("en").topics))
             have = {p["path"] for p in self.site.pages}
-            self.assertTrue(all(d["url"] in have and d["text"] for d in data))
+            self.assertTrue(all(f"docs/{d['id']}" in have and d["text"] for d in data))
 
     @staticmethod
     def downloads(releases, metadata=None, lang="en"):
         made = site.Site(releases, metadata)
         made.downloads(lang)
-        return made.pages[0]["props"]["releases"]
+        return made.pages[0]["releases"]
 
     @staticmethod
     def rows(releases):
@@ -87,7 +106,7 @@ class TestSite(unittest.TestCase):
         page = json.dumps(self.downloads(self.releases))
         self.assertIn("TUFU-DB-Tools-2.0.0-rc.9-Windows-x64-Setup.exe", page)
         self.assertIn("a" * 64, page)
-        self.assertNotIn("secret-draft", self.site.data["site.json"].decode("utf-8"))
+        self.assertNotIn("secret-draft", b"".join(self.site.data.values()).decode("utf-8", "replace"))
         self.assertNotIn(".dmg", page)
         row = self.rows(self.downloads(self.releases))["Windows, installer"]
         self.assertEqual((row["tested"], row["proven"]), ("No record", False))          # nobody wrote down a test of this version
@@ -142,22 +161,22 @@ class TestSite(unittest.TestCase):
 
     def test_finished_pages_are_checked(self):
         """The rules of --check-pages, which CI uses after "npm run build"."""
-        made = mock.Mock(url="https://x.y/", pages=[{"lang": "en", "path": "a.html"}])
-        head = '<!doctype html><html lang="en"><head><meta content="default-src \'self\'"><link rel="canonical" href="https://x.y/a.html"><script src="/t.js"></script></head>'
-        good = {"a.html": f'{head}<h1>x</h1><script type="application/json" id="page">{{"a":"onclick=\\"x\\" style="}}</script>'.encode(), "t.js": b""}
-        # the address of the page itself is not on this computer's list of links
+        made = mock.Mock(url="https://x.y/", pages=[{"lang": "en", "path": "a"}])
+        page = "a/index.html"
+        head = '<!doctype html><html lang="en"><head><meta content="default-src \'self\'"><link rel="canonical" href="https://x.y/a"><script src="/t.js"></script></head>'
+        good = {page: f'{head}<h1>x</h1><script type="application/json" id="page">{{"a":"onclick=\\"x\\" style="}}</script>'.encode(), "t.js": b""}
         self.assertEqual(site.check_pages(good, made), [])
         for extra in ('<script>alert(1)</script>', '<p onclick="x()">x</p>', '<p style="color:red">x</p>', '<script src="https://a.b/c.js"></script>', '<link rel="stylesheet" href="https://a.b/c.css">'):
             with self.subTest(extra):
-                self.assertEqual(site.check_pages({**good, "a.html": good["a.html"] + extra.encode()}, made), ["a.html: code in the page, or something from another server"])
-        self.assertIn("missing: a.html", site.check_pages({"t.js": b""}, made))
-        self.assertIn("unknown page: b.html", site.check_pages({**good, "b.html": good["a.html"]}, made))
+                self.assertEqual(site.check_pages({**good, page: good[page] + extra.encode()}, made), ["a/index.html: code in the page, or something from another server"])
+        self.assertIn("missing: a/index.html", site.check_pages({"t.js": b""}, made))
+        self.assertIn("unknown page: b.html", site.check_pages({**good, "b.html": good[page]}, made))
         self.assertIn("does not belong into the website: *.map", site.check_pages({**good, "t.map": b""}, made))
         self.assertIn("s.css: loads something", site.check_pages({**good, "s.css": b"@import 'x'"}, made))
-        self.assertIn("a.html: wrong language or address", site.check_pages({**good, "a.html": good["a.html"].replace(b'lang="en"', b'lang="km"')}, made))
+        self.assertIn("a/index.html: wrong language or address", site.check_pages({**good, page: good[page].replace(b'lang="en"', b'lang="km"')}, made))
 
     def test_code_is_escaped(self):
-        style = site.WebStyle("en", "/", "", {"copy": "Copy"})
+        style = site.WebStyle("en")
         self.assertEqual(style.colour("sql", "SELECT '<b>' -- a & b"), '<span class="k">SELECT</span> <span class="s">&#x27;&lt;b&gt;&#x27;</span> <span class="c">-- a &amp; b</span>')
         self.assertNotIn("<script", guide.render("x <script>alert(1)</script> `<script>`", style))
 
@@ -180,25 +199,25 @@ class TestSite(unittest.TestCase):
             self.assertEqual(self.run_main("--out", out)[0], 0)
             self.assertEqual(self.run_main("--out", out, "--check")[0], 0)
             (out / "mine.json").write_text("mine")
-            (out / "search.json").write_text("old")
+            (out / "site.json").write_text("old")
             (out / "icon.png").unlink()
             (out / "images" / "gone.jpg").write_text("a picture of an older version")
             names = Path(t, "content.files.txt")
             names.write_text(names.read_text() + "images/gone.jpg\n")
             code, text = self.run_main("--out", out, "--check")
             self.assertEqual(code, 1)
-            for x in ("old: search.json", "missing: icon.png", "it does not belong there: mine.json"):
+            for x in ("old: site.json", "missing: icon.png", "it does not belong there: mine.json"):
                 self.assertIn(x, text)
-            self.assertEqual((out / "search.json").read_text(), "old")                # --check changes nothing
+            self.assertEqual((out / "site.json").read_text(), "old")                # --check changes nothing
             self.assertEqual(self.run_main("--out", out)[0], 0)
             self.assertEqual((out / "mine.json").read_text(), "mine")
             self.assertFalse((out / "images" / "gone.jpg").exists())
             self.assertTrue((out / "icon.png").exists())
-            (out / "km" / "search.json").write_text("my own")                               # now a file that is not on the list
-            names.write_text(names.read_text().replace("km/search.json\n", ""))
+            (out / "search" / "km.json").write_text("my own")                               # now a file that is not on the list
+            names.write_text(names.read_text().replace("search/km.json\n", ""))
             with self.assertRaises(SystemExit):
                 self.run_main("--out", out)
-            self.assertEqual((out / "km" / "search.json").read_text(), "my own")
+            self.assertEqual((out / "search" / "km.json").read_text(), "my own")
             names.write_text("../outside.txt\n")
             Path(t, "outside.txt").write_text("keep")
             with self.assertRaises(SystemExit):
@@ -221,14 +240,16 @@ class TestVercel(unittest.TestCase):
             self.assertEqual(site.main(), 0, p.call_args_list)
 
     def test_only_kinds_of_files_that_belong_there(self):
+        made = site.Site(json.loads((ROOT / "website" / "releases.json").read_text(encoding="utf-8")))
+        made.build()
         names = [p for p in (self.web / "content").rglob("*") if p.is_file()]
         self.assertLessEqual({p.suffix for p in names}, {".json", ".jpg", ".png"})
         self.assertLess(sum(p.stat().st_size for p in names), 6 << 20)
-        self.assertEqual({p.relative_to(self.web / "content").as_posix() for p in names if p.suffix == ".json"}, {"site.json", "search.json", "km/search.json"})
+        self.assertEqual({p.relative_to(self.web / "content").as_posix() for p in names if p.suffix == ".json"}, {"site.json", "search/en.json", "search/km.json", *(f"pages/{p['lang']}/{p['path'] or 'index'}.json" for p in made.pages)})
 
     def test_config(self):
         c = json.loads((self.web / "vercel.json").read_text(encoding="utf-8"))
-        self.assertEqual((c["framework"], c["installCommand"], c["buildCommand"], c["outputDirectory"], c["trailingSlash"]), ("vite", "npm ci", "npm run build", "dist", True))
+        self.assertEqual((c["framework"], c["installCommand"], c["buildCommand"], c["outputDirectory"], c["trailingSlash"]), ("vite", "npm ci", "npm run build", "dist", False))
         self.assertFalse({"rewrites", "redirects", "routes", "functions", "env", "build"} & set(c))       # every address is a real file
         heads = {h["key"]: h["value"] for h in c["headers"][0]["headers"]}
         self.assertIn("default-src 'self'", heads["Content-Security-Policy"])
@@ -238,7 +259,7 @@ class TestVercel(unittest.TestCase):
     def test_packages(self):
         """Only React reaches the visitor, and every version is fixed."""
         p, lock = (json.loads((self.web / f).read_text(encoding="utf-8")) for f in ("package.json", "package-lock.json"))
-        self.assertEqual(set(p["dependencies"]), {"react", "react-dom"})
+        self.assertEqual(set(p["dependencies"]), {"react", "react-dom", "react-router"})
         for name, version in {**p["dependencies"], **p["devDependencies"]}.items():
             self.assertRegex(version, r"^\d+\.\d+\.\d+$", name)
         for name, x in lock["packages"].items():
@@ -249,8 +270,7 @@ class TestVercel(unittest.TestCase):
     def test_privacy_page_is_true(self):
         """What the page promises about the website and about updates."""
         code = "".join(f.read_text(encoding="utf-8") for f in [*(self.web / "src").rglob("*.js*"), self.web / "public" / "theme.js"])
-        self.assertNotRegex(code, r"cookie|sendBeacon|XMLHttpRequest|https?:")
-        self.assertEqual(re.findall(r"fetch\((.*?)\)\.", code), ['link("search.json")'])
+        self.assertNotRegex(code, r"cookie|sendBeacon|XMLHttpRequest|\bfetch\(|https?:")
         self.assertEqual(set(re.findall(r'save\("(\w+)"', code)), {"theme", "os", "side"})
         for f in (ROOT / "app").rglob("*.py"):
             self.assertNotRegex(f.read_text(encoding="utf-8"), r"urllib\.request|http\.client|import requests", f.name)

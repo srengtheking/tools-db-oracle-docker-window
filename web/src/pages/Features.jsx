@@ -1,5 +1,7 @@
-import { usePage } from "../page.js";
-import { FeatureRows, Points, Topics } from "../components/Lists.jsx";
+import { usePage } from "../hooks.js";
+import FeatureRows from "../components/FeatureRows.jsx";
+import Points from "../components/Points.jsx";
+import Topics from "../components/Topics.jsx";
 
 export default function Features() {
   const { text, features, more, cannot } = usePage();

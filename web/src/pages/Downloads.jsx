@@ -1,4 +1,5 @@
-import { usePage } from "../page.js";
+import { Link } from "react-router";
+import { usePage } from "../hooks.js";
 
 const Cell = ({ name, children, ...rest }) => <td data-name={name} {...rest}>{children}</td>;
 
@@ -38,7 +39,7 @@ export default function Downloads() {
     <>
       <h1>{text.downloads_title}</h1>
       <p className="lead">{text.downloads_lead}</p>
-      <div className="note warning"><p>{text.warn} <a href={topic("signatures")}>{text.check}</a></p></div>
+      <div className="note warning"><p>{text.warn} <Link to={topic("signatures")}>{text.check}</Link></p></div>
       {releases.map((r) => <Release key={r.title} release={r} />)}
       <p><a className="button" href={`${repo}/releases`} rel="noopener">GitHub Releases</a></p>
     </>
