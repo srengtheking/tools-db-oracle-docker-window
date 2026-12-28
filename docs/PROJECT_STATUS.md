@@ -2,6 +2,15 @@
 
 Version 2.0.0-rc.2, 2026-12-28.
 
+| Platform | State |
+|---|---|
+| Windows 11 x64 | Tested, with Oracle 12.2. Details below |
+| macOS, Apple Silicon | Code, build and tests are written. **Never run on a Mac** |
+| macOS, Intel | Code, build and tests are written. **Never run on a Mac** |
+| Oracle 19c | **Never tested** |
+
+For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were skipped), and the live test again: 51 of 51, plus 10 of 10 for a server without Docker.
+
 **How it was tested**: *Unit* = automated test without Docker or Oracle. *Live* = against a real Oracle 12.2.0.1 Standard Edition database, created for the test in Docker Desktop on Windows 11. *Screen* = the page was rendered and looked at. *Not tested* = written, never run for real.
 
 | Area | State | Tested |
@@ -26,13 +35,19 @@ Version 2.0.0-rc.2, 2026-12-28.
 | Schema migration with comparison | Implemented | Unit, live within one 12.2 database. **12c to 19c and between two containers: not tested** |
 | Scheduler: run, lock, retention | Implemented | Unit, live |
 | Scheduler: Windows starts the backup at the planned time | Implemented | Live: registered, started by Windows at the planned minute, backup completed. Run from source, not from the EXE |
+| User Guide, F1, search, bookmarks, first steps | Implemented | Unit, screen (English and Khmer) |
+| Processor of image and computer, emulation only by choice | Implemented | Unit. Emulation itself: **not tested** |
+| macOS: Keychain, launchd, folders, menus | Implemented | Rules checked on Windows and Linux with stand-ins. **Not tested on a Mac** |
+| macOS: application and DMG | Written | The recipe runs with stand-ins. **Never built** |
+| Website | Implemented, not published | Unit; looked at in light, dark, Khmer and phone size |
 | Job history, notifications, logs, diagnostics | Implemented | Unit, screen |
 | Windows Credential Manager | Implemented | Live |
 | Settings of version 1 and of the beta | Implemented | Unit, self-test of the EXE |
 | EXE, portable and folder | Implemented | Built with `build.bat`; portable file and folder version: every page and all styles opened, settings of an older version read, real login to the test database. Idle on the test computer: 90 to 100 MB memory, below 1% of one processor |
 | Setup EXE and MSI | Implemented | Per user, silent, on Windows 11: install, start, repair (MSI), upgrade, refused downgrade, refusing to install next to each other, uninstall; settings unchanged. Not tested: for all users, clicking through the pages, upgrade from `install.ps1`, removal of Windows tasks at uninstall |
 | Development signature | Implemented | Portable EXE, Setup EXE and MSI signed and checked. Changed, unsigned and self-signed-as-production files are refused |
-| GitHub workflows | Written | Syntax and rules checked by unit tests. **Never run on GitHub** |
+| GitHub: `ci.yml` | Implemented | The version of rc.1 passed on GitHub for Windows. The new macOS and website jobs: **never run** |
+| GitHub: `release.yml`, `pages.yml` | Written | Syntax and rules checked. **Never run** |
 | Khmer interface | Navigation, buttons, fields, columns; long explanations in English | Unit, screen. Needs review by a native speaker |
 
 ## Not proven
@@ -41,6 +56,7 @@ Version 2.0.0-rc.2, 2026-12-28.
 - Windows 10, computers with 8 GB memory, WSL2-based Docker Desktop.
 - Dumps of several gigabytes and databases with thousands of objects.
 - A signature from a public certificate authority.
+- Everything on macOS. What a person must check there: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 ## Known limits
 
@@ -48,7 +64,8 @@ Version 2.0.0-rc.2, 2026-12-28.
 - Another server: no drop-schema-first, no datafile remap, no split files, no filters with object names. An uploaded dump is checked by size and by Data Pump, not by a checksum. If the network fails while Oracle imports or exports, the job stops.
 - Cancelling while the server reads the contents of a dump can leave the job stopping for about a minute.
 - No RMAN and no point-in-time recovery.
-- Self-signed releases: Windows says *unknown publisher*.
+- Windows says *unknown publisher*; macOS asks for approval at the first start. The Mac files are not notarized.
+- Oracle images for Intel on Apple Silicon: [APPLE_SILICON.md](APPLE_SILICON.md).
 - Read-only connections protect against mistakes in this application. They are not a security boundary; use an account with few rights.
 - A database whose files are inside its container (as with version 1's setup instructions) is only protected by warnings. Move it to a volume: full backup, new container, restore.
 
@@ -58,4 +75,6 @@ Version 2.0.0-rc.2, 2026-12-28.
 2. Install for all users, and click through both installers once.
 3. Test the parts marked "not tested live".
 4. Review of the Khmer texts by a native speaker.
-5. Create the `release` environment on GitHub and run both workflows once.
+5. Run CI on GitHub for macOS, then let the owner of a Mac do the list in [ACCEPTANCE.md](ACCEPTANCE.md).
+6. Create the `release` environment on GitHub and run the release workflow once.
+7. Publish the website: [WEBSITE.md](WEBSITE.md).
