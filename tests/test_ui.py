@@ -171,6 +171,49 @@ class TestInterface(unittest.TestCase):
         self.assertTrue(r.server_box.isHidden())
         self.assertFalse(r.actions_["DROP"].isHidden())
 
+    def test_backup_of_another_server_asks_before_sending_unprotected(self):
+        import tempfile
+        from app.services import remote_backup
+        old = self.ctx.active_name
+        self.ctx.register_profile("FarBackup", {"container": "", "host": "db.test", "service": "X", "username": "u", "password": "", "port": 1521, "environment": "Local"})
+        self.ctx.config.set_active_profile_name("FarBackup")
+        try:
+            self.win.go("backup")
+            b = self.win.pages["backup"]
+            b.on_show()
+            self.assertFalse(b.server_box.isHidden())
+            self.assertFalse(b.parallel.isEnabled())
+            b.folder.clear(), b.folder.addItem("DPDUMP", "DPDUMP")
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(self.ctx.jobs, "submit") as submit, mock.patch.object(b.panel, "watch"), \
+                    mock.patch("app.ui.pages.backup_pages.confirm") as c:
+                b.local.setText(d)
+                c.side_effect = [True, False]       # start: yes. Send it unencrypted: no
+                b._start()
+                self.assertIn("not encrypted", c.call_args[0][1])
+                submit.assert_not_called()
+                c.side_effect = [True, True]
+                b._start()
+                c.side_effect, b.private = [True], True     # an encrypted connection needs no second question
+                b._start()
+                with mock.patch.object(remote_backup, "backup", return_value="x") as go:
+                    for call in submit.call_args_list:
+                        call[0][2]("job")
+                self.assertEqual([x[0][5] for x in go.call_args_list], [True, False])
+        finally:
+            self.ctx.config.set_active_profile_name(old)
+            self.win.pages["backup"].local.setText("")
+            self.win.pages["backup"].on_show()
+        self.assertTrue(self.win.pages["backup"].server_box.isHidden())
+        self.assertTrue(self.win.pages["backup"].parallel.isEnabled())
+
+    def test_encryption_of_a_connection_is_saved(self):
+        self.win.go("connections")
+        c = self.win.pages["connections"]
+        c._fill("T", {"host": "h", "protocol": "TCPS", "wallet": "C:\\w"})
+        self.assertEqual((c._data()["protocol"], c._data()["wallet"]), ("TCPS", "C:\\w"))
+        c.tls.setChecked(False)
+        self.assertEqual(c._data()["protocol"], "")
+
     def test_restore_with_drop_needs_the_typed_name(self):
         self.win.go("restore")
         r = self.win.pages["restore"]

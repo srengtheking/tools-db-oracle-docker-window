@@ -39,7 +39,15 @@ The user needs the role `DATAPUMP_IMP_FULL_DATABASE` (or imports only into its o
 GRANT READ, WRITE ON DIRECTORY DATA_PUMP_DIR TO your_user;
 ```
 
-The connection is normally not encrypted. Use a VPN when the server is outside your own network.
+## Back up a database on another server
+
+*Back Up* works for these connections too. Data Pump writes the dump into the **Folder on the server**; the application copies it to a folder on this computer, checks it by reading it again, writes its SHA-256 to the job log, and removes it from the server. The server needs free space for the dump during that time. The user needs `DATAPUMP_EXP_FULL_DATABASE`, or backs up only its own schema. Not available: several workers, split files, ZIP, schedules.
+
+## Network
+
+- **A dump holds your data in readable form.** Without an encrypted connection the application asks before it sends one. Turn on *Encrypted connection (TLS)* in Connections if the server offers TCPS, or use a VPN.
+- If the network fails during a copy, the application connects again for about two minutes and goes on where it stopped. If it fails while Oracle imports or exports, the job stops with an error.
+- Size and, for backups, SHA-256 of the saved file are checked. The content of an uploaded dump is checked by Data Pump, not by a checksum.
 
 ## A backup you have not restored is not proven
 

@@ -91,6 +91,12 @@ def plan(o: Dict[str, Any], user: str = "") -> Dict[str, Any]:
         out["parameters"].append(("INCLUDE_ROWS", 0))
     elif content == "DATA_ONLY":
         out["parameters"].append(("INCLUDE_METADATA", 0))
+    out["filters"] += type_filters(o)
+    return out
+
+
+def type_filters(o: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """'Include only' and 'Exclude' as object types."""
     types = {}
     for key in ("include", "exclude"):
         types[key] = [x.strip().upper() for x in re.split(r"[;,]", o.get(key) or "") if x.strip()]
@@ -100,10 +106,7 @@ def plan(o: Dict[str, Any], user: str = "") -> Dict[str, Any]:
         raise ValueError("Use either 'Include only' or 'Exclude', not both.")
     if o.get("skip_statistics") and not types["include"]:
         types["exclude"].append("STATISTICS")
-    for key, names in types.items():
-        if names:
-            out["filters"].append((f"{key.upper()}_PATH_EXPR", _in(names)))
-    return out
+    return [(f"{key.upper()}_PATH_EXPR", _in(names)) for key, names in types.items() if names]
 
 
 def describe(p: Dict[str, Any]) -> str:
@@ -126,23 +129,17 @@ EXCEPTION WHEN OTHERS THEN
   RAISE;
 END;"""
 
-_READ = """DECLARE f UTL_FILE.FILE_TYPE; r RAW(32767); b BLOB; n INTEGER := 0;
+# UTL_FILE.FSEEK fails with ORA-29283 beyond the first blocks of a binary file, so files are read as BFILE
+_READ = """DECLARE f BFILE := BFILENAME(:dir, :name); b BLOB; d INTEGER := 1; p INTEGER := :pos + 1; n INTEGER;
 BEGIN
   DBMS_LOB.CREATETEMPORARY(b, TRUE);
-  f := UTL_FILE.FOPEN(:dir, :name, 'rb', 32767);
-  IF :pos > 0 THEN UTL_FILE.FSEEK(f, :pos); END IF;
-  BEGIN
-    WHILE n < :amount LOOP
-      UTL_FILE.GET_RAW(f, r, 32767);
-      DBMS_LOB.WRITEAPPEND(b, UTL_RAW.LENGTH(r), r);
-      n := n + UTL_RAW.LENGTH(r);
-    END LOOP;
-  EXCEPTION WHEN NO_DATA_FOUND THEN NULL;
-  END;
-  UTL_FILE.FCLOSE(f);
+  DBMS_LOB.FILEOPEN(f, DBMS_LOB.FILE_READONLY);
+  n := LEAST(:amount, DBMS_LOB.GETLENGTH(f) - :pos);
+  IF n > 0 THEN DBMS_LOB.LOADBLOBFROMFILE(b, f, n, d, p); END IF;
+  DBMS_LOB.FILECLOSE(f);
   :data := b;
 EXCEPTION WHEN OTHERS THEN
-  IF UTL_FILE.IS_OPEN(f) THEN UTL_FILE.FCLOSE(f); END IF;
+  IF DBMS_LOB.FILEISOPEN(f) = 1 THEN DBMS_LOB.FILECLOSE(f); END IF;
   RAISE;
 END;"""
 
@@ -163,14 +160,99 @@ def write_block(s: ora.Session, directory: str, name: str, data: bytes, first: b
         cur.execute(_WRITE, data=data, dir=directory, name=name, open_mode="wb" if first else "ab")
 
 
-def read_blocks(s: ora.Session, directory: str, name: str):
+# The network went away. Anything else, such as a full disk on the server, is a real error.
+_LOST = re.compile(r"DPY-(4011|4024|1001|6005|6000)|ORA-(03113|03114|03135|12170|12537|12547|12571|12514|12541)")
+WAITS = (2, 5, 10, 20, 30, 60)
+
+
+def reconnect(job: Job, s: ora.Session, profile: Dict[str, Any], why: Exception):
+    """Give the session a new connection after the network was lost. Raises the original error when that does not work."""
+    if not profile or not _LOST.search(str(why)):
+        raise why
+    for i, wait in enumerate(WAITS, 1):
+        job.log(f"The connection was lost. Trying again in {wait} s ({i} of {len(WAITS)}).")
+        if job.stop_event.wait(wait):
+            job.check_cancel()
+        try:
+            try:
+                s.con.close()
+            except oracledb.Error:
+                pass
+            s.con = ora.connect(profile)
+            s.con.call_timeout = CALL_TIMEOUT * 1000
+            job.log("Connected again. The copy goes on where it stopped.")
+            return
+        except ora.OracleError as e:
+            if not _LOST.search(str(e)):
+                raise
+    raise why
+
+
+def _settled_size(job: Job, s: ora.Session, directory: str, name: str) -> int:
+    """The old server process may still be writing the last block it received."""
+    last = None
+    for _ in range(60):
+        now = remote_size(s, directory, name) or 0
+        if now == last:
+            return now
+        last = now
+        if job.stop_event.wait(2):
+            job.check_cancel()
+    raise JobFailed("The file on the server keeps changing, although the connection was lost.")
+
+
+def _send(job: Job, s: ora.Session, profile: Dict[str, Any], directory: str, name: str, block: bytes, done: int):
+    """Append one block, also when the network fails in the middle of it."""
+    got = 0
+    while got < len(block):
+        try:
+            return write_block(s, directory, name, block[got:], done + got == 0)
+        except oracledb.Error as e:
+            while True:
+                reconnect(job, s, profile, e)
+                try:
+                    got = _settled_size(job, s, directory, name) - done
+                    break
+                except oracledb.Error as again:
+                    e = again
+            if not 0 <= got <= len(block):
+                raise JobFailed(f"The file on the server has an unexpected size after the connection was lost. Start the restore again.")
+
+
+def check_private(job: Job, s: ora.Session, profile: Dict[str, Any], allowed: bool):
+    """A dump holds the data in readable form, so it does not travel over a network unprotected without the user's consent."""
+    if ora.is_this_computer(profile):
+        return
+    if ora.encrypted(s, profile):
+        return job.log("The network connection is encrypted.")
+    if not allowed:
+        raise JobFailed("This connection is not encrypted, so the dump could be read on the way. Turn on 'Encrypted connection (TLS)' in Connections, "
+                        "use a VPN or SSH tunnel, or confirm that you accept this network.")
+    job.warn("The dump travels over a connection that is not encrypted. You accepted this.")
+
+
+def explain_access(text: str, directory: str, profile: Dict[str, Any]) -> str:
+    if re.search(r"ORA-(29280|29283|29289|22285|22288|06550|39070|39087)", text):
+        text += (f"\n\nThe server refused access to the folder {directory}. Its administrator can allow it with:\n"
+                 f"GRANT READ, WRITE ON DIRECTORY {directory} TO {profile.get('username')};\n"
+                 f"GRANT EXECUTE ON UTL_FILE TO {profile.get('username')};")
+    return text
+
+
+def read_blocks(s: ora.Session, directory: str, name: str, job: Optional[Job] = None, profile: Dict[str, Any] = None):
     pos, size = 0, remote_size(s, directory, name) or 0
-    while pos < size:   # UTL_FILE refuses to go to the very end of a file
-        with s.con.cursor() as cur:
-            data = cur.var(oracledb.DB_TYPE_BLOB)
-            cur.execute(_READ, dir=directory, name=name, pos=pos, amount=CHUNK, data=data)
-            lob = data.getvalue()
-            block = lob.read() if lob is not None else b""
+    while pos < size:
+        try:
+            with s.con.cursor() as cur:
+                data = cur.var(oracledb.DB_TYPE_BLOB)
+                cur.execute(_READ, dir=directory, name=name, pos=pos, amount=CHUNK, data=data)
+                lob = data.getvalue()
+                block = lob.read() if lob is not None else b""
+        except oracledb.Error as e:
+            if job is None:
+                raise
+            reconnect(job, s, profile, e)
+            continue
         if not block:
             return
         yield block
@@ -202,14 +284,14 @@ def open_dump(path: str):
                 yield raw, lambda: 100.0 * raw.tell() / total
 
 
-def upload(job: Job, s: ora.Session, directory: str, path: str, name: str) -> int:
+def upload(job: Job, s: ora.Session, directory: str, path: str, name: str, profile: Dict[str, Any] = None) -> int:
     if remote_size(s, directory, name) is not None:
         raise JobFailed(f"{name} already exists on the server. Nothing was overwritten; start the restore again.")
     done = 0
     with open_dump(path) as (f, percent):
         while block := f.read(CHUNK):
             job.check_cancel()
-            write_block(s, directory, name, block, done == 0)
+            _send(job, s, profile, directory, name, block, done)
             done += len(block)
             job.progress = min(100.0, percent())
     if not done:
@@ -255,8 +337,9 @@ def run_pump(job: Job, s: ora.Session, operation: str, p: Dict[str, Any], direct
     try:
         with s.con.cursor() as cur:
             h = cur.var(int)
-            cur.execute("BEGIN :h := DBMS_DATAPUMP.OPEN(:op, :md, NULL, :nm); END;", h=h, op=operation, md=p["mode"],
-                        nm=f"TUFU_IMP_{datetime.datetime.now():%H%M%S%f}")
+            cur.execute("BEGIN :h := DBMS_DATAPUMP.OPEN(:op, :md, NULL, :nm, :vr); END;", h=h, op=operation, md=p["mode"],
+                        vr=p.get("version") or "COMPATIBLE",
+                        nm=f"TUFU_{'EXP' if operation == 'EXPORT' else 'IMP'}_{datetime.datetime.now():%H%M%S%f}")
             handle = int(h.getvalue())
         add = "BEGIN DBMS_DATAPUMP.ADD_FILE(:h, :f, :d, NULL, DBMS_DATAPUMP.KU$_FILE_TYPE_{}); END;"
         for name in dumps:
@@ -270,6 +353,8 @@ def run_pump(job: Job, s: ora.Session, operation: str, p: Dict[str, Any], direct
             s.run("BEGIN DBMS_DATAPUMP.METADATA_REMAP(:h, :n, :o, :v); END;", h=handle, n=name, o=old, v=new)
         for name, value in p["parameters"]:
             s.run("BEGIN DBMS_DATAPUMP.SET_PARAMETER(:h, :n, :v); END;", h=handle, n=name, v=value)
+        for name, value in p.get("data_filters", ()):
+            s.run("BEGIN DBMS_DATAPUMP.DATA_FILTER(:h, :n, :v); END;", h=handle, n=name, v=value)
         if p["parallel"] > 1:
             s.run("BEGIN DBMS_DATAPUMP.SET_PARALLEL(:h, :n); END;", h=handle, n=p["parallel"])
         try:
@@ -345,13 +430,14 @@ def _create_user(job: Job, s: ora.Session, name: str, password: str, dba: bool):
 # ---- the whole restore -------------------------------------------------------
 
 def restore(job: Job, profile: Dict[str, Any], directory: str, paths: Sequence[str], options: Dict[str, Any],
-            on_server: Sequence[str] = ()) -> Dict[str, Any]:
+            on_server: Sequence[str] = (), allow_plain: bool = False) -> Dict[str, Any]:
     """paths: dump files on this computer. on_server: names of files that are already in the directory (never removed)."""
     try:
         ora.guard_change(profile, "The restore")
         p = plan(options, profile.get("username", ""))
         directory, on_server = ident(directory, "directory name"), [file_name(n) for n in on_server]
         if options.get("new_user_password"):
+            logger.register_secret(options["new_user_password"])   # before anything can fail and write a log
             oracle_password(options["new_user_password"])
     except (ValueError, ora.OracleError) as e:
         raise JobFailed(str(e))
@@ -382,10 +468,11 @@ def restore(job: Job, profile: Dict[str, Any], directory: str, paths: Sequence[s
                     raise JobFailed(f"{n} was not found in {directory} ({row['path']}) on the server. Capital letters count on Linux.")
             job.log(f"Server folder: {directory} = {row['path']}")
             if paths:
+                check_private(job, s, profile, allow_plain)
                 job.status("2/5 Uploading the dump to the server", 0)
                 for path, name in zip(paths, names):
                     ours.append(name)
-                    upload(job, s, directory, path, name)
+                    upload(job, s, directory, path, name, profile)
             dumps = names + list(on_server)
 
             job.status("3/5 Reading which schemas are in the dump")
@@ -428,12 +515,7 @@ def restore(job: Job, profile: Dict[str, Any], directory: str, paths: Sequence[s
                     job.warn(f"{t} has {bad} invalid object(s).")
             return {"schemas": targets}
     except ora.OracleError as e:
-        text = str(e)
-        if re.search(r"ORA-(29280|29283|29289|06550)", text):
-            text += (f"\n\nThe server refused access to the folder {directory}. Its administrator can allow it with:\n"
-                     f"GRANT READ, WRITE ON DIRECTORY {directory} TO {profile.get('username')};\n"
-                     f"GRANT EXECUTE ON UTL_FILE TO {profile.get('username')};")
-        raise JobFailed(text)
+        raise JobFailed(explain_access(str(e), directory, profile))
     finally:
         _clean(job, profile, directory, ours)
 

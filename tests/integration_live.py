@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -110,6 +111,11 @@ def bridge_dump_folder(ctx):
     return str(host)
 
 
+def server_folder(p):
+    """Where the "distant" server keeps dumps: the mapped folder, or the one that is filled with docker cp."""
+    return p.get("container_dump_path") or "/opt/oracle/oradata/it_dump"
+
+
 def remote_checks(ctx, p, folder, path, path2, check):
     from app.services import migration
     from app.services import oracle_service as ora
@@ -117,13 +123,13 @@ def remote_checks(ctx, p, folder, path, path2, check):
     from app.services import remote_restore as rr
     far = {**p, "container": "", "windows_dump_path": "", "container_dump_path": ""}
     with ora.session(p) as s:
-        s.run("CREATE OR REPLACE DIRECTORY IT_REMOTE AS '/opt/oracle/oradata/it_dump'")
+        s.run(f"CREATE OR REPLACE DIRECTORY IT_REMOTE AS '{server_folder(p)}'")
         for u in ("IT_FAR", "IT_OWN", "IT_CANCEL"):
             if s.value("SELECT COUNT(*) FROM dba_users WHERE username=:u", u=u):
                 s.run(f"DROP USER {u} CASCADE")
         check("remote: folders listed", "IT_REMOTE" in [x["name"] for x in rr.directories(s)])
     opts = {"mode": "SCHEMA", "schemas": "IT_SRC", "remap_schema_old": "IT_SRC", "remap_schema_new": "IT_FAR", "new_user_password": "Far_Pw5xx"}
-    box = lambda: ctx.docker.call(["exec", NAME, "ls", "/opt/oracle/oradata/it_dump"])
+    box = lambda: ctx.docker.call(["exec", NAME, "ls", server_folder(p)])
     before = str(box())
 
     def far_restore(title, o, files=(str(path),), there=(), who=far):
@@ -163,6 +169,187 @@ def remote_checks(ctx, p, folder, path, path2, check):
             time.sleep(2)
         made = s.value("SELECT COUNT(*) FROM dba_users WHERE username='IT_CANCEL'")
     check("remote: cancel stops and cleans up", job.state == "Cancelled" and not left and not made and str(box()) == before, (job.state, left, made, box()))
+
+
+class Proxy:
+    """Stands between the application and the test database, to cut the network or to add TLS."""
+    def __init__(self, target, address="127.0.0.2", tls=None):
+        import socket
+        self.target, self.tls, self.cut_after, self.cuts, self.bytes = target, tls, 0, 0, 0
+        self.server = socket.create_server((address, 0))
+        self.address, self.port = self.server.getsockname()
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self):
+        import socket
+        while True:
+            try:
+                a = self.server.accept()[0]
+            except OSError:
+                return
+            try:
+                a = self.tls.wrap_socket(a, server_side=True) if self.tls else a
+                b = socket.create_connection(("127.0.0.1", self.target))
+            except OSError:
+                a.close()
+                continue
+            for x, y in ((a, b), (b, a)):
+                threading.Thread(target=self._copy, args=(x, y, a, b), daemon=True).start()
+
+    def _copy(self, x, y, a, b):
+        import socket
+        try:
+            while data := x.recv(65536):
+                self.bytes += len(data)
+                if self.cut_after and self.bytes > self.cut_after:
+                    self.cut_after, self.cuts = 0, self.cuts + 1
+                    break
+                y.sendall(data)
+        except OSError:
+            pass
+        for s in (a, b):
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+
+def network_checks(ctx, p, folder, check):
+    """Backup of a 'distant' database, a broken network in both directions, and TLS."""
+    import datetime
+    import ssl
+    from app.services import migration
+    from app.services import oracle_service as ora
+    from app.services import remote_backup as rb
+    from app.services import remote_restore as rr
+    home = WORK / "remote backups"
+    home.mkdir(exist_ok=True)
+    proxy = Proxy(int(p["port"]))
+    far = {**p, "container": "", "windows_dump_path": "", "container_dump_path": "", "host": proxy.address, "port": proxy.port}
+    with ora.session(p) as s:
+        s.run(f"CREATE OR REPLACE DIRECTORY IT_REMOTE AS '{server_folder(p)}'")
+        for u in ("IT_NET", "IT_BIG"):
+            if s.value("SELECT COUNT(*) FROM dba_users WHERE username=:u", u=u):
+                s.run(f"DROP USER {u} CASCADE")
+    ora.execute_all(p, ora.sql_create_user("it_big", "Big_Pw7xx", "it_ts", "temp", "UNLIMITED", ["CREATE SESSION", "CREATE TABLE"]) + [
+        "CREATE TABLE it_big.b (id NUMBER PRIMARY KEY, r RAW(2000))",
+        "BEGIN FOR i IN 1..16000 LOOP INSERT INTO it_big.b VALUES (i, UTL_RAW.CAST_TO_RAW(DBMS_RANDOM.STRING('P', 1500))); END LOOP; COMMIT; END;"])
+    box = lambda: str(ctx.docker.call(["exec", NAME, "ls", server_folder(p)]))
+    before = box()
+
+    def save(title, o, who=far, allow=True):
+        return wait(ctx.jobs.submit(title, "backup", lambda j: rb.backup(j, who, "IT_REMOTE", str(home), o, allow)))
+    schema = {"mode": "SCHEMA", "target": "it_big", "prefix": "FAR", "compression": "GZIP", "consistent": True}
+    job = save("not allowed", schema, allow=False)
+    check("network: unencrypted copy needs consent", job.state == "Failed" and "not encrypted" in job.error and box() == before, job.error)
+    proxy.bytes, proxy.cut_after = 0, 9_000_000
+    job = save("backup with a broken network", schema)
+    check("network: remote backup survives a cut", job.state.startswith("Completed") and proxy.cuts == 1 and "Connected again" in "\n".join(job.lines), (job.error, proxy.cuts, list(job.lines)[-6:]))
+    check("network: nothing left on the server", box() == before, box())
+    path = job.result
+    proxy.bytes, proxy.cut_after = 0, 9_000_000
+    job = wait(ctx.jobs.submit("restore with a broken network", "restore", lambda j: rr.restore(
+        j, far, "IT_REMOTE", [path], {"mode": "SCHEMA", "schemas": "IT_BIG", "remap_schema_old": "IT_BIG", "remap_schema_new": "IT_NET", "new_user_password": "Net_Pw8xx"}, allow_plain=True)))
+    check("network: restore survives a cut", job.state.startswith("Completed") and proxy.cuts == 2, (job.error, proxy.cuts, list(job.lines)[-6:]))
+    same = migration.compare(migration.snapshot(p, "IT_BIG"), migration.snapshot(p, "IT_NET"))
+    with ora.session(p) as s:
+        differ = s.value("SELECT COUNT(*) FROM (SELECT * FROM it_big.b MINUS SELECT * FROM it_net.b)")
+    check("network: every row is identical", not same and differ == 0, (same, differ))
+    for title, o in (("tables, structure only", {"mode": "TABLES", "target": "it_big.b", "content": "METADATA_ONLY", "prefix": "FARTAB"}),
+                     ("data only, older version", {"mode": "SCHEMA", "target": "it_net", "content": "DATA_ONLY", "version": "12.1", "exclude": "", "prefix": "FARDATA"})):
+        job = save(title, o)
+        check(f"network: backup, {title}", job.state.startswith("Completed") and [x for x in job.lines if "WARNING" in x] == [x for x in job.lines if "not encrypted" in x] and Path(job.result).stat().st_size > 1000, (job.error, list(job.lines)[-4:]))
+    job = save("missing schema", {**schema, "target": "nope"})
+    check("network: missing schema is refused", job.state == "Failed" and "does not exist" in job.error, job.error)
+    job = ctx.jobs.submit("cancelled", "backup", lambda j: rb.backup(j, far, "IT_REMOTE", str(home), {**schema, "mode": "FULL", "prefix": "FARCANCEL"}, True))
+    while job.active and not any("Processing" in x or "Starting" in x for x in job.lines):
+        time.sleep(0.2)
+    ctx.jobs.cancel(job.id)
+    wait(job)
+    check("network: cancelled backup leaves nothing", job.state == "Cancelled" and box() == before and not list(home.glob("FARCANCEL*")) and not list(home.glob("*.part")), (job.state, box()))
+
+    # TLS: the certificate must be checked
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    key, now = rsa.generate_private_key(65537, 2048), datetime.datetime.now(datetime.timezone.utc)
+    who = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
+    cert = (x509.CertificateBuilder().subject_name(who).issuer_name(who).public_key(key.public_key()).serial_number(1).not_valid_before(now - datetime.timedelta(1))
+            .not_valid_after(now + datetime.timedelta(2)).add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost")]), False)
+            .add_extension(x509.BasicConstraints(True, None), True).sign(key, hashes.SHA256()))
+    (WORK / "wallet").mkdir(exist_ok=True)
+    (WORK / "server.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM) + key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    (WORK / "wallet" / "ewallet.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    context_ = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context_.load_cert_chain(WORK / "server.pem")
+    tls = Proxy(int(p["port"]), "127.0.0.1", context_)
+    safe = {**far, "host": "localhost", "port": tls.port, "protocol": "TCPS", "wallet": str(WORK / "wallet")}
+    for title, prof, good in (("trusted certificate", safe, True), ("unknown certificate", {**safe, "wallet": ""}, False), ("wrong server name", {**safe, "host": "127.0.0.1"}, False)):
+        try:
+            with ora.session(prof) as s:
+                worked, why = s.value("SELECT 1 FROM dual") == 1, ""
+        except ora.OracleError as e:
+            worked, why = False, str(e)
+        check(f"TLS: {title} is {'accepted' if good else 'refused'}", worked == good, why)
+    for x in (proxy, tls):
+        x.server.close()
+
+
+def network():
+    """Only the checks with a broken network and TLS. Needs the database and the folders that 'run' made."""
+    ctx, results = context(), []
+    p = {**json.loads(STATE.read_text(encoding="utf-8")), "name": "it"}
+
+    def check(title, ok, detail=""):
+        results.append(bool(ok))
+        print("PASS" if ok else "FAIL", title, "|", str(detail)[:300].replace("\n", " / "), flush=True)
+    network_checks(ctx, p, None, check)
+    print(f"{sum(results)}/{len(results)} passed")
+    return all(results)
+
+
+def schedule():
+    """Windows itself starts one backup of the test database. Uses a task, a password entry and a data folder of its own, and removes the first two."""
+    import datetime
+    import subprocess
+    import xml.sax.saxutils as sx
+    from app.services import scheduler
+    prof, name, data = json.loads(STATE.read_text(encoding="utf-8")), "tufu-it-schedule", WORK / "scheduled data"
+    data.mkdir(exist_ok=True)
+    os.environ["TUFU_DATA_DIR"] = str(data)
+    del os.environ["TUFU_MEMORY_CREDENTIALS"]        # the new process has to find the password in the real Credential Manager
+    ctx = context()
+    s = scheduler.new_schedule(name="it schedule", profile=name, backup_type="SCHEMA", target="IT_SRC", keep=2, retries=0)
+    start = datetime.datetime.now() + datetime.timedelta(seconds=75)
+    s.update(time=f"{start:%H:%M}", start=f"{start:%Y-%m-%d}", enabled=True)
+    program, arguments = scheduler.launch_command(s["id"])
+    wrapper = WORK / "run.cmd"       # only to give the task the test's data folder
+    wrapper.write_text(f'@set "TUFU_DATA_DIR={data}"\r\n@cd /d "{ROOT}"\r\n@"{program}" {arguments}\r\n', encoding="utf-8")
+    ok, job, task = False, None, {}
+    try:
+        ctx.config.save_profile(name, dict(prof))
+        ctx.store.save_schedule(s)
+        with __import__("unittest.mock").mock.patch.object(scheduler, "launch_command", return_value=(str(wrapper), "")):
+            scheduler.register(s)
+        task = scheduler.windows_tasks()[s["id"]]
+        print("registered; Windows says next run:", task["next"], "expected:", scheduler.next_run(s), flush=True)
+        for _ in range(140):
+            time.sleep(2)
+            job = next((j for j in ctx.store.jobs() if j["kind"] == "scheduled backup" and j["ended"]), None)
+            if job:
+                break
+        time.sleep(3)
+        task = scheduler.windows_tasks()[s["id"]]
+        print("job:", job and (job["state"], job["error"]), "| last run:", task["last"], "| result:", task["result"])
+        ok = bool(job) and job["state"] == "Completed" and task["result"] == "0"
+        shutil.copy2(wrapper, WORK / "run.txt")
+    finally:
+        scheduler.unregister(s["id"])
+        ctx.config.store.delete(name)       # only the test's own entry in Credential Manager
+    left = s["id"] in scheduler.windows_tasks()
+    print("PASS" if ok and not left else "FAIL", "Windows ran the schedule; task left behind:", left)
+    return ok and not left
 
 
 def remote():
@@ -280,6 +467,7 @@ def run():
     check("shell injection refused", not ok, msg)
 
     remote_checks(ctx, p, folder, path, path2, check)
+    network_checks(ctx, p, folder, check)
 
     # cancel a running export: the job must be gone from the database too
     job = ctx.jobs.submit("cancel me", "backup", lambda j: ctx.backup(p).execute_backup(
@@ -311,7 +499,7 @@ def run():
 
     logs = "".join(f.read_text(encoding="utf-8") for f in (WORK / "data" / "logs").glob("*.log"))
     logs += "".join(ctx.store.job_log(j["id"]) for j in ctx.store.jobs())
-    leaked = [x for x in (prof["password"], "Given_Pw3x", "Mig_Pw4xx", "Other-Pw2 y", "Far_Pw5xx", "Own_Pw6xx") if x in logs]
+    leaked = [x for x in (prof["password"], "Given_Pw3x", "Mig_Pw4xx", "Other-Pw2 y", "Far_Pw5xx", "Own_Pw6xx", "Big_Pw7xx", "Net_Pw8xx") if x in logs]
     check("no password in any log", not leaked, len(leaked))
     print(f"{sum(results)}/{len(results)} passed")
     return all(results)
@@ -329,5 +517,5 @@ def clean():
 
 
 if __name__ == "__main__":
-    out = {"create": create, "attach": attach, "run": run, "remote": remote, "clean": clean}[sys.argv[1]]()
+    out = {"create": create, "attach": attach, "run": run, "remote": remote, "network": network, "schedule": schedule, "clean": clean}[sys.argv[1]]()
     sys.exit(0 if out in (True, None, "Completed", "Completed with warnings") else 1)

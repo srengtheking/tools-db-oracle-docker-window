@@ -40,7 +40,7 @@ def spec_from_container(c: dict) -> ContainerSpec:
 
 def windows_folders(c: dict) -> list:
     """Windows folders that are mapped into the container."""
-    return [x["source"] for x in c["mounts"] if x["type"] == "bind" and x["source"][1:2] == ":"]
+    return [x["source"] for x in c.get("mounts") or () if x["type"] == "bind" and x["source"][1:2] == ":"]
 
 
 class ContainersPage(Page):

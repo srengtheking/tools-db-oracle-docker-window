@@ -33,7 +33,20 @@ def dsn(profile: Dict[str, Any]) -> str:
     host = (profile.get("host") or "localhost").strip()
     port, name = int(profile.get("port") or 1521), (profile.get("service") or "").strip()
     kind = "sid" if profile.get("connect_by") == "SID" else "service_name"
-    return oracledb.makedsn(host, port, **{kind: name})
+    text = oracledb.makedsn(host, port, **{kind: name})
+    return text.replace("(PROTOCOL=TCP)", "(PROTOCOL=TCPS)") if is_tls(profile) else text
+
+
+def is_tls(profile: Dict[str, Any]) -> bool:
+    return str(profile.get("protocol") or "").upper() == "TCPS"
+
+
+def _tls(profile: Dict[str, Any]) -> Dict[str, Any]:
+    """The server's certificate and name are always checked: encryption without that can be read by whoever sits in between."""
+    if not is_tls(profile):
+        return {}
+    wallet = (profile.get("wallet") or "").strip()
+    return {"ssl_server_dn_match": True, **({"wallet_location": wallet} if wallet else {})}
 
 
 # Credentials the database refused. They are not sent again until they change or the user tests them:
@@ -59,7 +72,7 @@ def connect(profile: Dict[str, Any]):
         "username", "").upper() == "SYS" else oracledb.AUTH_MODE_DEFAULT
     try:
         con = oracledb.connect(user=profile.get("username"), password=profile.get("password"), dsn=dsn(profile),
-                               mode=mode, tcp_connect_timeout=float(profile.get("timeout") or 10))
+                               mode=mode, tcp_connect_timeout=float(profile.get("timeout") or 10), **_tls(profile))
         con.autocommit = False
         return con
     except (oracledb.Error, OSError, ValueError, TypeError) as e:
@@ -90,13 +103,14 @@ def clean_error(e: Exception) -> str:
 def session(profile: Dict[str, Any], timeout: int = 60) -> Iterator["Session"]:
     con = connect(profile)
     con.call_timeout = timeout * 1000
+    current = Session(con)
     try:
-        yield Session(con)
+        yield current
     except oracledb.Error as e:
         raise OracleError(clean_error(e))
     finally:
         try:
-            con.close()
+            current.con.close()     # not always the first connection: a long copy may have connected again
         except oracledb.Error:
             pass
 
@@ -698,6 +712,21 @@ class Workspace:
             raise OracleError(clean_error(e))
 
 
+def encrypted(s: "Session", profile: Dict[str, Any]) -> bool:
+    """Whether this session's network traffic is encrypted. False when it cannot be proven."""
+    if is_tls(profile) or str(s.value("SELECT SYS_CONTEXT('USERENV','NETWORK_PROTOCOL') FROM dual") or "").lower() == "tcps":
+        return True
+    try:    # native encryption, only with an Oracle Client; ordinary users may not read this view
+        rows = s.rows("SELECT network_service_banner AS b FROM v$session_connect_info WHERE sid = SYS_CONTEXT('USERENV','SID')")
+        return any(re.search(r"(AES|3DES|RC4|ARIA|SEED|GOST)\S* encryption service adapter", r["b"] or "", re.I) for r in rows)
+    except oracledb.Error:
+        return False
+
+
+def is_this_computer(profile: Dict[str, Any]) -> bool:
+    return (profile.get("host") or "localhost").strip().lower() in ("localhost", "127.0.0.1", "::1")
+
+
 def identity(profile: Dict[str, Any]) -> Tuple:
     """What decides which database and which account a session belongs to."""
-    return tuple(str(profile.get(k) or "") for k in ("host", "port", "service", "connect_by", "username", "role"))
+    return tuple(str(profile.get(k) or "") for k in ("host", "port", "protocol", "wallet", "service", "connect_by", "username", "role"))

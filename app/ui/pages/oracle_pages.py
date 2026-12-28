@@ -56,8 +56,12 @@ class ConnectionsPage(Page):
         d.add(row(button("Detect folder", self._detect, tip="Reads the folder mapping of the container and tests it")))
         d.add(label("Leave the folders empty to detect them automatically.", "muted", True))
         v.addWidget(d)
-        a = Section("More options", "Oracle version, SID, SYSDBA, timeout")
-        a.add(form(("Oracle version", self.ver), ("Connect by", self.by), ("Role", self.role), ("Timeout", self.timeout)))
+        a = Section("More options", "Encryption, Oracle version, SID, SYSDBA, timeout")
+        self.tls, self.wallet = QCheckBox("Encrypted connection (TLS)"), PathEdit()
+        self.tls.setToolTip("Needs a TCPS port on the server, often 2484. The certificate and the name of the server are checked.")
+        self.wallet.setToolTip("Folder with ewallet.pem. Leave it empty when Windows already trusts the server's certificate.")
+        a.add(self.tls)
+        a.add(form(("Oracle version", self.ver), ("Connect by", self.by), ("Role", self.role), ("Timeout", self.timeout), ("Certificate folder", self.wallet)))
         v.addWidget(a)
         v.addStretch(1)
         self.result = label("", "", True)
@@ -117,13 +121,14 @@ class ConnectionsPage(Page):
         self.ver.setCurrentIndex(max(0, self.ver.findText(p.get("oracle_version") or "Detect"))), self.timeout.setValue(int(p.get("timeout") or 10))
         self.ro.setChecked(bool(p.get("read_only", p.get("environment") == "Production")))
         self.container.setCurrentText(p.get("container", "")), self.win_dump.setText(p.get("windows_dump_path", "")), self.ctr_dump.setText(p.get("container_dump_path", ""))
+        self.tls.setChecked(ora.is_tls(p)), self.wallet.setText(p.get("wallet", ""))
         self.result.setText("")
 
     def _data(self):
         old = self.ctx.config.get_profile(self.original) or {}
         return {**old, "host": self.host.text().strip() or "localhost", "port": self.port.value(), "service": self.service.text().strip(), "connect_by": self.by.currentData(),
                 "username": self.user.text().strip(), "password": self.pwd.text(), "role": self.role.currentData() or "", "environment": self.env.currentText(),
-                "oracle_version": self.ver.currentData() or "", "timeout": self.timeout.value(), "read_only": self.ro.isChecked(), "container": self.container.currentText().strip(),
+                "oracle_version": self.ver.currentData() or "", "timeout": self.timeout.value(), "protocol": "TCPS" if self.tls.isChecked() else "", "wallet": self.wallet.text().strip(), "read_only": self.ro.isChecked(), "container": self.container.currentText().strip(),
                 "windows_dump_path": self.win_dump.text(), "container_dump_path": self.ctr_dump.text().strip(), "docker_path": old.get("docker_path", "docker"),
                 "last_backup": old.get("last_backup", ""), "last_restore": old.get("last_restore", "")}
 

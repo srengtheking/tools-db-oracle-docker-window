@@ -11,7 +11,7 @@ from PySide6.QtCore import QDate, QTime
 
 from app.backup_manager import BackupManager
 from app.core.jobs import JobFailed
-from app.services import dumpfiles, migration, remote_restore, scheduler
+from app.services import dumpfiles, migration, remote_backup, remote_restore, scheduler
 from app.services import oracle_service as ora
 from app.ui.pages.dashboard import when
 from app.ui.theme import C
@@ -23,11 +23,40 @@ COMPRESS = [("GZIP file (.dmp.gz), recommended", "GZIP"), ("ZIP file (.zip)", "Z
             ("Oracle: everything (needs the Advanced Compression license)", "ORACLE_NATIVE")]
 
 
+def ask_unencrypted(page, prof, private) -> bool:
+    """A dump over an unprotected network only with the user's consent."""
+    if private or ora.is_this_computer(prof):
+        return True
+    return confirm(page, "This connection is not encrypted", f"The dump holds your data in readable form. Between this computer and {prof.get('host')}, others on the network could read it.\n\n"
+                   "Safer: turn on 'Encrypted connection (TLS)' in Connections, or use a VPN.", "Send it anyway", True)
+
+
+def server_folders(page, prof, box, note, then=lambda private: None):
+    """Fill box with the folders of the server that this user may use."""
+    name, before = page.ctx.active_name, box.currentData()
+    note.setText("Reading the folders of the server…")
+
+    def read():
+        with ora.session(prof, 30) as s:
+            return remote_restore.directories(s), ora.encrypted(s, prof)
+
+    def show(r):
+        if name != page.ctx.active_name:
+            return
+        box.clear()
+        for d in r[0]:
+            box.addItem(f"{d['name']}  ({d['path']})", d["name"])
+        box.setCurrentIndex(max(0, box.findData(before)))
+        note.setText("" if r[0] else "This user may not use any folder on the server. Its administrator can allow one with GRANT READ, WRITE ON DIRECTORY.")
+        then(r[1])
+    page.run(read, show, lambda e: (box.clear(), note.setText(f"The server could not be reached: {e}")) if name == page.ctx.active_name else None)
+
+
 def need_container(page) -> bool:
     if page.ctx.profile().get("container"):
         return True
     show_error(page, "This runs inside the database's Docker container, and this connection has none. "
-                     "For a database on another server you can restore dump files, but not make backups.", "Not available for this connection")
+                     "For a database on another server, use Back Up and Restore.", "Not available for this connection")
     return False
 
 
@@ -78,6 +107,13 @@ class BackupPage(Page):
         v.setSpacing(14)
         c = Card("What to back up")
         self.who = c.add(label("", "muted", True))
+        self.server_box, self.folder, self.local, self.server_note = QWidget(), combo([]), PathEdit(), label("", "muted", True)
+        sv = QVBoxLayout(self.server_box)
+        sv.setContentsMargins(0, 0, 0, 0)
+        sv.addLayout(form(("Folder on the server", self.folder), ("Save to this computer", self.local)))
+        sv.addWidget(self.server_note)
+        self.folder.setToolTip("The dump is written here first, then copied to this computer and removed from the server.")
+        c.add(self.server_box)
         self.mode = combo([("Full database", "FULL"), ("Schemas", "SCHEMA"), ("Tables", "TABLES")])
         self.target = NamePicker(self, lambda: self.mode.currentData())
         self.content = combo([("Structure and data", "ALL"), ("Structure only", "METADATA_ONLY"), ("Data only", "DATA_ONLY")])
@@ -113,6 +149,17 @@ class BackupPage(Page):
 
     def on_show(self, **kw):
         p = self.ctx.profile()
+        self.remote, self.private = remote_restore.is_remote(p), False
+        self.server_box.setVisible(self.remote)
+        for w in (self.parallel, self.split_size):
+            w.setEnabled(not self.remote)
+            w.setToolTip("Not available for a database on another server" if self.remote else "")
+        if self.remote:
+            self.who.setText(f"{self.ctx.active_name} · {p.get('host')}:{p.get('port')} · service {p.get('service')}")
+            if not self.local.text():
+                self.local.setText(p.get("windows_dump_path") or self.ctx.settings["remote_backup_folder"])
+            self._list_local()
+            return server_folders(self, p, self.folder, self.server_note, lambda private: setattr(self, "private", private))
         folder = p.get("windows_dump_path", "")
         try:
             free = f"{format_bytes(shutil.disk_usage(folder).free)} free" if folder else "found automatically from the container"
@@ -120,6 +167,38 @@ class BackupPage(Page):
             free = "folder not found; it will be detected from the container"
         self.who.setText(f"{self.ctx.active_name} · container {p.get('container') or 'none'} · service {p.get('service')}\nDestination: {folder or 'Windows dump folder'} ({free})")
         self.files.set_rows([f for f in dumpfiles.scan({folder: ""}) if f["kind"].startswith("Dump")] if folder else [])
+
+    def _list_local(self):
+        folder = self.local.text()
+        self.files.set_rows([f for f in dumpfiles.scan({folder: ""}) if f["kind"].startswith("Dump")] if folder else [])
+
+    def _remote_options(self):
+        return {**self._extra(), "mode": self.mode.currentData(), "target": self.target.text(), "prefix": self.prefix.text().strip(), "compression": self.compress.currentData(),
+                **({"parallel": 1, "filesize": ""} if self.remote else {})}
+
+    def _start_remote(self):
+        prof, name, folder, local = self.ctx.profile(), self.ctx.active_name, self.folder.currentData(), self.local.text().strip()
+        try:
+            o = self._remote_options()
+            remote_backup.plan(o, prof.get("username", ""))
+        except ValueError as e:
+            return show_error(self, str(e), "Check the options")
+        if not folder:
+            return show_error(self, self.server_note.text() or "Choose a folder on the server.", "No folder on the server")
+        if not Path(local or "?").is_dir():
+            return show_error(self, "Choose an existing folder on this computer.", "Where should the backup go?")
+        what = "the full database" if o["mode"] == "FULL" else o["target"]
+        if not confirm(self, "Start this backup?", f"Back up {what} from '{name}' on {prof.get('host')}.\nThe dump is written to {folder} on the server, copied to {local}, and then removed from the server.", "Start backup") \
+                or not ask_unencrypted(self, prof, self.private):
+            return
+        self.ctx.settings.set("remote_backup_folder", local)
+        private = self.private
+
+        def work(j):
+            path = remote_backup.backup(j, prof, folder, local, o, not private)
+            self.ctx.config.update_timestamp(name, "last_backup", f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S}")
+            return path
+        self.panel.watch(self.ctx.jobs.submit(f"Backup {what} ({name})", "backup", work, meta={"profile": name}))
 
     def _extra(self):
         if self.include.text().strip() and self.exclude.text().strip():
@@ -134,11 +213,15 @@ class BackupPage(Page):
     def _preview(self):
         def go():
             p = self.ctx.profile()
+            if self.remote:
+                return text_dialog(self, "Data Pump settings", f"DBMS_DATAPUMP export on {p.get('host')}, folder {self.folder.currentData()}\n\n" + remote_restore.describe(remote_backup.plan(self._remote_options(), p.get("username", ""))), 640, 380)
             text = f"docker exec -i {p.get('container')} expdp parfile=<sent privately>\n\nUSERID={p.get('username')}/********@{p.get('service')}\n" + "\n".join(self._params())
             text_dialog(self, "Data Pump parameters", re.sub(r"PREVIEW", re.sub(r"[^A-Za-z0-9_]", "_", self.prefix.text()).upper() + "_<date>_<time>", text), 640, 380)
         self.guard(go)
 
     def _start(self):
+        if self.remote:
+            return self._start_remote()
         if not need_container(self):
             return
         try:
@@ -281,22 +364,8 @@ class RestorePage(Page):
         rows = [f for f in dumpfiles.scan(folders) if f["kind"].startswith("Dump")]
         rows += [f for f in self.extra if Path(f["path"]).exists() and f["path"] not in [r["path"] for r in rows]]
         self.files.set_rows(rows)
-        self.server_note.setText("Reading the folders of the server…")
-        name, before = self.ctx.active_name, self.folder.currentData()
-
-        def read():
-            with ora.session(p, 30) as s:
-                return remote_restore.directories(s)
-
-        def show(found):
-            if name != self.ctx.active_name:
-                return
-            self.folder.clear()
-            for d in found:
-                self.folder.addItem(f"{d['name']}  ({d['path']})", d["name"])
-            self.folder.setCurrentIndex(max(0, self.folder.findData(before)))
-            self.server_note.setText("" if found else "This user may not use any folder on the server. Its administrator can allow one with GRANT READ, WRITE ON DIRECTORY.")
-        self.run(read, show, lambda e: (self.folder.clear(), self.server_note.setText(f"The server could not be reached: {e}")) if name == self.ctx.active_name else None)
+        self.private = False
+        server_folders(self, p, self.folder, self.server_note, lambda private: setattr(self, "private", private))
 
     def _start_remote(self):
         prof, name, folder = self.ctx.profile(), self.ctx.active_name, self.folder.currentData()
@@ -320,8 +389,10 @@ class RestorePage(Page):
         if not confirm(self, "Restore to another server?", f"{what}\nTarget: '{name}' ({prof.get('environment', 'Local')}) on {prof.get('host')}\nSchemas: {schemas}\n{size}\n\n"
                        f"Existing tables: {self.actions_[k].text()}\n{self.danger.text()}", "Start restore", k in ("TRUNCATE", "REPLACE")):
             return
-        paths = [r["path"] for r in rows]
-        self.panel.watch(self.ctx.jobs.submit(f"Restore {what} ({name})", "restore", lambda j: remote_restore.restore(j, prof, folder, paths, o, there), meta={"profile": name}))
+        if rows and not ask_unencrypted(self, prof, self.private):
+            return
+        paths, private = [r["path"] for r in rows], self.private
+        self.panel.watch(self.ctx.jobs.submit(f"Restore {what} ({name})", "restore", lambda j: remote_restore.restore(j, prof, folder, paths, o, there, not private), meta={"profile": name}))
 
     def _file(self):
         s = sorted(r["name"] for r in self.files.selection())

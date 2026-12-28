@@ -14,6 +14,7 @@ DEFAULTS: Dict[str, Any] = {
     "docker_path": "docker",
     "oracle_client_dir": "",
     "dump_folders": [],
+    "remote_backup_folder": "",
     "page_size": 200,
 }
 
