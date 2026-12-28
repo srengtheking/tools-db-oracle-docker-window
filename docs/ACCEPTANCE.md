@@ -46,6 +46,6 @@ First write down: *Apple menu > About This Mac* (chip or processor, macOS versio
 
 - [ ] Oracle 19c: live test, and moving a schema from 12c to 19c
 - [ ] A dump of several gigabytes
-- [ ] Install for all users on Windows, and click through both installers
+- [ ] Click through both installers on Windows, also once for all users
 - [ ] Khmer texts read by a native speaker
 - [ ] The owner approves the release

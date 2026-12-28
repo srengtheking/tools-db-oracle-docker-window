@@ -30,7 +30,7 @@ keywords: expdp export
 
 Used signs: headings, lists, tables, code blocks with a language, `[text](topic#heading)`, pictures, `> [!NOTE]`, `> [!TIP]`, `> [!WARNING]`, and `::: windows` or `::: macos` until `:::` for steps of one system. HTML is shown as text.
 
-A picture opens large with a click, in the program and on the website. After changing a text run `python scripts/build-site.py` and commit `web/`.
+A picture opens large with a click, in the program and on the website. After changing a text run `python scripts/build-site.py` and commit `web/content`.
 
 Error topics have the parts *Meaning, Possible causes, Check safely, Solution, In TUFU DB Tools*. Never recommend a command that can delete data, or that turns off a protection.
 

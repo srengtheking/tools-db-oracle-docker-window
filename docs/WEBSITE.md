@@ -1,32 +1,38 @@
 # Website
 
-Static pages for Vercel. Planned address: `https://tufu-db-tools.vercel.app/`, if the name is free. **It is not published yet.**
+React pages for Vercel, in `web/`. Planned address: `https://tufu-db-tools.vercel.app/`, if the name is free. **It is not published yet.**
+
+Two steps. The first needs only Python, the second Node.js 22.12 or newer:
 
 ```bash
 python scripts/build-site.py
 ```
+```bash
+cd web && npm ci && npm run build
+```
 
-Writes `web/public`, which is in Git, and stops without changing anything when a link, a picture, a heading or a release entry is wrong. Only Python is needed. It replaces only the files listed in `web/public.files.txt`.
+The first one turns the texts of the project into `web/content`, which is in Git, and stops without changing anything when a link in a text or a release entry is wrong. The second one draws the pages into `web/dist`, which is not in Git; Vercel does it itself. Working on the look: [web/README.md](../web/README.md).
 
-| Option | |
+| Option of `build-site.py` | |
 |---|---|
-| `--check` | Changes nothing. Fails when `web/public` does not fit the sources (used by `ci.yml`) |
+| `--check` | Changes nothing. Fails when `web/content` does not fit the sources |
+| `--check-pages web/dist` | Checks the finished pages: every link, picture and heading, nothing from other servers |
 | `--update-releases` | First reads the published releases from GitHub. Use it after publishing one |
-| `--out FOLDER` `--url ADDRESS` | Another folder, or another address |
+| `--url ADDRESS` | Another address |
 
-To look at it: `python -m http.server --directory web/public 8000`
+`ci.yml` does all of this for every push.
 
 ## Sources
 
 | | |
 |---|---|
 | Texts of the guide | `guide/`, the same as in the program: [USER_GUIDE.md](USER_GUIDE.md) |
-| Other pages | `website/pages/<language>/`, `website/text.json` |
+| Other texts | `website/pages/<language>/`, `website/text.json` |
 | Changelog | `CHANGELOG.md` |
 | Downloads | `website/releases.json` (from GitHub), `website/metadata/` (signatures), `website/platforms.json` (address, what was tested) |
-| Look | `website/style.css`, `site.js`, `theme.js` |
+| Look and behaviour | `web/src/` |
 
-The site loads nothing from other servers, sets no cookies, and counts no visitors. Dark mode and the chosen system are kept in the browser.
+The site loads nothing from other servers, sets no cookies, and counts no visitors. Dark mode, the chosen system and the hidden list of topics are kept in the browser.
 
 ## Downloads page
 
@@ -49,7 +55,7 @@ From then on **every push to the production branch changes the public website**.
 
 1. Write into `website/platforms.json` what was tested, and publish the release on GitHub.
 2. `python scripts/build-site.py --update-releases`
-3. Look at *Downloads*, commit `website/` and `web/`, and push.
+3. Look at *Downloads*, commit `website/` and `web/content`, and push.
 
 ## GitHub Pages
 

@@ -7,7 +7,7 @@ TUFU DB Tools: a desktop application for Windows and macOS, for Oracle databases
 - Run: `python main.py`
 - Tests: `python -m unittest discover -s tests`
 - Build: `build.bat` in the root folder (`build.bat nopause` in scripts). Never a manual PyInstaller command
-- Build on a Mac: `bash scripts/build-macos.sh`. Website: `python scripts/build-site.py`, then commit `web/` too
+- Build on a Mac: `bash scripts/build-macos.sh`. Website: `python scripts/build-site.py`, then `npm run build` in `web/`
 - Live test on a throwaway database: [docs/TESTING.md](docs/TESTING.md)
 
 ## Security rules
@@ -38,7 +38,7 @@ TUFU DB Tools: a desktop application for Windows and macOS, for Oracle databases
 - Text in `t("...")` can be translated in `app/ui/i18n.py`.
 
 - Everything that differs between Windows and macOS belongs in `app/system` ([docs/CROSS_PLATFORM.md](docs/CROSS_PLATFORM.md)). No `os.name` or `sys.platform` elsewhere. If a password store is missing, keep passwords in memory only.
-- After changing a page, correct its topic in `guide/en` ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)). The website uses the same texts: run `python scripts/build-site.py`. Never edit `web/public` by hand.
+- After changing a page, correct its topic in `guide/en` ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)). The website uses the same texts: run `python scripts/build-site.py` and commit `web/content`. Never edit `web/content` by hand; the look is in `web/src`.
 - Never publish the website, a tag or a release without the owner's approval.
 
 ## Keep what works

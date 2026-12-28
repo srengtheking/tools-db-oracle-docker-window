@@ -1,34 +1,46 @@
-# Website for Vercel
+# Website
 
-The finished pages of the website. Everything in `public/` is **made by a script**: do not edit it, change the sources ([docs/WEBSITE.md](../docs/WEBSITE.md)) and run this in the main folder:
+React with JSX, made from the template of `npm create vite@latest web -- --template react`. Every page is also written as finished HTML, so it opens at once and search engines can read it.
 
 ```bash
-python scripts/build-site.py
+npm install
+```
+```bash
+npm run dev
 ```
 
-Then commit `web/` together with the sources. `ci.yml` fails when `public/` does not fit the sources.
-
-| | |
+| Command | |
 |---|---|
-| `public/` | The pages, pictures, styles and scripts. The only thing that Vercel serves |
-| `public.files.txt` | Files that the script made. It replaces and deletes only these, and never your own files |
-| `vercel.json` | Settings for Vercel: no build, no installation, security headers, addresses with `/` at the end |
+| `npm run dev` | Development server; changes appear at once |
+| `npm run build` | The finished website in `dist/` |
+| `npm run preview` | Shows `dist/` on this computer |
+| `npm run lint` | Finds mistakes in the code |
 
-## Settings in Vercel
+| Folder | |
+|---|---|
+| `src/pages/` | One component for each kind of page |
+| `src/components/` | Header, search, pictures, lists |
+| `src/index.css` | The look |
+| `content/` | Texts, pictures and downloads. **Made by a script, do not edit**: change the sources and run `python scripts/build-site.py` in the main folder ([docs/WEBSITE.md](../docs/WEBSITE.md)) |
+| `site.js`, `prerender.js` | How a page of `content/` becomes an HTML file |
+
+## Publish on Vercel
 
 *Add New > Project*, import the GitHub repository, then:
 
 | Setting | Value |
 |---|---|
 | Project Name | `tufu-db-tools` |
-| Framework Preset | Other |
+| Framework Preset | Vite |
 | Root Directory | `web` |
-| Build Command | empty (switch *Override* on) |
-| Output Directory | `public` |
-| Install Command | empty (switch *Override* on) |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+| Install Command | `npm ci` |
 | Environment Variables | none |
 
-The address is then `https://tufu-db-tools.vercel.app/`, **if that name is still free**. With another address, change `url` in `website/platforms.json` and run the script again: the pages, `sitemap.xml` and `robots.txt` contain it.
+`vercel.json` says the same, so after choosing the *Root Directory* nothing else has to be typed. Node.js 22.12 or newer is needed.
+
+The address is then `https://tufu-db-tools.vercel.app/`, **if that name is still free**. With another address, change `url` in `website/platforms.json`, run `python scripts/build-site.py` and commit: the pages, `sitemap.xml` and `robots.txt` contain it.
 
 > **After the project is connected, Vercel publishes by itself.** Every push to the production branch (normally `main`) changes the public website, and every push to another branch gets a preview address. This folder must be on the production branch: merge the branch first, or choose another one in *Settings > Environments > Production*.
 

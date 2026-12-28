@@ -1,0 +1,15 @@
+icon.png
+images/appearance.jpg
+images/backup.jpg
+images/charset.jpg
+images/connections.jpg
+images/containers.jpg
+images/create.jpg
+images/dashboard.jpg
+images/guide.jpg
+images/restore.jpg
+images/schedules.jpg
+images/sql.jpg
+km/search.json
+search.json
+site.json

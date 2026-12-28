@@ -9,7 +9,7 @@ Version 2.0.0-rc.3, 2026-12-28.
 | macOS 15, Intel | The same as Apple Silicon |
 | Oracle 19c | **Never tested** |
 
-For rc.3 on Windows: 270 automated tests (2 of them only run on a Mac and were skipped), and the live test again: 51 of 51. New live tests: 9 of 9 for the full backup, all compressions and a 2 GB dump, 7 of 7 between two containers.
+For rc.3 on Windows: 272 automated tests (2 of them only run on a Mac and were skipped), and the live test again: 51 of 51. New live tests: 9 of 9 for the full backup, all compressions and a 2 GB dump, 7 of 7 between two containers.
 
 **How it was tested**: *Unit* = automated test without Docker or Oracle. *Live* = against a real Oracle 12.2.0.1 Standard Edition database, created for the test in Docker Desktop on Windows 11. *Screen* = the page was rendered and looked at. *Not tested* = written, never run for real.
 
@@ -41,15 +41,16 @@ For rc.3 on Windows: 270 automated tests (2 of them only run on a Mac and were s
 | Processor of image and computer, emulation only by choice | Implemented | Unit. Emulation itself: **not tested** |
 | macOS: Keychain, launchd, folders, menus | Implemented | Unit on GitHub's Macs, with the real Keychain and launchd. The visible program, menus and first start: **not tested** |
 | macOS: application and DMG | Implemented | Built on GitHub for both processors; ad-hoc signature and DMG checked, self-test from the mounted DMG. Installing by hand and Gatekeeper: **not tested** |
-| Website for Vercel | Implemented, **not published** | Unit; all 109 pages opened in a real browser on this computer, light, dark, Khmer and phone size. Never on Vercel itself |
+| Website for Vercel, with React | Implemented, **not published** | Unit; every page opened in a real browser on this computer, light, dark, Khmer and phone size. Never on Vercel itself |
 | Job history, notifications, logs, diagnostics | Implemented | Unit, screen |
 | Windows Credential Manager | Implemented | Live |
 | Settings of version 1 and of the beta | Implemented | Unit, self-test of the EXE |
-| EXE, portable and folder | Implemented | rc.2: built with `build.bat`; portable file and folder version: every page and all styles opened, settings of an older version read, real login to the test database. Idle on the test computer: 90 to 100 MB memory, below 1% of one processor |
-| Setup EXE and MSI | Implemented | Per user, silent, on Windows 11: install, start, repair (MSI), upgrade, refused downgrade, refusing to install next to each other, uninstall; settings unchanged. rc.2 also replaced a real installation of rc.1, with both installers. Not tested: for all users, clicking through the pages, upgrade from `install.ps1`, removal of Windows tasks at uninstall |
+| EXE, portable and folder | Implemented | rc.3: built with `build.bat`; portable file and folder version: every page and all styles opened, settings of an older version read, real login to the test database. Idle on the test computer: 90 to 100 MB memory, below 1% of one processor |
+| Setup EXE and MSI | Implemented | Per user, silent, on Windows 11: install, start, repair (MSI), upgrade, refused downgrade, refusing to install next to each other, uninstall; settings unchanged. rc.3 also replaced a real installation of rc.2, with both installers. Uninstalling removes the Windows task of its own copy and no other. For all users: on GitHub's Windows Server 2022, install, start and remove. Not tested: clicking through the pages, upgrade from `install.ps1` |
 | Development signature | Implemented | Portable EXE, Setup EXE and MSI signed and checked. Changed, unsigned and self-signed-as-production files are refused |
-| GitHub: `ci.yml` | Implemented | Passed on GitHub for commit `ad808e0`: Windows x64, macOS Apple Silicon, macOS Intel, website |
-| GitHub: `release.yml`, `pages.yml` | Written | Syntax and rules checked. **Never run** |
+| GitHub: `ci.yml` | Implemented | Passed for rc.3: tests on Windows and Macs, both installers for one user and for all users, website |
+| GitHub: `release.yml` | Implemented | Its parts run in `ci.yml` for every push. The workflow itself first ran for rc.3 |
+| GitHub: `pages.yml` | Written | Its build was done on this computer. **Never run** |
 | Khmer interface | Navigation, buttons, fields, columns; long explanations in English | Unit, screen. Needs review by a native speaker |
 
 ## Not proven
@@ -74,9 +75,9 @@ For rc.3 on Windows: 270 automated tests (2 of them only run on a Mac and were s
 ## Remaining tasks
 
 1. Repeat the live test with a 19c image (`TUFU_IT_IMAGE`), and migrate 12c to 19c.
-2. Install for all users, and click through both installers once.
+2. Click through both installers once.
 3. Test the parts marked "not tested live".
 4. Review of the Khmer texts by a native speaker.
 5. Let the owner of a Mac do the list in [ACCEPTANCE.md](ACCEPTANCE.md).
-6. Create the `release` environment on GitHub and run the release workflow once.
+6. Protect the `release` environment on GitHub with yourself as reviewer: [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 7. Connect the repository to Vercel: [web/README.md](../web/README.md).

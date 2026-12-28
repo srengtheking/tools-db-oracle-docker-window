@@ -19,7 +19,7 @@ They need no Docker and no Oracle, and use a temporary data folder and an in-mem
 | `test_release.py` | One version everywhere, signatures and metadata, installer and workflow rules, no secrets in Git |
 | `test_guide.py` | User Guide: links, search, F1, first steps, languages |
 | `test_platform.py` | Rules of Windows and macOS, on every computer. Real Keychain and launchd only on a Mac |
-| `test_site.py` | Website: links, languages, downloads, safe generation, settings for Vercel, no foreign requests |
+| `test_site.py` | Website: content, languages, downloads, safe generation, settings for Vercel, fixed package versions. The finished pages are checked with `build-site.py --check-pages web/dist` |
 | `test_ui.py` | Interface without a visible window |
 
 `ci.yml` runs them on Windows, Apple Silicon and Intel, and there it also installs and removes both Windows installers. What a person must check: [ACCEPTANCE.md](ACCEPTANCE.md).

@@ -1,2 +1,2 @@
-web/public/** -text
-web/public.files.txt -text
+web/content/** -text
+web/content.files.txt -text

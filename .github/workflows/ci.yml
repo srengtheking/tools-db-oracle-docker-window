@@ -150,8 +150,14 @@ jobs:
           python-version: "3.15"
       - name: No passwords, keys or dumps in the repository
         run: python scripts/check_secrets.py
-      - name: Texts, links and pictures
-        run: python scripts/build-site.py --out "$RUNNER_TEMP/site"
-      - name: web/public is up to date and holds nothing else
+      - name: web/content fits the texts and holds nothing else
         run: python scripts/build-site.py --check
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Website, built as on Vercel
+        working-directory: web
+        run: npm ci --ignore-scripts && npm run lint && npm run build
+      - name: Finished pages, links and pictures
+        run: python scripts/build-site.py --check-pages web/dist
       - run: bash -n scripts/build-macos.sh

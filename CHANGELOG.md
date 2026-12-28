@@ -18,7 +18,7 @@ Release candidate. Not yet proven: Oracle 19c, and daily use on a Mac. See docs/
 - `release-metadata.json` says for each file how it is really signed
 
 ### Website
-- Pages for features, installation, tutorials, downloads, privacy and the whole User Guide, in English and Khmer
+- Pages for features, installation, tutorials, downloads, privacy and the whole User Guide, in English and Khmer, made with React
 
 ## 2.0.0-rc.2 (2026-12-28)
 
