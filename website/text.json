@@ -1,0 +1,36 @@
+{
+ "en": {
+  "nav": {"index": "Home", "features": "Features", "docs": "Documentation", "installation": "Installation", "tutorials": "Tutorials", "downloads": "Downloads", "changelog": "Changelog"},
+  "skip": "Skip to the text", "search": "Search", "search_hint": "Search, or an error such as ORA-01017", "nothing": "Nothing was found.", "close": "Close", "menu": "Menu", "theme": "Dark or light", "language": "ភាសាខ្មែរ",
+  "headline": "Manage Oracle Databases with Confidence.",
+  "description": "A desktop toolkit for Oracle database developers and administrators. Create Docker containers, manage databases, run SQL queries, back up schemas and simplify your daily Oracle workflow.",
+  "get": "Download", "read": "Read the guide", "facts": "Free. Windows and macOS. No account, no cloud service.",
+  "shot": "The dashboard with sample data", "topics": "What do you want to do?",
+  "ways": [["first-container", "Create an Oracle database in Docker", "From an image to a tested login, on one page"], ["connections", "Connect to a database", "On your computer or on a server, also without Docker"], ["backup", "Back up and restore", "With Oracle Data Pump, on a schedule if you like"], ["sql-workspace", "Run SQL", "Commit and rollback are always your decision"], ["khmer-unicode", "Check Khmer and Unicode", "See what is really stored"], ["troubleshooting", "Solve an error", "ORA codes explained, with safe steps"]],
+  "careful": "Careful with your data",
+  "care": ["Passwords are kept in Windows Credential Manager or the macOS Keychain, never in a file.", "Nothing existing is overwritten unless you choose it and confirm it.", "Removing a container or the program never removes your database or your backups.", "A new database is called ready only after a real login worked."],
+  "docs_title": "Documentation", "docs_lead": "The same guide is inside the program and works there without internet. Press F1 on any page.",
+  "toc": "On this page", "related": "Related guides", "previous": "Previous", "next": "Next", "untranslated": "", "copy": "Copy", "copied": "Copied", "system": "Show steps for", "all": "All",
+  "downloads_title": "Downloads", "downloads_lead": "Files are on GitHub Releases. This list was made from the releases that exist, so every link works.",
+  "none": "The list of releases could not be read when this page was made. Look at GitHub Releases.", "pre": "Test version", "stable": "Release", "file": "File", "system_": "System", "size": "Size", "signature": "Signature", "tested": "Tested", "checksum": "SHA-256", "missing": "Not published yet",
+  "check": "How to check a download", "no_state": "No record", "notes": "Release notes", "changelog_title": "Changelog",
+  "foot": "TUFU DB Tools is an independent project of TUFU-DEV. It is not made or supported by Oracle, Docker, Microsoft or Apple. Their names are trademarks of their owners.", "lost": "This page does not exist.", "home": "Go to the first page"
+ },
+ "km": {
+  "nav": {"index": "ទំព័រដើម", "features": "មុខងារ", "docs": "ឯកសារណែនាំ", "installation": "ការដំឡើង", "tutorials": "មេរៀន", "downloads": "ទាញយក", "changelog": "ការផ្លាស់ប្តូរ"},
+  "skip": "រំលងទៅអត្ថបទ", "search": "ស្វែងរក", "search_hint": "ស្វែងរក ឬកំហុសដូចជា ORA-01017", "nothing": "រកមិនឃើញអ្វីទេ។", "close": "បិទ", "menu": "ម៉ឺនុយ", "theme": "ងងឹត ឬភ្លឺ", "language": "English",
+  "headline": "គ្រប់គ្រងមូលដ្ឋានទិន្នន័យ Oracle ដោយទំនុកចិត្ត។",
+  "description": "ឧបករណ៍លើកុំព្យូទ័រសម្រាប់អ្នកអភិវឌ្ឍន៍ និងអ្នកគ្រប់គ្រងមូលដ្ឋានទិន្នន័យ Oracle។ បង្កើតកុងតឺន័រ Docker គ្រប់គ្រងមូលដ្ឋានទិន្នន័យ ដំណើរការ SQL និងបម្រុងទុក schema។",
+  "get": "ទាញយក", "read": "អានការណែនាំ", "facts": "ឥតគិតថ្លៃ។ Windows និង macOS។ មិនត្រូវការគណនីទេ។",
+  "shot": "ផ្ទាំងគ្រប់គ្រងជាមួយទិន្នន័យគំរូ", "topics": "តើអ្នកចង់ធ្វើអ្វី?",
+  "ways": [["first-container", "បង្កើតមូលដ្ឋានទិន្នន័យ Oracle ក្នុង Docker", "ពីរូបភាពរហូតដល់ការចូលដែលបានសាកល្បង"], ["connections", "ភ្ជាប់ទៅមូលដ្ឋានទិន្នន័យ", "លើកុំព្យូទ័ររបស់អ្នក ឬលើម៉ាស៊ីនមេ"], ["backup", "បម្រុងទុក និងស្តារ", "ជាមួយ Oracle Data Pump តាមកាលវិភាគក៏បាន"], ["sql-workspace", "ដំណើរការ SQL", "Commit និង Rollback ជាការសម្រេចរបស់អ្នកជានិច្ច"], ["khmer-unicode", "ពិនិត្យខ្មែរ និង Unicode", "មើលអ្វីដែលត្រូវបានរក្សាទុកពិតប្រាកដ"], ["troubleshooting", "ដោះស្រាយកំហុស", "ការពន្យល់កូដ ORA ជាមួយជំហានមានសុវត្ថិភាព"]],
+  "careful": "ប្រុងប្រយ័ត្នជាមួយទិន្នន័យរបស់អ្នក",
+  "care": ["ពាក្យសម្ងាត់ត្រូវបានរក្សាទុកក្នុង Windows Credential Manager ឬ macOS Keychain មិនមែនក្នុងឯកសារទេ។", "គ្មានអ្វីដែលមានស្រាប់ត្រូវបានសរសេរជាន់ទេ លើកលែងតែអ្នកជ្រើស និងបញ្ជាក់។", "ការលុបកុងតឺន័រ ឬកម្មវិធី មិនលុបមូលដ្ឋានទិន្នន័យ ឬឯកសារបម្រុងទុករបស់អ្នកទេ។", "មូលដ្ឋានទិន្នន័យថ្មីត្រូវបានហៅថារួចរាល់ តែក្រោយការចូលពិតប្រាកដបានជោគជ័យ។"],
+  "docs_title": "ឯកសារណែនាំ", "docs_lead": "ការណែនាំដូចគ្នានេះមានក្នុងកម្មវិធី ហើយដំណើរការដោយគ្មានអ៊ីនធឺណិត។ ចុច F1 លើទំព័រណាមួយ។",
+  "toc": "ក្នុងទំព័រនេះ", "related": "ការណែនាំពាក់ព័ន្ធ", "previous": "មុន", "next": "បន្ទាប់", "untranslated": "ប្រធានបទនេះមិនទាន់បានបកប្រែនៅឡើយទេ។", "copy": "ចម្លង", "copied": "បានចម្លង", "system": "បង្ហាញជំហានសម្រាប់", "all": "ទាំងអស់",
+  "downloads_title": "ទាញយក", "downloads_lead": "ឯកសារនៅលើ GitHub Releases។ បញ្ជីនេះបង្កើតពីការចេញផ្សាយដែលមានពិតប្រាកដ។",
+  "none": "មិនអាចអានបញ្ជីការចេញផ្សាយបាន។ សូមមើល GitHub Releases។", "pre": "កំណែសាកល្បង", "stable": "ការចេញផ្សាយ", "file": "ឯកសារ", "system_": "ប្រព័ន្ធ", "size": "ទំហំ", "signature": "ហត្ថលេខា", "tested": "ការសាកល្បង", "checksum": "SHA-256", "missing": "មិនទាន់ចេញផ្សាយ",
+  "check": "របៀបពិនិត្យឯកសារដែលទាញយក", "no_state": "គ្មានកំណត់ត្រា", "notes": "កំណត់ចំណាំ", "changelog_title": "ការផ្លាស់ប្តូរ",
+  "foot": "TUFU DB Tools គឺជាគម្រោងឯករាជ្យរបស់ TUFU-DEV។ វាមិនត្រូវបានបង្កើត ឬគាំទ្រដោយ Oracle, Docker, Microsoft ឬ Apple ទេ។", "lost": "គ្មានទំព័រនេះទេ។", "home": "ទៅទំព័រដើម"
+ }
+}

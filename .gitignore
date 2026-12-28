@@ -46,3 +46,6 @@ dist.zip
 *.dmp.gz
 *.DMP.gz
 settings.json
+
+# The website, built by scripts/build-site.py
+/build/site/

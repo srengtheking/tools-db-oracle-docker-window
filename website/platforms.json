@@ -1,0 +1,14 @@
+{
+ "_": "What was really tested and how each file is signed, by version. Used by the Downloads page. Never write 'tested' for something that was not tested.",
+ "files": [
+  ["Windows-x64-Setup.exe", "Windows, installer", "windows"],
+  ["Windows-x64.msi", "Windows, MSI", "windows"],
+  ["Windows-x64-Portable.exe", "Windows, portable", "windows"],
+  ["macOS-ARM64.dmg", "macOS, Apple Silicon", "macos-arm64"],
+  ["macOS-Intel.dmg", "macOS, Intel", "macos-intel"],
+  ["windows.zip", "Windows, version 1", "windows"]
+ ],
+ "versions": {
+  "1.0.0": {"windows": {"signed": "Not signed", "tested": "In use since version 1"}}
+ }
+}
