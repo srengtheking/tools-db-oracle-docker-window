@@ -50,6 +50,7 @@ class TestSite(unittest.TestCase):
             self.assertTrue((src / "pages" / f"{p['view']}.jsx").is_file())
             if p["path"] not in ("", "404") and not p["path"].startswith("docs/"):
                 self.assertIn(f'page("{p["path"]}", {p["view"]})', routes)
+        self.assertNotRegex((src / "pages" / "Topic.jsx").read_text(encoding="utf-8"), r"<a href=")     # a plain "#" link makes the router restore the old position
         text = (src / "components" / "Text.jsx").read_text(encoding="utf-8")
         for own in ("a", "pre", "note", "only", "table", "picture"):
             self.assertRegex(text, rf"COMPONENTS = .*\b{own}: ")

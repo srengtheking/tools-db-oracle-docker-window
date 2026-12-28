@@ -20,12 +20,24 @@ export default function Layout() {
     last.current = address;
     main.current.focus({ preventScroll: true }); // a screen reader starts at the new page
   }, [address]);
+  function skip(e) {
+    e.preventDefault();
+    main.current.focus();
+  }
   return (
     <PictureContext value={showPicture}>
       <Head />
-      <a className="skip" href="#main">{text.skip}</a>
+      <a className="skip" href="#main" onClick={skip}>
+        {text.skip}
+      </a>
       <Header key={address} />
-      <main key={`main ${address}`} id="main" ref={main} tabIndex={-1} className={NARROW.includes(view) ? "page narrow" : "page"}>
+      <main
+        key={`main ${address}`}
+        id="main"
+        ref={main}
+        tabIndex={-1}
+        className={NARROW.includes(view) ? "page narrow" : "page"}
+      >
         <Outlet />
       </main>
       <Footer />

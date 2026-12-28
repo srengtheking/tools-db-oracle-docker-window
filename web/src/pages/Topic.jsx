@@ -71,7 +71,7 @@ export default function Topic() {
         <div className="beside"><Step label={text.previous} to={before} /><Step label={text.next} to={after} /></div>
       </article>
       <aside className="toc">
-        {headings.length > 0 && <><h2>{text.toc}</h2><ul>{headings.map(([anchor, name]) => <li key={anchor}><a href={`#${anchor}`}>{name}</a></li>)}</ul></>}
+        {headings.length > 0 && <><h2>{text.toc}</h2><ul>{headings.map(([anchor, name]) => <li key={anchor}><Link to={`#${anchor}`}>{name}</Link></li>)}</ul></>}
         {related.length > 0 && <><h2>{text.related}</h2><ul>{related.map((t) => <li key={t.id}><Link to={topic(t.id)}>{t.title}</Link></li>)}</ul></>}
       </aside>
     </div>
