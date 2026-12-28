@@ -441,7 +441,7 @@ class TestOracleConnection(unittest.TestCase):
     P = {"host": "db", "port": 1521, "service": "ORCL", "username": "scott", "password": "wrong"}
 
     def setUp(self):
-        ora._refused.clear()
+        ora._refused.clear(), ora._accepted.clear()
 
     def test_dsn(self):
         self.assertIn("SERVICE_NAME=ORCL", ora.dsn(self.P))

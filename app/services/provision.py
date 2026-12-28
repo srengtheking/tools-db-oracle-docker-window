@@ -198,10 +198,10 @@ def _wait_login(job: Job, prof: Dict[str, Any]) -> Dict[str, Any]:
     for _ in range(18):
         job.check_cancel()
         try:
-            return oracle_service.test(prof)
+            return oracle_service.check(prof)
         except oracle_service.OracleError as e:
             error = str(e)
-            if "ORA-01017" in error:
+            if oracle_service.LOGIN_REFUSED.search(error):
                 break
         job.stop_event.wait(5)
     raise JobFailed(f"The database is open, but logging in from Windows failed:\n{error}")

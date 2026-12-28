@@ -144,7 +144,7 @@ def run_checks(docker: DockerService, profile: Dict[str, Any]) -> List[Dict[str,
             ok, _, msg = docker.resolve_dump_mount(name, profile["windows_dump_path"])
             add("Dump folder mapping", "ok" if ok else "warning", msg)
     try:
-        info = ora.test(profile)
+        info = ora.check(profile)
         add("Oracle login", "ok", f"{profile.get('username')} · Oracle {info['version']} · {info['open_mode']}")
         with ora.session(profile) as s:
             for title, status, detail in ora.health(s)["checks"]:

@@ -34,7 +34,7 @@ def measure(ctx) -> dict:
         out["login"] = (False, f"No password is saved for '{prof['name']}'")
     else:
         try:
-            info = ora.test(prof)
+            info = ora.check(prof)
             out["login"] = (True, f"{prof['name']}: Oracle {info['version']}, {(info['open_mode'] or '').lower()}")
         except (ora.OracleError, ValueError) as x:
             out["login"] = (False, str(x).splitlines()[0])

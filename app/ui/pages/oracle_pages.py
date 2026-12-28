@@ -181,11 +181,15 @@ class ConnectionsPage(Page):
             self.ctx.profiles.switch_profile(self.original)
             self.win.reload_profiles()
             self.refresh()
-            self._test()
+            self._login(ora.check)       # switching is not a request to repeat a refused password
 
     def _test(self):
+        self._login(ora.test)
+
+    def _login(self, how):
         data = self._data()
-        self.result.setText("Connecting…")
+        again = how is ora.test and ora.was_refused(data)
+        self.result.setText("The database refused this login before. Trying it once more. Several wrong passwords can lock the account." if again else "Connecting…")
         tint(self.result)
 
         def ok(i):
@@ -195,7 +199,7 @@ class ConnectionsPage(Page):
         def fail(e):
             tint(self.result, "error")
             self.result.setText(str(e))
-        self.run(lambda: ora.test(data), ok, fail)
+        self.run(lambda: how(data), ok, fail)
 
     def _detect(self):
         name, folder = self.container.currentText().strip(), self.win_dump.text()

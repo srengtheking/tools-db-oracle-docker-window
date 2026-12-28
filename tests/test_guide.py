@@ -197,7 +197,7 @@ class TestHelp(unittest.TestCase):
 
     def test_checklist_shows_only_what_was_checked(self):
         self.ctx.settings.data.update(onboarding={"query": False}, guide={"recent": []})
-        with mock.patch.object(self.ctx.docker, "images", return_value=[{"ref": "x/oracle12c:t", "oracle": "12c"}]), mock.patch.object(start_page.ora, "test") as login:
+        with mock.patch.object(self.ctx.docker, "images", return_value=[{"ref": "x/oracle12c:t", "oracle": "12c"}]), mock.patch.object(start_page.ora, "check") as login:
             r = start_page.measure(self.ctx)
             login.assert_not_called()       # no password is saved
             self.assertEqual({k: v[0] for k, v in r.items()}, {"docker": True, "image": True, "container": False, "login": False, "query": False, "backup": False})

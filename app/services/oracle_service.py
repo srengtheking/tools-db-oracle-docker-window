@@ -51,7 +51,12 @@ def _tls(profile: Dict[str, Any]) -> Dict[str, Any]:
 
 # Credentials the database refused. They are not sent again until they change or the user tests them:
 # a page that refreshes itself could otherwise lock the account (FAILED_LOGIN_ATTEMPTS).
+# Only test() forgets a refusal, and only a button of the user may call it. Everything automatic uses check() or session().
 _refused: Dict[Any, str] = {}
+_accepted: set = set()
+_logins: Dict[Any, threading.Lock] = {}
+_logins_lock = threading.Lock()
+LOGIN_REFUSED = re.compile(r"ORA-(01017|28000|28001)")      # wrong password, locked account, expired password
 
 
 def _login_key(profile: Dict[str, Any]):
@@ -65,6 +70,24 @@ def connect(profile: Dict[str, Any]):
         key = _login_key(profile)
     except (ValueError, TypeError) as e:
         raise OracleError(str(e))
+    if key in _accepted:
+        return _connect(profile, key)
+    # Pages that open together would all send the same wrong password. The first one finds out, the others wait for it
+    with _logins_lock:
+        turn = _logins.setdefault(key, threading.Lock())
+    with turn:
+        return _connect(profile, key)
+
+
+def was_refused(profile: Dict[str, Any]) -> bool:
+    """The database refused exactly this login before."""
+    try:
+        return _login_key(profile) in _refused
+    except (ValueError, TypeError):
+        return False
+
+
+def _connect(profile: Dict[str, Any], key):
     if key in _refused:
         raise OracleError(_refused[key] + "\nNot tried again, so that the account is not locked. Correct the password, or press Test connection.")
     logger.register_secret(profile.get("password"))
@@ -74,11 +97,13 @@ def connect(profile: Dict[str, Any]):
         con = oracledb.connect(user=profile.get("username"), password=profile.get("password"), dsn=dsn(profile),
                                mode=mode, tcp_connect_timeout=float(profile.get("timeout") or 10), **_tls(profile))
         con.autocommit = False
+        _accepted.add(key)
         return con
     except (oracledb.Error, OSError, ValueError, TypeError) as e:
         text = clean_error(e)
-        if re.search(r"ORA-(01017|28000|28001)", text):
+        if LOGIN_REFUSED.search(text):
             _refused[key] = text
+            _accepted.discard(key)
         raise OracleError(text)
 
 
@@ -149,13 +174,19 @@ class Session:
 
 # ---- database facts ----------------------------------------------------
 
+def check(profile: Dict[str, Any]) -> Dict[str, Any]:
+    """Log in and read the facts. A login that was refused before is not sent again: for everything automatic."""
+    with session(profile, 20) as s:
+        return database_info(s)
+
+
 def test(profile: Dict[str, Any]) -> Dict[str, Any]:
+    """The user pressed a button to try this login, also when it was refused before. Never call it from a refresh."""
     try:
         _refused.pop(_login_key(profile), None)
     except (ValueError, TypeError):
         pass  # connect() explains it
-    with session(profile, 20) as s:
-        return database_info(s)
+    return check(profile)
 
 
 def database_info(s: Session) -> Dict[str, Any]:
