@@ -32,6 +32,9 @@ class TestRelease(unittest.TestCase):
         self.assertIn("7C0F4B62-3B0E-4C53-9C5B-6E5B1C1C7A21", self.read("installer/TUFU-DB-Tools.iss"))
         self.assertIn('UpgradeCode="3F1D9E0B-5C1C-4F0B-9A43-0C6B8B0F2D54"', self.read("installer/TUFU-DB-Tools.wxs"))
 
+    def test_release_candidates_replace_each_other(self):
+        self.assertIn('AllowSameVersionUpgrades="yes"', self.read("installer/TUFU-DB-Tools.wxs"))
+
     def test_installers_do_not_touch_user_data(self):
         for name in ("installer/TUFU-DB-Tools.iss", "installer/TUFU-DB-Tools.wxs"):
             text = self.read(name)

@@ -16,7 +16,8 @@ try {
     Invoke-Tool $candle @("-nologo", "-arch", "x64", "-dVersion=$numeric", "-dFullVersion=$version", "-dSource=$Source", "-dRoot=$Root", "-out", "$work\", "$work\files.wxs", (Join-Path $Root "installer\TUFU-DB-Tools.wxs"))
     $msi = Join-Path $Output "TUFU-DB-Tools-$version-Windows-x64.msi"
     # ICE38, 43, 57, 64, 90, 91: rules for packages that are only per user or only for all users. This one supports both
-    Invoke-Tool $light @("-nologo", "-ext", "WixUIExtension", "-cultures:en-us", "-sice:ICE38", "-sice:ICE43", "-sice:ICE57", "-sice:ICE64", "-sice:ICE90", "-sice:ICE91", "-spdb", "-out", $msi, "$work\files.wixobj", "$work\TUFU-DB-Tools.wixobj")
+    # ICE61: warns that the same version may be replaced, which is wanted
+    Invoke-Tool $light @("-nologo", "-ext", "WixUIExtension", "-cultures:en-us", "-sice:ICE38", "-sice:ICE43", "-sice:ICE57", "-sice:ICE61", "-sice:ICE64", "-sice:ICE90", "-sice:ICE91", "-spdb", "-out", $msi, "$work\files.wixobj", "$work\TUFU-DB-Tools.wixobj")
     Get-Item -LiteralPath $msi
 }
 finally { Remove-Item -LiteralPath $work -Recurse -Force -Confirm:$false }
