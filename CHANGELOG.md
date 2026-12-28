@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased (2.0.0)
+## 2.0.0-rc.1 (2026-12-28)
+
+Release candidate. Not yet proven: Oracle 19c, and the installers. See docs/PROJECT_STATUS.md.
 
 ### Appearance
 - Three styles: **Solid**, **Liquid Glass** and **Classic**, each in dark, light or following Windows. Page *Appearance* with accent colours, font, density, motion and glass settings
@@ -16,6 +18,15 @@
 - Folder mappings that lie inside each other are refused; an existing database is only opened by an image of the same Oracle version
 - A new database is called ready only after a real login. Otherwise the wizard says what is missing and can go on waiting
 - Schedules: correct next run, real state from Windows, a lock against running twice, a repair button, and a notice when Windows would not start one
+
+### Servers without Docker
+- **Back up a database on another server** through the Oracle connection
+- Encrypted connections (TLS). Without encryption the application asks before it sends a dump
+- A copy goes on after the network failed
+
+### Installation
+- Setup EXE and MSI, a self-signed development signature, checksums, and release scripts
+- Uninstalling removes the Windows tasks that start the program, and keeps everything else
 
 ### Other
 - **Restore to a database on another server**: the dump is uploaded through the Oracle connection, so no shared folder is needed

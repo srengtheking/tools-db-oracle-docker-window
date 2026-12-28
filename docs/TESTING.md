@@ -15,6 +15,7 @@ They need no Docker and no Oracle, and use a temporary data folder and an in-mem
 | `test_appearance.py` | Styles, live switching without losing work, contrast, settings of older versions |
 | `test_sql_session.py` | Uncommitted changes, connection changes, protection |
 | `test_remote_restore.py` | Restore to another server |
+| `test_release.py` | One version everywhere, installer and workflow rules, no secrets in Git |
 | `test_ui.py` | Interface without a visible window |
 
 `test_live.py` is from version 1 and talks to the container of your own profile. Read it before you run it.
@@ -38,6 +39,9 @@ python tests\integration_live.py clean
 
 - `create` makes a new database. `attach` removes the container and opens the same database in a new one with a Windows dump folder.
 - `attach` needs a **Yes** to Docker Desktop's folder sharing question. With `TUFU_IT_NO_FOLDER=1` it uses no Windows folder; `run` then moves the files with `docker cp`, so the folder mapping itself is not tested.
+- `run` takes about 6 minutes. `remote` and `network` repeat only the checks for another server; `network` also cuts the connection on purpose and checks TLS.
+- `schedule` lets Windows Task Scheduler start one backup of the test database, and removes the task and its password entry again.
+- `python scripts\make-screenshots.py` takes the pictures of the documentation from this database.
 - `clean` deletes only the test container, its volume and `.integration`.
 - `TUFU_IT_IMAGE` selects another image, for example a 19c image.
 

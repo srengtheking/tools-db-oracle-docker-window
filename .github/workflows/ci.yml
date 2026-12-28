@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+# Pull requests run code of other people: no write access and no secrets here
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - run: python -m pip install --disable-pip-version-check -r requirements-lock.txt
+      - name: No passwords, keys or dumps in the repository
+        run: python scripts/check_secrets.py
+      - name: Release scripts have no syntax errors
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem scripts, installer -Filter *.ps1) {
+            $errors = $null
+            $null = [Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            $errors | ForEach-Object { Write-Output "$($f.Name): $_"; $bad++ }
+          }
+          $null = [xml](Get-Content -Raw installer\TUFU-DB-Tools.wxs)
+          exit $bad
+      # No Docker and no Oracle: the live tests run on a developer's computer only
+      - name: Unit and interface tests
+        run: python -m unittest discover -s tests
+      - name: Every page and style opens
+        shell: powershell
+        run: |
+          $env:TUFU_DATA_DIR = "$env:RUNNER_TEMP\tufu"; $env:TUFU_MEMORY_CREDENTIALS = "1"
+          $null = New-Item -ItemType Directory $env:TUFU_DATA_DIR
+          python main.py --self-test "$env:TUFU_DATA_DIR\report.txt"
+          $code = $LASTEXITCODE
+          Get-Content "$env:TUFU_DATA_DIR\report.txt"
+          exit $code

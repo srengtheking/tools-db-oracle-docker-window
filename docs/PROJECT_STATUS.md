@@ -1,57 +1,61 @@
 # Project status
 
-Version 2.0.0-beta.1, 2026-12-26.
+Version 2.0.0-rc.1, 2026-12-28.
 
-**How it was tested**: *Unit* = automated test without Docker or Oracle. *Live* = against a real Oracle 12.2.0.1 Standard Edition database, created for the test in Docker Desktop on Windows 11. *Screen* = the page was opened with real data and looked at, but its buttons were not all pressed. *Not tested* = written, never run for real.
+**How it was tested**: *Unit* = automated test without Docker or Oracle. *Live* = against a real Oracle 12.2.0.1 Standard Edition database, created for the test in Docker Desktop on Windows 11. *Screen* = the page was rendered and looked at. *Not tested* = written, never run for real.
 
 | Area | State | Tested |
 |---|---|---|
 | Docker detection, images, containers, ports | Implemented | Unit, live (read), screen |
-| Create container: image check, new database, password, connection | Implemented | Unit, live |
+| Create container: image check, new database, password, login | Implemented | Unit, live |
 | Reuse an existing database in a new container | Implemented | Unit, live |
-| Wizard screens | Implemented | Walked to the last step. Creation itself was tested through the same service code, not by pressing the last button |
-| Windows dump folder mapping for a **new** container | Implemented | Unit only. Docker Desktop's sharing question was not answered during the tests |
-| Folder mapping of an existing container | Implemented (version 1) | Live before version 2 |
+| Windows dump folder of a new container, with spaces and Khmer letters in its name | Implemented | Unit, live |
+| Quick Create, readiness stages, *Continue waiting* | Implemented | Unit, screen. Creation itself was tested through the same service code, not by pressing the button |
 | Pull, TAR import and export, tag, rename, limits, networks, volume create and remove | Implemented | Partly unit, **not tested live** |
-| Connections, explorer, users, tablespaces, SQL workspace, health, character set, sessions | Implemented | Live, screen |
+| Solid, Liquid Glass and Classic in dark, light and system mode; change without losing work | Implemented | Unit (nine combinations), screen. Mica title bar: not tested by a person |
+| Connections, explorer, users, tablespaces, health, character set, sessions | Implemented | Live, screen |
+| SQL Workspace: own sessions, commit questions, read-only protection | Implemented | Unit, live (transactions, read-only) |
+| Encrypted connection (TLS), check of certificate and server name | Implemented | Live through a TLS relay in front of the test database; **not** against a TCPS listener of Oracle |
 | Backup: schema and table, GZIP, split files, cancel | Implemented | Unit, live |
 | Backup: complete full database | Implemented | Started and cancelled live, **not run to the end** |
-| Backup: ZIP, Oracle compression, parallel, encryption | ZIP and compression implemented; parallel refused by Standard Edition (message checked); encryption not started | Not tested live |
+| Backup: ZIP, Oracle compression, parallel | Implemented | Parallel is refused by Standard Edition (message checked). Rest not tested live |
+| Backup encryption | Not started | |
 | Restore: rename schema, keep other dumps, no DBA | Implemented | Unit, live |
 | Restore: replace, truncate, drop schema first, remap tablespace and datafile | Implemented | Unit only |
-| Schema migration with comparison | Implemented | Unit, live within one database. Between two containers or versions: not tested |
-| Scheduler: run, retries, retention | Implemented | Unit, live |
-| Scheduler: registration in Windows Task Scheduler | Implemented | Command checked by unit test, **never registered for real** |
-| Restore to a database on another server (upload, import, cancel, clean-up) | Implemented | Unit, live over the network port of a 12.2 test database on this computer; not on a real second server |
+| Another server: backup and restore, cancel, clean-up, going on after a broken network | Implemented | Unit, live with a 23 MB dump over a relay that cut the connection; not on a real second server |
+| Schema migration with comparison | Implemented | Unit, live within one 12.2 database. **12c to 19c and between two containers: not tested** |
+| Scheduler: run, lock, retention | Implemented | Unit, live |
+| Scheduler: Windows starts the backup at the planned time | Implemented | Live: registered, started by Windows at the planned minute, backup completed. Run from source, not from the EXE |
 | Job history, notifications, logs, diagnostics | Implemented | Unit, screen |
 | Windows Credential Manager | Implemented | Live |
-| Import of version 1 settings | Implemented | Unit |
-| EXE | Implemented | Built with `build.bat`; every page opened; real login from the EXE |
-| Installer script | Implemented | Installed and removed in a test folder |
-| Khmer interface | Partial: navigation and common words | Needs review by a native speaker |
-
-In all live tests the dump files were moved with `docker cp`, because no new Windows folder could be mapped (see above).
+| Settings of version 1 and of the beta | Implemented | Unit, self-test of the EXE |
+| EXE, portable and folder | Implemented | @EXE@ |
+| Setup EXE and MSI | Written | @INSTALLERS@ |
+| Development signature | Implemented | @SIGN@ |
+| GitHub workflows | Written | Syntax and rules checked by unit tests. **Never run on GitHub** |
+| Khmer interface | Navigation, buttons, fields, columns; long explanations in English | Unit, screen. Needs review by a native speaker |
 
 ## Not proven
 
 - **Oracle 19c**: no 19c image was on the test computer. The code has no 12c-only path, but it has never run against 19c.
 - Windows 10, computers with 8 GB memory, WSL2-based Docker Desktop.
 - Dumps of several gigabytes and databases with thousands of objects.
+- A signature from a public certificate authority.
 
 ## Known limits
 
-- Backup, schedules and migration need a container on this computer. For a database on another server, only restore works.
-- Restore to another server: no drop-schema-first, no datafile remap, no filters with object names. The dump travels over the normal, usually unencrypted, Oracle connection.
+- Schedules and migration need a container on this computer.
+- Another server: no drop-schema-first, no datafile remap, no split files, no filters with object names. An uploaded dump is checked by size and by Data Pump, not by a checksum. If the network fails while Oracle imports or exports, the job stops.
 - Cancelling while the server reads the contents of a dump can leave the job stopping for about a minute.
 - No RMAN and no point-in-time recovery.
-- The EXE is not signed: SmartScreen can warn.
+- Self-signed releases: Windows says *unknown publisher*.
+- Read-only connections protect against mistakes in this application. They are not a security boundary; use an account with few rights.
 - A database whose files are inside its container (as with version 1's setup instructions) is only protected by warnings. Move it to a volume: full backup, new container, restore.
 
 ## Remaining tasks
 
-1. Answer Docker's sharing question and run `integration_live.py attach` and `run` with a real folder.
-2. Repeat the live test with a 19c image (`TUFU_IT_IMAGE`).
-3. Register one schedule and let Windows run it.
-4. Test the parts marked "not tested live".
-5. Review and complete the Khmer translation.
-6. Sign the EXE.
+1. Repeat the live test with a 19c image (`TUFU_IT_IMAGE`), and migrate 12c to 19c.
+2. Build and test both installers.
+3. Test the parts marked "not tested live".
+4. Review of the Khmer texts by a native speaker.
+5. Create the `release` environment on GitHub and run both workflows once.

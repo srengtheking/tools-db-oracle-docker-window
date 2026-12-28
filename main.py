@@ -120,6 +120,27 @@ def _test_looks(window, app) -> list:
     return out
 
 
+def release_schedules() -> int:
+    """For the uninstaller: remove the Windows tasks that start this copy. The schedules stay and can be repaired later."""
+    from app.services import scheduler
+    try:
+        for sid, task in scheduler.windows_tasks().items():
+            if os.path.normcase(os.path.expandvars((task.get("program") or "").strip('"'))) == os.path.normcase(sys.executable):
+                scheduler.unregister(sid)
+    except OSError as e:
+        logger.warning(str(e))
+        return 1
+    return 0
+
+
+def mark_running():
+    """The installers look for this name, so they never replace or close the program during a backup."""
+    try:
+        return ctypes.windll.kernel32.CreateMutexW(None, False, "TUFU-DB-Tools-running")
+    except (AttributeError, OSError):
+        return None
+
+
 def self_test(report: str) -> int:
     """Open every page of the packaged application, so a missing module shows up at build time."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -173,6 +194,10 @@ def self_test(report: str) -> int:
 
 def main() -> int:
     args = sys.argv[1:]
+    if "--release-schedules" in args:
+        return release_schedules()
+    if "--self-test" not in args:
+        mark_running()
     if "--run-schedule" in args:
         return run_schedule(args[args.index("--run-schedule") + 1])
     if "--self-test" in args:

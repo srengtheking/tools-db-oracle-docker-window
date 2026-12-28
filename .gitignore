@@ -32,3 +32,17 @@ dist.zip
 
 # Packaging of version 2
 !/build/TUFU-DB-Tools.spec
+
+# Signing material and personal data: never in Git
+*.pfx
+*.p12
+*.pvk
+*.snk
+*.key
+*.pem
+*.cer
+*.dmp
+*.DMP
+*.dmp.gz
+*.DMP.gz
+settings.json

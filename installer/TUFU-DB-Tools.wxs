@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Built by scripts\build-msi.ps1 with WiX 3.14. Variables: Version (numbers only), FullVersion, Source, Root -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <!-- Never change the UpgradeCode: Windows uses it to recognise an upgrade -->
+  <Product Id="*" Name="TUFU DB Tools" Language="1033" Version="$(var.Version)" Manufacturer="TUFU-DEV" UpgradeCode="3F1D9E0B-5C1C-4F0B-9A43-0C6B8B0F2D54">
+    <Package InstallerVersion="500" Compressed="yes" Platform="x64" InstallPrivileges="limited"
+             Description="TUFU DB Tools $(var.FullVersion) - Oracle Management Studio" Comments="Oracle databases in Docker" Manufacturer="TUFU-DEV" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of TUFU DB Tools is already installed." Schedule="afterInstallValidate" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- One package for both: per user by default; for all users, from an administrator prompt: msiexec /i file.msi MSIINSTALLPERUSER="" -->
+    <Property Id="ALLUSERS" Value="2" Secure="yes" />
+    <Property Id="MSIINSTALLPERUSER" Value="1" Secure="yes" />
+    <!-- A running backup must never be closed by the installer -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+
+    <Property Id="EXEINSTALL" Secure="yes">
+      <RegistrySearch Id="ExeUser" Root="HKCU" Key="Software\TUFU-DEV\TUFU DB Tools" Name="InstallType" Type="raw" Win64="yes" />
+      <RegistrySearch Id="ExeMachine" Root="HKLM" Key="Software\TUFU-DEV\TUFU DB Tools" Name="InstallType" Type="raw" Win64="yes" />
+    </Property>
+    <Condition Message="TUFU DB Tools is already installed with the Setup EXE. Use that to upgrade, or uninstall it first. Your settings are kept."><![CDATA[Installed OR EXEINSTALL <> "EXE"]]></Condition>
+    <Condition Message="TUFU DB Tools needs 64-bit Windows 10 or newer."><![CDATA[Installed OR (VersionNT64 >= 603)]]></Condition>
+
+    <Icon Id="App.ico" SourceFile="$(var.Root)\assets\image\TUFU-DB-Tools-app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="App.ico" />
+    <Property Id="ARPCOMMENTS" Value="Uninstalling keeps settings, passwords, backups and Docker data" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder"><Directory Id="INSTALLDIR" Name="TUFU DB Tools" /></Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <Feature Id="Main" Title="TUFU DB Tools" Level="1" Absent="disallow">
+      <ComponentGroupRef Id="ProgramFiles" />
+      <ComponentRef Id="Shortcuts" />
+    </Feature>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="Shortcuts" Guid="B1C7E3F4-1F54-4A53-8E0B-7A2F6A0C9D11" Win64="yes">
+        <RegistryValue Root="HKMU" Key="Software\TUFU-DEV\TUFU DB Tools" Name="InstallType" Type="string" Value="MSI" KeyPath="yes" />
+        <RegistryValue Root="HKMU" Key="Software\TUFU-DEV\TUFU DB Tools" Name="Version" Type="string" Value="$(var.Version)" />
+        <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="TUFU DB Tools" Description="Oracle Management Studio" Target="[INSTALLDIR]TUFU-DB-Tools.exe" WorkingDirectory="INSTALLDIR" Icon="App.ico" />
+        <Shortcut Id="Desktop" Directory="DesktopFolder" Name="TUFU DB Tools" Description="Oracle Management Studio" Target="[INSTALLDIR]TUFU-DB-Tools.exe" WorkingDirectory="INSTALLDIR" Icon="App.ico" />
+      </Component>
+    </DirectoryRef>
+
+    <!-- Removes only the Windows tasks that start this copy. The schedules themselves stay in the settings -->
+    <CustomAction Id="ReleaseSchedules" Directory="INSTALLDIR" ExeCommand="&quot;[INSTALLDIR]TUFU-DB-Tools.exe&quot; --release-schedules" Execute="deferred" Impersonate="yes" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="ReleaseSchedules" Before="RemoveFiles"><![CDATA[REMOVE = "ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
+    </InstallExecuteSequence>
+
+    <UI><UIRef Id="WixUI_InstallDir" />
+      <!-- No licence page -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2">1</Publish>
+    </UI>
+  </Product>
+</Wix>

@@ -1,0 +1,15 @@
+# Exact versions used for releases (Python 3.15, Windows x64). Change them on purpose, then run all tests and build again.
+altgraph==0.17.5
+cffi==2.1.1
+cryptography==51.0.1
+oracledb==26.2.0
+packaging==26.4
+pefile==2024.8.26
+pycparser==3.12
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+PySide6-Essentials==6.12.1
+pywin32-ctypes==0.2.3
+setuptools==84.2.1
+shiboken6==6.12.1
+typing_extensions==4.16.0
