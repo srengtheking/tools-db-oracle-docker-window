@@ -29,9 +29,9 @@ Version 2.0.0-rc.1, 2026-12-28.
 | Job history, notifications, logs, diagnostics | Implemented | Unit, screen |
 | Windows Credential Manager | Implemented | Live |
 | Settings of version 1 and of the beta | Implemented | Unit, self-test of the EXE |
-| EXE, portable and folder | Implemented | @EXE@ |
-| Setup EXE and MSI | Written | @INSTALLERS@ |
-| Development signature | Implemented | @SIGN@ |
+| EXE, portable and folder | Implemented | Built with `build.bat`; portable file and folder version: every page and all styles opened, settings of an older version read, real login to the test database. Idle on the test computer: 90 to 100 MB memory, below 1% of one processor |
+| Setup EXE and MSI | Written | **Never built**: Inno Setup and WiX were not on the test computer |
+| Development signature | Implemented | Portable EXE signed and checked. Changed, unsigned and self-signed-as-production files are refused |
 | GitHub workflows | Written | Syntax and rules checked by unit tests. **Never run on GitHub** |
 | Khmer interface | Navigation, buttons, fields, columns; long explanations in English | Unit, screen. Needs review by a native speaker |
 
