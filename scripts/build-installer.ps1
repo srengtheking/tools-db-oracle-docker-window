@@ -8,4 +8,4 @@ if (-not (Test-Path -LiteralPath (Join-Path $Source "TUFU-DB-Tools.exe"))) { thr
 $null = New-Item -ItemType Directory -Force $Output
 Invoke-Tool $iscc @("/Qp", "/DAppVersion=$version", "/DNumericVersion=$(Get-NumericVersion $version)", "/DSource=$((Resolve-Path $Source).ProviderPath)",
     "/DOutput=$((Resolve-Path $Output).ProviderPath)", (Join-Path $Root "installer\TUFU-DB-Tools.iss"))
-Get-Item -LiteralPath (Join-Path $Output "TUFU-DB-Tools-v$version-Setup-x64.exe")
+Get-Item -LiteralPath (Join-Path $Output "TUFU-DB-Tools-$version-Windows-x64-Setup.exe")

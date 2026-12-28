@@ -6,7 +6,7 @@ never touches settings, containers or databases.
 param([Parameter(Mandatory)][string]$Version, [ValidateSet("Development", "Production", "None")][string]$SigningMode = "Development", [switch]$SkipInstallers, [switch]$Install)
 . "$PSScriptRoot\common.ps1"
 $release = Join-Path $Root "release\v$Version"
-$portable, $setup, $msi = "Portable-x64.exe", "Setup-x64.exe", "Setup-x64.msi" | ForEach-Object { Join-Path $release "TUFU-DB-Tools-v$Version-$_" }
+$portable, $setup, $msi = "x64-Portable.exe", "x64-Setup.exe", "x64.msi" | ForEach-Object { Join-Path $release "TUFU-DB-Tools-$Version-Windows-$_" }
 $programs = @($portable) + $(if (-not $SkipInstallers) { $setup, $msi })
 foreach ($f in $programs + (Join-Path $release "RELEASE_NOTES.md")) { if (-not (Test-Path -LiteralPath $f)) { throw "Missing: $f" } }
 

@@ -28,7 +28,7 @@ To see the signature too:
 Get-AuthenticodeSignature .\TUFU-DB-Tools-2.0.0-Windows-x64-Setup.exe | Format-List Status, SignerCertificate
 ```
 
-The thumbprint must be the one that the release notes show. The status `UnknownError` with the text *root certificate which is not trusted* is normal here. `HashMismatch` is not: delete that file.
+The thumbprint must be `7116DD95A7A09C374638D43F6808904E2D48C738`. The status `UnknownError` with the text *root certificate which is not trusted* is normal here. `HashMismatch` is not: delete that file.
 :::
 
 ::: macos

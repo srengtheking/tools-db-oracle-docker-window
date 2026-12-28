@@ -14,13 +14,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  QT_QPA_PLATFORM: offscreen
+  PYTHONUTF8: "1"
+
 jobs:
-  test:
+  windows:
+    name: Windows x64
     runs-on: windows-2022
     timeout-minutes: 30
-    env:
-      QT_QPA_PLATFORM: offscreen
-      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,8 +33,6 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-lock.txt
       - run: python -m pip install --disable-pip-version-check -r requirements-lock.txt
-      - name: No passwords, keys or dumps in the repository
-        run: python scripts/check_secrets.py
       - name: Release scripts have no syntax errors
         shell: powershell
         run: |
@@ -45,7 +45,7 @@ jobs:
           $null = [xml](Get-Content -Raw installer\TUFU-DB-Tools.wxs)
           exit $bad
       # No Docker and no Oracle: the live tests run on a developer's computer only
-      - name: Unit and interface tests
+      - name: Unit, platform, security and interface tests
         run: python -m unittest discover -s tests
       - name: Every page and style opens
         shell: powershell
@@ -56,3 +56,46 @@ jobs:
           $code = $LASTEXITCODE
           Get-Content "$env:TUFU_DATA_DIR\report.txt"
           exit $code
+
+  macos:
+    name: macOS ${{ matrix.kind }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: ARM64, runner: macos-15 }
+          - { kind: Intel, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      # Tests with the real Keychain and launchd, then the program, the DMG and a start from the DMG
+      - run: bash scripts/build-macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-build-macos-${{ matrix.kind }}
+          path: release/macos/
+          if-no-files-found: error
+          retention-days: 7
+
+  website:
+    name: Guide, website and secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: No passwords, keys or dumps in the repository
+        run: python scripts/check_secrets.py
+      - name: Texts, links and pictures
+        run: python scripts/build-site.py --out "$RUNNER_TEMP/site"
+      - run: bash -n scripts/build-macos.sh

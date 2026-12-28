@@ -49,3 +49,6 @@ settings.json
 
 # The website, built by scripts/build-site.py
 /build/site/
+
+# macOS build
+/build/venv-macos/

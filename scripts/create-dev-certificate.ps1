@@ -3,11 +3,11 @@ Creates the self-signed certificate CN=TUFU-DEV for development signing, or show
 The private key stays in your Windows user store and cannot be exported, unless you use -Exportable.
 Nothing is added to the trusted certificates: Windows still says "unknown publisher" on every computer.
 
-  .\scripts\create-dev-certificate.ps1 -PublicCertificate release\TUFU-DEV-Public.cer
+  .\scripts\create-dev-certificate.ps1 -PublicCertificate release\TUFU-DB-Tools-CodeSigning.cer
 #>
 param([string]$PublicCertificate, [int]$Years = 5, [switch]$Exportable)
 . "$PSScriptRoot\common.ps1"
-$cert = Get-DevCertificate
+$cert = Get-SigningCertificate Development -Optional
 if ($cert) { Write-Host "The existing certificate is used again." }
 else {
     $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $Subject -FriendlyName "TUFU-DEV code signing (self-signed)" `
