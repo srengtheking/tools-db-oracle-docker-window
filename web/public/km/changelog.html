@@ -29,7 +29,17 @@
 <a class="tool" href="../changelog.html" lang="en" hreflang="en">English</a>
 </div></header>
 <main id="main" class="page narrow">
-<article lang="en"><h1 lang="km">ការផ្លាស់ប្តូរ</h1><h2 id="2-0-0-rc-2-2026-12-28">2.0.0-rc.2 (2026-12-28)</h2>
+<article lang="en"><h1 lang="km">ការផ្លាស់ប្តូរ</h1><h2 id="2-0-0-rc-3-2026-12-28">2.0.0-rc.3 (2026-12-28)</h2>
+<p>Release candidate. Not yet proven: Oracle 19c, and daily use on a Mac. See docs/PROJECT_STATUS.md.</p>
+<h3 id="corrected">Corrected</h3>
+<ul><li>A login that Oracle refused is never tried again by a page, the diagnostics or a new database. Before, that could lock the account. Only the button <i>Test connection</i> tries again</li><li>A restore under a new name no longer reports an error message for the user that the program created itself</li><li>After moving a schema to a new name, the report explains why views can be broken that name the old schema in their text</li></ul>
+<h3 id="user-guide">User Guide</h3>
+<ul><li>All 45 topics in English and Khmer. New: Explorer, users and tablespaces, monitoring</li><li>A click on a picture opens it large. The list of topics can be hidden</li></ul>
+<h3 id="files">Files</h3>
+<ul><li><code>release-metadata.json</code> says for each file how it is really signed</li></ul>
+<h3 id="website">Website</h3>
+<ul><li>Pages for features, installation, tutorials, downloads, privacy and the whole User Guide, in English and Khmer</li></ul>
+<h2 id="2-0-0-rc-2-2026-12-28">2.0.0-rc.2 (2026-12-28)</h2>
 <p>Release candidate. Not yet proven: Oracle 19c, and daily use on a Mac. See docs/PROJECT_STATUS.md.</p>
 <h3 id="macos">macOS</h3>
 <ul><li>The same program for Macs with Apple Silicon (macOS 14 or newer) and Intel (macOS 15 or newer), as a DMG</li><li>Passwords in the Keychain, schedules with launchd, the usual menus and folders of macOS</li><li>Before a container is created, the processor of the image is compared with the computer. An image for another processor starts only when you choose emulation yourself</li></ul>

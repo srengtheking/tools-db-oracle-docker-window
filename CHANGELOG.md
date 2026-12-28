@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.0.0-rc.3 (2026-12-28)
+
+Release candidate. Not yet proven: Oracle 19c, and daily use on a Mac. See docs/PROJECT_STATUS.md.
+
+### Corrected
+- A login that Oracle refused is never tried again by a page, the diagnostics or a new database. Before, that could lock the account. Only the button *Test connection* tries again
+- A restore under a new name no longer reports an error message for the user that the program created itself
+- After moving a schema to a new name, the report explains why views can be broken that name the old schema in their text
+
+### User Guide
+- All 45 topics in English and Khmer. New: Explorer, users and tablespaces, monitoring
+- A click on a picture opens it large. The list of topics can be hidden
+
+### Files
+- `release-metadata.json` says for each file how it is really signed
+
+### Website
+- Pages for features, installation, tutorials, downloads, privacy and the whole User Guide, in English and Khmer
+
 ## 2.0.0-rc.2 (2026-12-28)
 
 Release candidate. Not yet proven: Oracle 19c, and daily use on a Mac. See docs/PROJECT_STATUS.md.

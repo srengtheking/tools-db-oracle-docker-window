@@ -1,30 +1,56 @@
 # Website
 
-Address after publishing: `https://srengtheking.github.io/tools-db-oracle-docker-window/`. **It is not published yet.**
+Static pages for Vercel. Planned address: `https://tufu-db-tools.vercel.app/`, if the name is free. **It is not published yet.**
 
 ```bash
 python scripts/build-site.py
 ```
 
-Writes `build/site` (not in Git) and fails when a link, a picture or a heading is wrong. Only Python is needed. To look at it: `python -m http.server --directory build/site 8000`.
+Writes `web/public`, which is in Git, and stops without changing anything when a link, a picture, a heading or a release entry is wrong. Only Python is needed. It replaces only the files listed in `web/public.files.txt`.
+
+| Option | |
+|---|---|
+| `--check` | Changes nothing. Fails when `web/public` does not fit the sources (used by `ci.yml`) |
+| `--update-releases` | First reads the published releases from GitHub. Use it after publishing one |
+| `--out FOLDER` `--url ADDRESS` | Another folder, or another address |
+
+To look at it: `python -m http.server --directory web/public 8000`
+
+## Sources
 
 | | |
 |---|---|
 | Texts of the guide | `guide/`, the same as in the program: [USER_GUIDE.md](USER_GUIDE.md) |
 | Other pages | `website/pages/<language>/`, `website/text.json` |
 | Changelog | `CHANGELOG.md` |
-| Downloads | The releases on GitHub (`--releases FILE`), and `website/platforms.json` |
+| Downloads | `website/releases.json` (from GitHub), `website/metadata/` (signatures), `website/platforms.json` (address, what was tested) |
 | Look | `website/style.css`, `site.js`, `theme.js` |
 
 The site loads nothing from other servers, sets no cookies, and counts no visitors. Dark mode and the chosen system are kept in the browser.
 
-**Downloads page**: files, sizes and SHA-256 come from GitHub, so it cannot link to something that does not exist. What was tested and how it is signed is written by a person in `platforms.json`, for each version. Without an entry the page says *No record*.
+## Downloads page
+
+Each file has its own line, also when only some files of a release exist.
+
+- **Files, sizes and SHA-256** come from GitHub, so the page cannot link to something that does not exist.
+- **Signature** comes from `release-metadata.json` of the release. The release scripts write it after reading the real signature of every file. The checksum must be the one of GitHub, otherwise the script stops. Without an entry the page says that it is not known.
+- **Tested** is written by a person in `platforms.json`, for each version and file. Without an entry the page says *No record*.
 
 ## Publish it the first time
 
-1. Merge the branch into `main`. GitHub only offers workflows that are on the default branch.
-2. *Settings > Pages > Build and deployment > Source*: **GitHub Actions**.
-3. *Settings > Environments > github-pages*: allow only the branch `main`, and add yourself as required reviewer if you like.
-4. *Actions > Website > Run workflow*.
+1. Merge the branch into `main`, or choose the branch in Vercel as the production branch. `web/` must be on it.
+2. Import the repository in Vercel with the settings in [web/README.md](../web/README.md).
+3. Open the address. Check a page of the guide, a Khmer page, the search, *Downloads*, and an address that does not exist.
+4. If the address is not the planned one, change `url` in `website/platforms.json`, run the script, commit.
 
-Run it again after a release or a change of the texts. Nothing starts it by itself. To take it offline: *Settings > Pages > Unpublish site*.
+From then on **every push to the production branch changes the public website**. To undo a change: *Deployments*, the older one, *Promote to Production*. To take it offline: delete the project in Vercel; the repository is not affected.
+
+## After a release
+
+1. Write into `website/platforms.json` what was tested, and publish the release on GitHub.
+2. `python scripts/build-site.py --update-releases`
+3. Look at *Downloads*, commit `website/` and `web/`, and push.
+
+## GitHub Pages
+
+`pages.yml` still exists and can put the same pages on GitHub Pages. It starts only by hand (*Actions > Website > Run workflow*) and needs *Settings > Pages > Source: GitHub Actions*. It has never run. Use one of the two, so that there are not two public copies.

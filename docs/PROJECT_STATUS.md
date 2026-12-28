@@ -1,6 +1,6 @@
 # Project status
 
-Version 2.0.0-rc.2, 2026-12-28.
+Version 2.0.0-rc.3, 2026-12-28.
 
 | Platform | State |
 |---|---|
@@ -9,7 +9,7 @@ Version 2.0.0-rc.2, 2026-12-28.
 | macOS 15, Intel | The same as Apple Silicon |
 | Oracle 19c | **Never tested** |
 
-For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were skipped), and the live test again: 51 of 51, plus 10 of 10 for a server without Docker.
+For rc.3 on Windows: 270 automated tests (2 of them only run on a Mac and were skipped), and the live test again: 51 of 51. New live tests: 9 of 9 for the full backup, all compressions and a 2 GB dump, 7 of 7 between two containers.
 
 **How it was tested**: *Unit* = automated test without Docker or Oracle. *Live* = against a real Oracle 12.2.0.1 Standard Edition database, created for the test in Docker Desktop on Windows 11. *Screen* = the page was rendered and looked at. *Not tested* = written, never run for real.
 
@@ -26,20 +26,22 @@ For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were s
 | SQL Workspace: own sessions, commit questions, read-only protection | Implemented | Unit, live (transactions, read-only) |
 | Encrypted connection (TLS), check of certificate and server name | Implemented | Live through a TLS relay in front of the test database; **not** against a TCPS listener of Oracle |
 | Backup: schema and table, GZIP, split files, cancel | Implemented | Unit, live |
-| Backup: complete full database | Implemented | Started and cancelled live, **not run to the end** |
-| Backup: ZIP, Oracle compression, parallel | Implemented | Parallel is refused by Standard Edition (message checked). Rest not tested live |
+| Backup: complete full database | Implemented | Live: 1.9 GB in five and a half minutes, file checked, one schema restored out of it. Restoring a complete full backup: **not tested** |
+| Backup: GZIP, ZIP, Oracle compression, metadata compression, parallel | Implemented | Live, each one restored and compared. Standard Edition has no Oracle compression: the program then used GZIP. Parallel is refused by Standard Edition (message checked) |
+| Dump of 2 GB | Implemented | Live: backup 30 seconds, restore under a new name, every row the same |
+| A refused login is not repeated | Implemented | Unit: counts the real connection attempts of each page and service |
 | Backup encryption | Not started | |
 | Restore: rename schema, keep other dumps, no DBA | Implemented | Unit, live |
 | Restore: replace, truncate, drop schema first, remap tablespace and datafile | Implemented | Unit only |
 | Another server: backup and restore, cancel, clean-up, going on after a broken network | Implemented | Unit, live with a 23 MB dump over a relay that cut the connection; not on a real second server |
-| Schema migration with comparison | Implemented | Unit, live within one 12.2 database. **12c to 19c and between two containers: not tested** |
+| Schema migration with comparison | Implemented | Unit, live within one 12.2 database and between two containers with 12.2 (tables, Khmer text, CLOB, BLOB, view, function, sequence). **12c to 19c: not tested** |
 | Scheduler: run, lock, retention | Implemented | Unit, live |
-| Scheduler: Windows starts the backup at the planned time | Implemented | Live: registered, started by Windows at the planned minute, backup completed. rc.2: started from the packaged program |
-| User Guide, F1, search, bookmarks, first steps | Implemented | Unit, screen (English and Khmer) |
+| Scheduler: Windows starts the backup at the planned time | Implemented | Live: registered, started by Windows at the planned minute, backup completed. rc.2: started from the packaged program, not repeated for rc.3 |
+| User Guide, F1, search, bookmarks, large pictures, first steps | Implemented | Unit, screen (English and Khmer). Khmer texts: **not read by a native speaker** |
 | Processor of image and computer, emulation only by choice | Implemented | Unit. Emulation itself: **not tested** |
 | macOS: Keychain, launchd, folders, menus | Implemented | Unit on GitHub's Macs, with the real Keychain and launchd. The visible program, menus and first start: **not tested** |
 | macOS: application and DMG | Implemented | Built on GitHub for both processors; ad-hoc signature and DMG checked, self-test from the mounted DMG. Installing by hand and Gatekeeper: **not tested** |
-| Website | Implemented, not published | Unit; looked at in light, dark, Khmer and phone size |
+| Website for Vercel | Implemented, **not published** | Unit; all 109 pages opened in a real browser on this computer, light, dark, Khmer and phone size. Never on Vercel itself |
 | Job history, notifications, logs, diagnostics | Implemented | Unit, screen |
 | Windows Credential Manager | Implemented | Live |
 | Settings of version 1 and of the beta | Implemented | Unit, self-test of the EXE |
@@ -54,7 +56,7 @@ For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were s
 
 - **Oracle 19c**: no 19c image was on the test computer. The code has no 12c-only path, but it has never run against 19c.
 - Windows 10, computers with 8 GB memory, WSL2-based Docker Desktop.
-- Dumps of several gigabytes and databases with thousands of objects.
+- Dumps larger than 2 GB, and databases with thousands of objects.
 - A signature from a public certificate authority.
 - macOS in the hands of a person, and with Docker or an Oracle database. What a person must check there: [ACCEPTANCE.md](ACCEPTANCE.md).
 
@@ -77,4 +79,4 @@ For rc.2 on Windows: 236 automated tests (2 of them only run on a Mac and were s
 4. Review of the Khmer texts by a native speaker.
 5. Let the owner of a Mac do the list in [ACCEPTANCE.md](ACCEPTANCE.md).
 6. Create the `release` environment on GitHub and run the release workflow once.
-7. Publish the website: [WEBSITE.md](WEBSITE.md).
+7. Connect the repository to Vercel: [web/README.md](../web/README.md).

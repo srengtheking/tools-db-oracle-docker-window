@@ -5,7 +5,7 @@
   <Product Id="*" Name="TUFU DB Tools" Language="1033" Version="$(var.Version)" Manufacturer="TUFU-DEV" UpgradeCode="3F1D9E0B-5C1C-4F0B-9A43-0C6B8B0F2D54">
     <Package InstallerVersion="500" Compressed="yes" Platform="x64" InstallPrivileges="limited"
              Description="TUFU DB Tools $(var.FullVersion) - Oracle Management Studio" Comments="Oracle databases in Docker" Manufacturer="TUFU-DEV" />
-    <!-- Same version: 2.0.0-rc.1, 2.0.0-rc.2 and 2.0.0 are all 2.0.0 for Windows and must replace each other -->
+    <!-- Same version: 2.0.0-rc.2, 2.0.0-rc.3 and 2.0.0 are all 2.0.0 for Windows and must replace each other -->
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of TUFU DB Tools is already installed." Schedule="afterInstallValidate" />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 

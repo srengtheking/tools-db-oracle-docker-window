@@ -28,6 +28,13 @@
   ]
  ],
  "tested": {
+  "2.0.0-rc.3": {
+   "Windows-x64-Setup.exe": "Windows 11 with Oracle 12.2",
+   "Windows-x64.msi": "Windows 11 with Oracle 12.2",
+   "Windows-x64-Portable.exe": "Windows 11 with Oracle 12.2",
+   "macOS-ARM64.dmg": "Automatic tests on macOS 15 only. Not used by a person yet",
+   "macOS-Intel.dmg": "Automatic tests on macOS 15 only. Not used by a person yet"
+  },
   "2.0.0-rc.2": {
    "Windows-x64-Setup.exe": "Windows 11 with Oracle 12.2",
    "Windows-x64.msi": "Windows 11 with Oracle 12.2",

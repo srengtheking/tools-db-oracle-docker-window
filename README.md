@@ -6,7 +6,7 @@ No Oracle Client, no Python, no cloud, no paid service.
 
 ![Dashboard](docs/images/dashboard.png)
 
-> Version 2.0.0-rc.2, a release candidate. See [what is tested and what is not](docs/PROJECT_STATUS.md) before using it on important data.
+> Version 2.0.0-rc.3, a release candidate. See [what is tested and what is not](docs/PROJECT_STATUS.md) before using it on important data.
 
 ## Computers
 
@@ -52,7 +52,7 @@ python main.py
 
 ## Documentation
 
-The [User Guide](guide/en/welcome.md) is inside the program (**Help and Support**) and will be the content of the website.
+The [User Guide](guide/en/welcome.md) is inside the program (**Help and Support**), in English and Khmer. The same texts are the content of the website in `web/`, which is not published yet: [how to publish it](web/README.md).
 
 | For users | For developers |
 |---|---|

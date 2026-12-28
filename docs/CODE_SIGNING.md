@@ -40,6 +40,6 @@ On GitHub: secrets `CODE_SIGN_CERT_BASE64` (the PFX as Base64) and `CODE_SIGN_CE
 
 ## Order
 
-Program files are signed first, then the installers are built from the signed files, then the installers are signed. Every signature is checked at once (`verify-signature.ps1`), and the first problem stops the release. `SHA256SUMS.txt` is made last.
+Program files are signed first, then the installers are built from the signed files, then the installers are signed. Every signature is checked at once (`verify-signature.ps1`), and the first problem stops the release. `release-metadata.json` and `SHA256SUMS.txt` are made last, from the signatures that are really in the files.
 
 `.gitignore` and `scripts/check_secrets.py` keep keys and certificates out of Git.

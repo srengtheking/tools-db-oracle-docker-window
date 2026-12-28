@@ -29,21 +29,23 @@
    powershell -ExecutionPolicy Bypass -Command "& scripts\build-release.ps1 -Version 2.0.0 -SigningMode Development -MacFiles C:\mac\arm, C:\mac\intel"
    ```
 
-   Every Mac file is checked against its own `SHA256SUMS.txt`. The folder `release\v2.0.0` then has all files, one new `SHA256SUMS.txt`, and the release notes.
-7. In the draft on GitHub, replace `SHA256SUMS.txt` and `RELEASE_NOTES.md`, add the Windows files, and copy the notes into the text.
+   Every Mac file is checked against its own `SHA256SUMS.txt`. The folder `release\v2.0.0` then has all files, one new `SHA256SUMS.txt`, one `release-metadata.json`, and the release notes.
+7. In the draft on GitHub, replace `SHA256SUMS.txt`, `release-metadata.json` and `RELEASE_NOTES.md`, add the Windows files, and copy the notes into the text.
 8. **Check what was uploaded**: download all files of the draft into an empty folder and compare.
 
    ```powershell
    python -c "import runpy,pathlib,sys; runpy.run_path('scripts/collect-release.py')['check'](pathlib.Path(sys.argv[1]), sys.argv[2]); print('ok')" C:\download 2.0.0
    ```
 
-9. Write into `website/platforms.json` what was tested. Publish the draft. Then run the workflow *Website*.
+9. Write into `website/platforms.json` what was tested. Publish the draft. Then bring the website up to date: [WEBSITE.md](WEBSITE.md), *After a release*.
+
+`release-metadata.json` says for every file: version, platform, size, SHA-256, and the signature that was read from the file itself. An unexpected signature stops the release. The website takes its signature texts from there.
 
 An existing tag or release is never replaced. Correct a mistake with a new version.
 
 ## Set up once on GitHub
 
-*Settings > Environments > New environment* `release`: add yourself as required reviewer, allow only tags `v*`, and add signing secrets there if you use them ([CODE_SIGNING.md](CODE_SIGNING.md)). For the website: [WEBSITE.md](WEBSITE.md). `ci.yml` runs for every push and pull request without secrets.
+*Settings > Environments > New environment* `release`: add yourself as required reviewer, allow only tags `v*`, and add signing secrets there if you use them ([CODE_SIGNING.md](CODE_SIGNING.md)). For the website: [WEBSITE.md](WEBSITE.md). `ci.yml` runs for every push and pull request without secrets. It also does the parts of this process that need no tag: unsigned installers are built, installed for one user and for all users, and removed, and the Mac files are collected with their metadata.
 
 Release assets never contain passwords, settings, dumps, Oracle images or private keys. `check_secrets.py` and `test-release.ps1` check this.
 

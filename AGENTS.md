@@ -7,7 +7,7 @@ TUFU DB Tools: a desktop application for Windows and macOS, for Oracle databases
 - Run: `python main.py`
 - Tests: `python -m unittest discover -s tests`
 - Build: `build.bat` in the root folder (`build.bat nopause` in scripts). Never a manual PyInstaller command
-- Build on a Mac: `bash scripts/build-macos.sh`. Website: `python scripts/build-site.py`
+- Build on a Mac: `bash scripts/build-macos.sh`. Website: `python scripts/build-site.py`, then commit `web/` too
 - Live test on a throwaway database: [docs/TESTING.md](docs/TESTING.md)
 
 ## Security rules
@@ -24,7 +24,7 @@ TUFU DB Tools: a desktop application for Windows and macOS, for Oracle databases
 - Dropping, truncating or replacing needs a confirmation that names the target; losing a schema or database needs the typed name.
 - Never grant DBA, drop a schema, change a character set, or delete archive logs and datafiles on your own.
 - Retention may only delete files that match the schedule's own prefix, and only after a successful backup.
-- Never repeat a refused password automatically.
+- Never repeat a refused password automatically. Everything automatic uses `oracle_service.check`; only buttons use `oracle_service.test`.
 - Read-only connections are enforced in the service functions (`oracle_service.guard_change`), not only in the interface.
 
 ## Conventions
@@ -38,7 +38,7 @@ TUFU DB Tools: a desktop application for Windows and macOS, for Oracle databases
 - Text in `t("...")` can be translated in `app/ui/i18n.py`.
 
 - Everything that differs between Windows and macOS belongs in `app/system` ([docs/CROSS_PLATFORM.md](docs/CROSS_PLATFORM.md)). No `os.name` or `sys.platform` elsewhere. If a password store is missing, keep passwords in memory only.
-- After changing a page, correct its topic in `guide/en` ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)). The website uses the same texts.
+- After changing a page, correct its topic in `guide/en` ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)). The website uses the same texts: run `python scripts/build-site.py`. Never edit `web/public` by hand.
 - Never publish the website, a tag or a release without the owner's approval.
 
 ## Keep what works
