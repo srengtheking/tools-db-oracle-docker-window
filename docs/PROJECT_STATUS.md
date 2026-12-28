@@ -1,6 +1,6 @@
 # Project status
 
-Version 2.0.0-rc.3, 2026-12-28.
+Version 2.0.0-rc.3, 2026-12-28. Published on GitHub as a pre-release; the latest stable version is still v1.0.0.
 
 | Platform | State |
 |---|---|
@@ -49,7 +49,7 @@ For rc.3 on Windows: 273 automated tests (2 of them only run on a Mac and were s
 | Setup EXE and MSI | Implemented | Per user, silent, on Windows 11: install, start, repair (MSI), upgrade, refused downgrade, refusing to install next to each other, uninstall; settings unchanged. rc.3 also replaced a real installation of rc.2, with both installers. Uninstalling removes the Windows task of its own copy and no other. For all users: on GitHub's Windows Server 2022, install, start and remove. Not tested: clicking through the pages, upgrade from `install.ps1` |
 | Development signature | Implemented | Portable EXE, Setup EXE and MSI signed and checked. Changed, unsigned and self-signed-as-production files are refused |
 | GitHub: `ci.yml` | Implemented | Passed for rc.3: tests on Windows and Macs, both installers for one user and for all users, website |
-| GitHub: `release.yml` | Implemented | Its parts run in `ci.yml` for every push. The workflow itself first ran for rc.3 |
+| GitHub: `release.yml` | Implemented | Its parts run in `ci.yml` for every push. The workflow itself ran for rc.3: draft with the Mac files; the signed Windows files were added by hand, and a fresh download matched all checksums |
 | GitHub: `pages.yml` | Written | Its build was done on this computer. **Never run** |
 | Khmer interface | Navigation, buttons, fields, columns; long explanations in English | Unit, screen. Needs review by a native speaker |
 
