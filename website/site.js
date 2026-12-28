@@ -13,6 +13,38 @@
   var menu = document.querySelector("[data-act=menu]"), nav = document.getElementById("nav");
   menu.addEventListener("click", function () { menu.setAttribute("aria-expanded", String(nav.classList.toggle("open"))); });
 
+  // the list of topics: hidden and shown. Remembered on a wide screen, closed at first on a phone
+  var side = document.querySelector("[data-act=side]"), small = matchMedia("(max-width: 860px)");
+  if (side) {
+    var docs = document.querySelector(".docs"), seen = function () { return small.matches ? docs.classList.contains("topics") : root.dataset.side !== "off"; };
+    var say = function () { side.setAttribute("aria-expanded", String(seen())); };
+    side.addEventListener("click", function () {
+      if (small.matches) docs.classList.toggle("topics");
+      else { root.dataset.side = seen() ? "off" : "on"; save("side", root.dataset.side); }
+      say();
+    });
+    small.addEventListener("change", say); say();
+    var now = document.querySelector(".side [aria-current]"), list0 = document.getElementById("side");
+    if (now && !small.matches) list0.scrollTop = Math.max(0, now.offsetTop - list0.offsetTop - 160);
+  }
+
+  // pictures: a click shows them in a window, a second click in full size
+  var shots = document.querySelectorAll("a.shot");
+  if (shots.length) {
+    var pic = el("dialog"), big = el("img"), bar = el("p"), name = el("span"), shut = el("button", "tool", text.close);
+    pic.id = "picture"; shut.type = "button"; bar.append(name, shut); pic.append(big, bar); body.append(pic);
+    shut.addEventListener("click", function () { pic.close(); });
+    pic.addEventListener("click", function (e) { if (e.target === pic) pic.close(); });
+    big.addEventListener("click", function () { pic.classList.toggle("full"); });
+    shots.forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;      // the browser opens a new tab
+        e.preventDefault(); var small_ = a.querySelector("img");
+        big.src = a.href; big.alt = small_.alt; name.textContent = small_.alt; pic.setAttribute("aria-label", small_.alt); pic.classList.remove("full"); pic.showModal();
+      });
+    });
+  }
+
   // copy buttons
   document.querySelectorAll("pre.code").forEach(function (pre) {
     var b = el("button", "copy", text.copy); b.type = "button";

@@ -1,18 +1,29 @@
 """
-Build the documentation website: python scripts/build-site.py [--out FOLDER] [--releases FILE]
+Build the website into web/public, the folder that Vercel publishes:
+
+  python scripts/build-site.py                    make it again after a change of a text, a picture or the style
+  python scripts/build-site.py --check            only say whether web/public is up to date (CI does this)
+  python scripts/build-site.py --update-releases  first ask GitHub which releases are published
 
 The texts come from guide/ (the same files as in the program), website/ and CHANGELOG.md. Only the standard library is used.
---releases is the answer of https://api.github.com/repos/<repository>/releases, so the Downloads page lists only files that
-exist. The build fails when a link, picture or checksum is wrong.
+Everything is built and checked in a temporary folder first. Then only files that this script made before are replaced or
+removed: web/public.files.txt is the list of them. Other files are never touched. Nothing is uploaded.
+
+Downloads: website/releases.json is what GitHub said. How a file is signed comes from the release-metadata.json of that
+release (website/metadata), and only when its SHA-256 is the one of the published file.
 """
 
 import argparse
+import hashlib
 import html
 import json
+import posixpath
 import re
 import shutil
 import struct
 import sys
+import tempfile
+import urllib.request
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -22,8 +33,10 @@ from app.services import guide  # noqa: E402
 
 SITE = ROOT / "website"
 REPO = "https://github.com/srengtheking/tools-db-oracle-docker-window"
-URL = "https://srengtheking.github.io/tools-db-oracle-docker-window/"
-PAGES = ("index", "features", "docs", "installation", "tutorials", "downloads", "changelog")
+API = "https://api.github.com/repos/srengtheking/tools-db-oracle-docker-window/releases"
+PAGES = ("index", "features", "docs", "installation", "tutorials", "downloads", "changelog", "about")
+OUT = ROOT / "web" / "public"
+THEME_ICON = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg>'
 WORDS = {"sql": "SELECT FROM WHERE AND OR IN ORDER BY GROUP UPDATE SET INSERT INTO VALUES DELETE CREATE TABLE ALTER GRANT READ WRITE ON TO DIRECTORY SYSTEM AS NOT NULL OPEN PLUGGABLE DATABASE VARCHAR2".split(),
          "bash": "docker git python cd shasum lsof exec inspect".split(), "powershell": "docker git python wsl Get-FileHash Get-AuthenticodeSignature Get-NetTCPConnection Format-List Select-Object".split()}
 esc = lambda s: html.escape(str(s))
@@ -40,6 +53,13 @@ def size_of(path: Path):
     raise ValueError(path)
 
 
+def picture(base, src, alt, enlarge, lazy=True):
+    """A link to the picture, so it can be opened without JavaScript too. site.js shows it in a window."""
+    w, h = size_of(guide.folder() / "images" / src)
+    return (f'<figure><a class="shot" href="{base}images/{esc(src)}" title="{esc(enlarge)}"><img src="{base}images/{esc(src)}" alt="{alt}" width="{w}" height="{h}"{" loading=lazy" if lazy else ""}></a>'
+            f'<figcaption>{alt}</figcaption></figure>')
+
+
 class WebStyle(guide.Style):
     """base: the way up to the top folder. docs: the way to the topics."""
 
@@ -54,8 +74,7 @@ class WebStyle(guide.Style):
         return f'<a href="{self.docs}{topic}.html{"#" + anchor if anchor else ""}">{text}</a>'
 
     def image(self, src, alt):
-        w, h = size_of(guide.folder() / "images" / src)
-        return f'<figure><img src="{self.base}images/{esc(src)}" alt="{alt}" width="{w}" height="{h}" loading="lazy"><figcaption>{alt}</figcaption></figure>'
+        return picture(self.base, src, alt, self.text["enlarge"])
 
     def colour(self, language, text):
         words = WORDS.get(language)
@@ -71,11 +90,20 @@ class WebStyle(guide.Style):
 
 
 class Site:
-    def __init__(self, out: Path, releases):
-        self.out, self.releases = out, releases
+    def __init__(self, out: Path, releases, metadata=None, url=""):
+        """metadata: {version: the release-metadata.json of that release}"""
+        self.out, self.releases, self.metadata = out, [r for r in releases or [] if not r["draft"]], metadata or {}
         self.text = json.loads((SITE / "text.json").read_text(encoding="utf-8"))
         self.platforms = json.loads((SITE / "platforms.json").read_text(encoding="utf-8"))
-        self.made = []
+        self.url = url or self.platforms["url"]
+        self.data = {}       # {name: content} of everything that was written
+
+    def put(self, name, content):
+        content = content.encode("utf-8") if isinstance(content, str) else content
+        f = self.out / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(content)
+        self.data[name] = content
 
     def write(self, lang, path, key, title, body, wide=True, summary=""):
         """path: from the folder of the language."""
@@ -96,49 +124,70 @@ class Site:
 <meta name="description" content="{esc(summary)}">
 <meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(summary)}">
-<meta property="og:image" content="{URL}images/dashboard.jpg">
-<link rel="canonical" href="{URL}{folder}{path}">
-<link rel="alternate" hreflang="en" href="{URL}{path}">
-<link rel="alternate" hreflang="km" href="{URL}km/{path}">
+<meta property="og:image" content="{self.url}images/dashboard.jpg">
+<link rel="canonical" href="{self.url}{folder}{path}">
+<link rel="alternate" hreflang="en" href="{self.url}{path}">
+<link rel="alternate" hreflang="km" href="{self.url}km/{path}">
 <link rel="icon" href="{base}icon.png">
 <script src="{base}theme.js"></script>
 <link rel="stylesheet" href="{base}style.css">
 <script src="{base}site.js" defer></script>
 </head>
-<body data-base="{base or './'}" data-lang="{folder}" data-copy="{esc(x['copy'])}" data-copied="{esc(x['copied'])}">
+<body data-base="{base or './'}" data-lang="{folder}" data-copy="{esc(x['copy'])}" data-copied="{esc(x['copied'])}" data-close="{esc(x['close'])}">
 <a class="skip" href="#main">{esc(x['skip'])}</a>
 <header class="top"><div class="bar">
 <a class="brand" href="{here}index.html"><img src="{base}icon.png" width="32" height="32" alt="">TUFU DB Tools</a>
 <button class="tool" type="button" data-act="menu" aria-expanded="false" aria-controls="nav">{esc(x['menu'])}</button>
 <nav id="nav">{links}<a href="{REPO}" rel="noopener">GitHub</a></nav>
 <button class="tool" type="button" data-act="search">{esc(x['search'])}<kbd>/</kbd></button>
-<button class="tool" type="button" data-act="theme">{esc(x['theme'])}</button>
+<button class="tool" type="button" data-act="theme" title="{esc(x['theme'])}" aria-label="{esc(x['theme'])}">{THEME_ICON}</button>
 <a class="tool" href="{other}" lang="{'km' if lang == 'en' else 'en'}" hreflang="{'km' if lang == 'en' else 'en'}">{esc(x['language'])}</a>
 </div></header>
 <main id="main" class="page{'' if wide else ' narrow'}">
 {body}
 </main>
-<footer><div>{esc(x['foot'])}</div></footer>
+<footer><div><p>{esc(x['foot'])}</p><p><a href="{here}about.html">{esc(x['nav']['about'])}</a> <a href="{here}privacy.html">{esc(x['privacy'])}</a> <a href="{REPO}" rel="noopener">GitHub</a></p></div></footer>
 <dialog id="search" aria-label="{esc(x['search'])}"><form method="dialog"><input type="search" placeholder="{esc(x['search_hint'])}" aria-label="{esc(x['search'])}"><button class="tool" type="button" data-act="close">{esc(x['close'])}</button></form><p hidden>{esc(x['nothing'])}</p><ul></ul></dialog>
 </body>
 </html>
 """
-        f = self.out / folder / path
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(page, encoding="utf-8", newline="\n")
-        self.made.append(f)
+        self.put(folder + path, page)
 
     # ---- pages
-    def home(self, lang):
+    def rows(self, lang, features, first=0):
+        x, base = self.text[lang], "" if lang == "en" else "../"
+        return "".join(f'<section class="row"><div><h2>{esc(name)}</h2><p>{esc(text)}</p><p><a href="docs/{topic}.html">{esc(x["guide"])}: {esc(guide.library(lang)[topic].title)}</a></p></div>'
+                       + picture(base, f"{image}.jpg", esc(name), x["enlarge"]) + "</section>" for image, name, text, topic in features)
+
+    def latest(self, lang):
+        """One line about what can really be downloaded now."""
         x = self.text[lang]
-        base = "" if lang == "en" else "../"
-        w, h = size_of(guide.folder() / "images" / "dashboard.jpg")
+        if not self.releases:
+            return esc(x["unpublished"])
+        r = self.releases[0]
+        line = f'{esc(x["latest"])}: <a href="downloads.html">{esc(r["tag_name"])}</a> ({esc((r["published_at"] or "")[:10])})'
+        return line + ("" if any(v["tag_name"].startswith("v2") for v in self.releases) else f'. {esc(x["unpublished"])}')
+
+    def home(self, lang):
+        x, base = self.text[lang], "" if lang == "en" else "../"
         ways = "".join(f'<li><a href="docs/{k}.html"><strong>{esc(a)}</strong><span>{esc(b)}</span></a></li>' for k, a, b in x["ways"])
-        self.write(lang, "index.html", "index", "TUFU DB Tools – " + x["headline"].rstrip(".។"), f"""<section class="hero"><div><h1 lang="{lang}">{esc(x['headline'])}</h1><p class="lead">{esc(x['description'])}</p>
-<div class="go"><a class="button main" href="downloads.html">{esc(x['get'])}</a><a class="button" href="docs/index.html">{esc(x['read'])}</a></div><small>{esc(x['facts'])}</small></div>
-<figure><img src="{base}images/dashboard.jpg" alt="{esc(x['shot'])}" width="{w}" height="{h}"><figcaption>{esc(x['shot'])}</figcaption></figure></section>
-<h2>{esc(x['topics'])}</h2><ul class="ways">{ways}</ul>
-<h2>{esc(x['careful'])}</h2><ul class="care">{''.join(f'<li>{esc(c)}</li>' for c in x['care'])}</ul>""")
+        systems = "".join(f'<li><strong>{esc(a)}</strong><span>{esc(b)}</span></li>' for a, b in x["systems"])
+        best = [f for f in x["features"] if f[0] in ("create", "sql", "backup")]
+        self.write(lang, "index.html", "index", "TUFU DB Tools – " + x["headline"].rstrip(".។"), f"""<section class="hero"><div class="say"><h1 lang="{lang}">{esc(x['headline'])}</h1><p class="lead">{esc(x['description'])}</p>
+<div class="go"><a class="button main" href="downloads.html">{esc(x['get'])}</a><a class="button" href="docs/index.html">{esc(x['read'])}</a></div><p class="small">{self.latest(lang)}</p></div>
+{picture(base, "dashboard.jpg", esc(x["shot"]), x["enlarge"], False)}</section>
+<h2 class="quiet">{esc(x['runs'])}</h2><ul class="systems">{systems}</ul>
+{self.rows(lang, best)}
+<p class="allof"><a class="button" href="features.html">{esc(x['all_features'])}</a></p>
+<h2>{esc(x['careful'])}</h2><ul class="care">{''.join(f'<li>{esc(c)}</li>' for c in x['care'])}</ul>
+<h2>{esc(x['topics'])}</h2><ul class="ways">{ways}</ul>""")
+
+    def features(self, lang):
+        x = self.text[lang]
+        more = "".join(f'<li><a href="docs/{k}.html"><strong>{esc(a)}</strong><span>{esc(b)}</span></a></li>' for a, b, k in x["more"])
+        self.write(lang, "features.html", "features", x["features_title"], f"""<h1>{esc(x['features_title'])}</h1><p class="lead">{esc(x['features_lead'])}</p>{self.rows(lang, x['features'])}
+<h2>{esc(x['also'])}</h2><ul class="ways">{more}</ul>
+<h2>{esc(x['limits'])}</h2><ul class="care">{''.join(f'<li>{esc(c)}</li>' for c in x['cannot'])}</ul>""")
 
     def page(self, lang, key):
         text = (SITE / "pages" / lang / f"{key}.md").read_text(encoding="utf-8")
@@ -166,37 +215,60 @@ class Site:
             rel = "".join(f'<li><a href="{k}.html">{esc(lib[k].title)}</a></li>' for k in t.related)
             steps = "".join(f'<a href="{n.id}.html"><small>{esc(x[k])}</small>{esc(n.title)}</a>' for k, n in (("previous", before), ("next", after)) if n)
             old = f'<div class="note"><p>{esc(x["untranslated"])}</p></div>' if t.lang != lang else ""
-            self.write(lang, f"docs/{t.id}.html", "docs", t.title, f"""<div class="docs"><nav class="side" aria-label="{esc(x['docs_title'])}">{side(t.id)}</nav>
-<article><p class="crumbs"><a href="index.html">{esc(x['docs_title'])}</a> › {esc(lib.category(t.category))}</p><h1>{esc(t.title)}</h1><p class="lead">{esc(t.summary)}</p>{old}{pick}<div lang="{t.lang}">{body}</div><div class="beside">{steps}</div></article>
+            self.write(lang, f"docs/{t.id}.html", "docs", t.title, f"""<div class="docs"><nav class="side" id="side" aria-label="{esc(x['docs_title'])}">{side(t.id)}</nav>
+<article><button class="tool sidetoggle" type="button" data-act="side" aria-controls="side" aria-expanded="true">{esc(x['topic_list'])}</button><p class="crumbs"><a href="index.html">{esc(x['docs_title'])}</a> › {esc(lib.category(t.category))}</p><h1>{esc(t.title)}</h1><p class="lead">{esc(t.summary)}</p>{old}{pick}<div lang="{t.lang}">{body}</div><div class="beside">{steps}</div></article>
 <aside class="toc">{f'<h2>{esc(x["toc"])}</h2><ul>{toc}</ul>' if toc else ''}{f'<h2>{esc(x["related"])}</h2><ul>{rel}</ul>' if rel else ''}</aside></div>""", summary=t.summary)
         index = [{"id": t.id, "title": t.title, "url": f"docs/{t.id}.html", "keys": f"{t.keywords} {t.summary}", "text": guide.text_of(t)} for t in lib.topics.values()]
-        (self.out / ("" if lang == "en" else "km") / "search.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        self.put("search.json" if lang == "en" else "km/search.json", json.dumps(index, ensure_ascii=False, separators=(",", ":")))
+
+    # ---- downloads
+    def signature(self, version, asset):
+        """The verified entry of exactly this file, or nothing. A record that contradicts GitHub stops the build."""
+        data = self.metadata.get(version)
+        if not data:
+            return {}
+        if data["version"] != version:
+            raise SystemExit(f"The metadata of {version} says {data['version']}.")
+        e = next((e for e in data["artifacts"] if e["filename"] == asset["name"]), None)
+        if not e:
+            return {}
+        digest = (asset.get("digest") or "").removeprefix("sha256:")
+        if e["version"] != version or e["size"] != asset["size"] or digest != e["sha256"] or e["signing"]["mode"] not in self.text["en"]["modes"]:
+            raise SystemExit(f"The metadata of {asset['name']} does not belong to the file on GitHub.")
+        return e
+
+    def table(self, lang, version, assets, wanted):
+        x, rows = self.text[lang], ""
+        cell = lambda key, inner, cls="": f'<td data-name="{esc(x[key])}"{f" class={cls}" if cls else ""}>{inner}</td>'
+        for end, name in wanted:
+            a = next((a for a in assets if a["name"] in (f"TUFU-DB-Tools-{version}-{end}", f"TUFU-DB-Tools-v{version}-{end}")), None)
+            if not a:                                    # each file for itself: an EXE does not stand in for a missing MSI
+                rows += f'<tr class="absent">{cell("file", esc(name))}<td colspan="3">{esc(x["missing"])}</td></tr>'
+                continue
+            url, digest = a["browser_download_url"], (a.get("digest") or "").removeprefix("sha256:")
+            if not url.startswith(REPO + "/releases/download/") or (digest and not re.fullmatch(r"[0-9a-f]{64}", digest)):
+                raise SystemExit(f"Unexpected release data: {url} {digest}")
+            e = self.signature(version, a)
+            tested = self.platforms["tested"].get(version, {}).get(end) or e.get("tested") or "No record"
+            rows += (f'<tr>{cell("file", f"""<strong>{esc(name)}</strong><a href="{esc(url)}" rel="noopener">{esc(a["name"])}</a><code class="hash">{digest or esc(x["no_state"])}</code>""")}'
+                     + cell("size", f'{a["size"] / 1024 / 1024:.1f} MB') + cell("signature", esc(x["modes"][e["signing"]["mode"] if e else ""]))
+                     + cell("tested", esc(x["tests"].get(tested, tested)), "untested" if tested in ("No record", "Not tested") else "") + "</tr>")
+        return (f'<div class="table"><table class="files"><thead><tr><th>{esc(x["file"])}, {esc(x["checksum"])}</th><th>{esc(x["size"])}</th><th>{esc(x["signature"])}</th><th>{esc(x["tested"])}</th></tr></thead>'
+                f'<tbody>{rows}</tbody></table></div>')
 
     def downloads(self, lang):
         x, body = self.text[lang], ""
-        for r in [r for r in self.releases or [] if not r["draft"]][:4]:
-            version = r["tag_name"].lstrip("v")
-            state = self.platforms["versions"].get(version, {})
-            rows, seen = "", set()
-            for end, name, system in self.platforms["files"]:
-                a = next((a for a in r["assets"] if a["name"].endswith(end)), None)
-                if not a:
-                    continue
-                seen.add(system)
-                url, digest = a["browser_download_url"], (a.get("digest") or "").removeprefix("sha256:")
-                if not url.startswith(REPO + "/releases/download/") or (digest and not re.fullmatch(r"[0-9a-f]{64}", digest)):
-                    raise SystemExit(f"Unexpected release data: {url} {digest}")
-                s = state.get(system, {})
-                rows += (f'<tr><td data-name="{esc(x["file"])}"><a href="{esc(url)}" rel="noopener">{esc(a["name"])}</a><br><code class="hash">{digest or esc(x["no_state"])}</code></td><td data-name="{esc(x["system_"])}">{esc(name)}</td>'
-                         f'<td data-name="{esc(x["size"])}">{a["size"] / 1024 / 1024:.1f} MB</td><td data-name="{esc(x["signature"])}">{esc(s.get("signed", x["no_state"]))}</td>'
-                         f'<td data-name="{esc(x["tested"])}"{"" if s.get("tested") and not s["tested"].startswith("Not") else " class=untested"}>{esc(s.get("tested", x["no_state"]))}</td></tr>')
-            body += (f'<section class="release"><h2>{esc(r["name"] or version)} <span class="tag">{esc(x["pre"] if r["prerelease"] else x["stable"])}</span></h2><p>{esc((r["published_at"] or "")[:10])} · <a href="{esc(r["html_url"])}" rel="noopener">{esc(x["notes"])}</a></p>'
-                     f'<div class="table"><table class="files"><thead><tr><th>{esc(x["file"])}, {esc(x["checksum"])}</th><th>{esc(x["system_"])}</th><th>{esc(x["size"])}</th><th>{esc(x["signature"])}</th><th>{esc(x["tested"])}</th></tr></thead><tbody>{rows}</tbody></table></div></section>')
-            missing = [n for _, n, s in self.platforms["files"][:5] if s not in seen]
-            if missing and version[:1] != "1":
-                body += f'<p class="lead">{esc(x["missing"])}: {esc(", ".join(missing))}</p>'
-        body = body or f'<div class="note"><p>{esc(x["none"])}</p></div><p><a class="button main" href="{REPO}/releases" rel="noopener">GitHub Releases</a></p>'
-        self.write(lang, "downloads.html", "downloads", x["downloads_title"], f'<h1>{esc(x["downloads_title"])}</h1><p class="lead">{esc(x["downloads_lead"])} <a href="docs/signatures.html">{esc(x["check"])}</a></p>{body}')
+        new = [f for f in self.platforms["files"] if f[0] != "windows.zip"]
+        if not any(r["tag_name"].startswith("v2") for r in self.releases):
+            body += f'<section class="release"><h2>TUFU DB Tools 2</h2><p>{esc(x["unpublished"])}.</p>{self.table(lang, "2", [], new)}</section>'
+        for r in self.releases[:4]:
+            version = r["tag_name"].removeprefix("v")
+            old = version.startswith("1.")
+            body += (f'<section class="release"><h2>{esc(r["name"] or version)} <span class="tag">{esc(x["pre"] if r["prerelease"] else x["stable"])}</span></h2><p>{esc((r["published_at"] or "")[:10])} <a href="{esc(r["html_url"])}" rel="noopener">{esc(x["notes"])}</a></p>'
+                     + self.table(lang, version, r["assets"], [f for f in self.platforms["files"] if (f[0] == "windows.zip") == old]) + "</section>")
+        self.write(lang, "downloads.html", "downloads", x["downloads_title"],
+                   f'<h1>{esc(x["downloads_title"])}</h1><p class="lead">{esc(x["downloads_lead"])}</p><div class="note warning"><p>{esc(x["warn"])} <a href="docs/signatures.html">{esc(x["check"])}</a></p></div>{body}'
+                   f'<p><a class="button" href="{REPO}/releases" rel="noopener">GitHub Releases</a></p>')
 
     def changelog(self, lang):
         text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("\n", 1)[1]
@@ -209,66 +281,156 @@ class Site:
         if bad:
             raise SystemExit("\n".join(bad))
         for name in ("style.css", "site.js", "theme.js"):
-            shutil.copyfile(SITE / name, self.out / name)
-        shutil.copyfile(ROOT / "assets" / "image" / "TUFU-DB-Tools-64.png", self.out / "icon.png")
-        shutil.copytree(guide.folder() / "images", self.out / "images")
-        (self.out / ".nojekyll").write_text("")
+            self.put(name, (SITE / name).read_text(encoding="utf-8"))
+        self.put("icon.png", (ROOT / "assets" / "image" / "TUFU-DB-Tools-64.png").read_bytes())
+        for f in sorted((guide.folder() / "images").glob("*.jpg")):
+            self.put(f"images/{f.name}", f.read_bytes())
         for lang in ("en", "km"):
-            self.home(lang), self.docs(lang), self.downloads(lang), self.changelog(lang)
-            for key in ("features", "installation", "tutorials"):
+            self.home(lang), self.features(lang), self.docs(lang), self.downloads(lang), self.changelog(lang)
+            for key in ("installation", "tutorials", "about", "privacy"):
                 self.page(lang, key)
         x = self.text["en"]
         # The address of a missing page can have any depth, so this one page needs full paths
         self.write("en", "404.html", "", x["lost"], f'<h1>{esc(x["lost"])}</h1><p><a class="button main" href="index.html">{esc(x["home"])}</a></p>', False)
-        f = self.out / "404.html"
-        f.write_text(re.sub(r'(href|src)="(?!https?:|#|/)([^"]+)"', lambda m: f'{m.group(1)}="{urlsplit(URL).path}{m.group(2)}"', f.read_text(encoding="utf-8").replace("km/404.html", "km/index.html")).replace('data-base="./"', f'data-base="{urlsplit(URL).path}"'), encoding="utf-8", newline="\n")
-        pages = [p.relative_to(self.out).as_posix() for p in self.made if p.name != "404.html"]
-        (self.out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"<url><loc>{URL}{p}</loc></url>\n" for p in pages) + "</urlset>\n", encoding="utf-8")
+        top = urlsplit(self.url).path
+        lost = self.data["404.html"].decode("utf-8").replace("km/404.html", "km/index.html")
+        self.put("404.html", re.sub(r'(href|src)="(?!https?:|#|/)([^"]+)"', lambda m: f'{m.group(1)}="{top}{m.group(2)}"', lost).replace('data-base="./"', f'data-base="{top}"'))
+        self.put("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                 + "".join(f"<url><loc>{self.url}{p}</loc></url>\n" for p in self.pages if p != "404.html") + "</urlset>\n")
+        self.put("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {self.url}sitemap.xml\n")
+
+    @property
+    def pages(self):
+        return [n for n in self.data if n.endswith(".html")]
 
 
-def check(out: Path) -> list:
-    """Every link and picture of the finished pages must exist, with its anchor."""
-    bad, ids, pages = [], {}, sorted(out.rglob("*.html"))
-    read = {p.resolve(): p.read_text(encoding="utf-8") for p in pages}
+def check(data: dict, url: str) -> list:
+    """data: {name: content}. Every link and picture of the finished pages must exist, with its anchor."""
+    read = {n: c.decode("utf-8") for n, c in sorted(data.items()) if n.endswith(".html")}
+    bad, ids, prefix = [], {}, urlsplit(url).path
     for p, text in read.items():
         ids[p] = set(re.findall(r'\bid="([^"]+)"', text))
         if len(re.findall(r"<h1\b", text)) != 1:
-            bad.append(f"{p.name}: needs exactly one h1")
+            bad.append(f"{p}: needs exactly one h1")
         for m in re.findall(r"<img\b[^>]*>", text):
             if " alt=" not in m:
-                bad.append(f"{p.name}: a picture has no text")
-    prefix = urlsplit(URL).path
+                bad.append(f"{p}: a picture has no text")
     for p, text in read.items():
-        for target in re.findall(r'(?:href|src)="([^"]+)"', text):
+        for target in set(re.findall(r'(?:href|src)="([^"]+)"', text)):
             u = urlsplit(html.unescape(target))
             if u.scheme:
                 if u.scheme != "https":
-                    bad.append(f"{p.name}: {target}")
+                    bad.append(f"{p}: {target}")
                 continue
             path = unquote(u.path)
-            f = (out / path[len(prefix):] if path.startswith(prefix) else p.parent / path).resolve() if path else p
-            if not f.is_file():
-                bad.append(f"{p.relative_to(out.resolve())}: {target} does not exist")
+            if path.startswith("/"):
+                f = path[len(prefix):] if path.startswith(prefix) else path
+            else:
+                f = posixpath.normpath(posixpath.join(posixpath.dirname(p), path)) if path else p
+            if f not in data:
+                bad.append(f"{p}: {target} does not exist")
             elif u.fragment and u.fragment not in ids.get(f, ()):
-                bad.append(f"{p.relative_to(out.resolve())}: {target} has no such part")
+                bad.append(f"{p}: {target} has no such part")
     return bad
 
 
+def files_of(folder: Path) -> dict:
+    return {p.relative_to(folder).as_posix(): p for p in folder.rglob("*") if p.is_file()} if folder.is_dir() else {}
+
+
+def list_of(out: Path) -> Path:
+    """The names of the files that this script made. Beside the folder, so it is not published."""
+    return out.with_name(out.name + ".files.txt")
+
+
+def owned(out: Path) -> set:
+    f = list_of(out)
+    names = set(f.read_text(encoding="utf-8").split("\n")) - {""} if f.is_file() else set()
+    if any(n.startswith("/") or ".." in n.split("/") or ":" in n or "\\" in n for n in names):
+        raise SystemExit(f"{f} was changed: it has names outside the folder.")
+    return names
+
+
+def differences(a: dict, out: Path) -> list:
+    b = files_of(out)
+    return sorted([f"missing: {n}" for n in a.keys() - b.keys()] + [f"not made by this script, but it would be published: {n}" for n in b.keys() - a.keys()]
+                  + [f"old: {n}" for n in a.keys() & b.keys() if a[n] != b[n].read_bytes()] + ([] if owned(out) == set(a) else [f"old: {list_of(out).name}"]))
+
+
+def update(a: dict, new: Path, out: Path) -> int:
+    """Put the finished pages into the folder. Returns how many files changed."""
+    b, mine, changed = files_of(out), owned(out), 0
+    foreign = [n for n in a if n in b and n not in mine and a[n] != b[n].read_bytes()]
+    if foreign:
+        raise SystemExit(f"{out} has other files with these names, nothing was changed: {', '.join(foreign[:5])}")
+    for n in a:
+        if n not in b or a[n] != b[n].read_bytes():
+            (out / n).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(new / n, out / n)
+            changed += 1
+    for n in (mine - set(a)) & set(b):
+        b[n].unlink()
+        changed += 1
+    list_of(out).write_text("\n".join(sorted(a)) + "\n", encoding="utf-8", newline="\n")
+    return changed
+
+
+def trim(releases: list) -> list:
+    """Only what the page needs, and only published releases: a draft is nobody's business."""
+    return [{**{k: r[k] for k in ("tag_name", "name", "draft", "prerelease", "published_at", "html_url")},
+             "assets": [{k: a.get(k) for k in ("name", "size", "digest", "browser_download_url")} for a in r["assets"]]} for r in releases if not r["draft"]]
+
+
+def ask_github():
+    """Reads public pages of GitHub only. No token is needed."""
+    def get(url):
+        if not url.startswith((API, REPO + "/releases/download/")):
+            raise SystemExit(f"Unexpected address: {url}")
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "build-site"}), timeout=30) as f:
+            return f.read(4 << 20)
+    releases = trim(json.loads(get(API)))
+    for r in releases:
+        a = next((a for a in r["assets"] if a["name"] == "release-metadata.json"), None)
+        if a:
+            data = get(a["browser_download_url"])
+            if a["digest"] != "sha256:" + hashlib.sha256(data).hexdigest():
+                raise SystemExit(f"release-metadata.json of {r['tag_name']}: wrong checksum")
+            if not re.fullmatch(r"v[0-9A-Za-z.-]+", r["tag_name"]):
+                raise SystemExit(f"Unexpected tag: {r['tag_name']}")
+            json.loads(data)
+            (SITE / "metadata" / f"{r['tag_name']}.json").write_bytes(data)
+    (SITE / "releases.json").write_text(json.dumps(releases, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"{len(releases)} published releases on GitHub")
+
+
 def main():
-    a = argparse.ArgumentParser()
-    a.add_argument("--out", type=Path, default=ROOT / "build" / "site")
-    a.add_argument("--releases", type=Path)
+    a = argparse.ArgumentParser(description="Build the website. Nothing is uploaded.")
+    a.add_argument("--out", type=Path, default=OUT)
+    a.add_argument("--check", action="store_true", help="change nothing, fail when the folder is not up to date")
+    a.add_argument("--update-releases", action="store_true", help="ask GitHub for the published releases first")
+    a.add_argument("--url", default="", help="address of the website, when it is not the one in website/platforms.json")
     a = a.parse_args()
-    if a.out.exists():
-        if any(a.out.iterdir()) and not (a.out / ".nojekyll").exists():     # never empty a folder that this script did not make
-            raise SystemExit(f"{a.out} is not empty and was not made by this script.")
-        shutil.rmtree(a.out)
-    a.out.mkdir(parents=True)
-    site = Site(a.out, json.loads(a.releases.read_text(encoding="utf-8")) if a.releases else None)
-    site.build()
-    bad = check(a.out)
-    print("\n".join(bad) or f"{len(site.made)} pages, all links work: {a.out}")
-    return 1 if bad else 0
+    if a.update_releases:
+        ask_github()
+    if a.out.is_dir() and any(a.out.iterdir()) and not list_of(a.out).is_file():
+        raise SystemExit(f"{a.out} is not empty and was not made by this script.")
+    releases = json.loads((SITE / "releases.json").read_text(encoding="utf-8"))
+    metadata = {f.stem.removeprefix("v"): json.loads(f.read_text(encoding="utf-8")) for f in (SITE / "metadata").glob("v*.json")}
+    with tempfile.TemporaryDirectory(prefix="tufu-site-") as t:
+        new = Path(t) / "site"
+        new.mkdir()
+        site = Site(new, releases, metadata, a.url)
+        site.build()
+        bad = check(site.data, site.url)
+        if bad:
+            print("\n".join(bad))
+            return 1
+        if a.check:
+            bad = differences(site.data, a.out)
+            print("\n".join(bad[:40] + ["Run: python scripts/build-site.py"]) if bad else f"{a.out} is up to date: {len(site.pages)} pages, all links work.")
+            return 1 if bad else 0
+        print(f"{len(site.pages)} pages, all links work. {update(site.data, new, a.out)} files changed in {a.out}. Nothing was uploaded.")
+    return 0
 
 
 if __name__ == "__main__":

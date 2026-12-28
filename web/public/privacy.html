@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Privacy – TUFU DB Tools</title>
+<meta name="description" content="A professional desktop toolkit for Oracle database developers and administrators. Create Docker containers, manage Oracle databases, execute SQL, back up schemas and simplify your daily workflow.">
+<meta property="og:title" content="Privacy">
+<meta property="og:description" content="A professional desktop toolkit for Oracle database developers and administrators. Create Docker containers, manage Oracle databases, execute SQL, back up schemas and simplify your daily workflow.">
+<meta property="og:image" content="https://tufu-db-tools.vercel.app/images/dashboard.jpg">
+<link rel="canonical" href="https://tufu-db-tools.vercel.app/privacy.html">
+<link rel="alternate" hreflang="en" href="https://tufu-db-tools.vercel.app/privacy.html">
+<link rel="alternate" hreflang="km" href="https://tufu-db-tools.vercel.app/km/privacy.html">
+<link rel="icon" href="icon.png">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body data-base="./" data-lang="" data-copy="Copy" data-copied="Copied" data-close="Close">
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top"><div class="bar">
+<a class="brand" href="index.html"><img src="icon.png" width="32" height="32" alt="">TUFU DB Tools</a>
+<button class="tool" type="button" data-act="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav id="nav"><a href="index.html">Home</a><a href="features.html">Features</a><a href="docs/index.html">Documentation</a><a href="installation.html">Installation</a><a href="tutorials.html">Tutorials</a><a href="downloads.html">Downloads</a><a href="changelog.html">Changelog</a><a href="about.html">About</a><a href="https://github.com/srengtheking/tools-db-oracle-docker-window" rel="noopener">GitHub</a></nav>
+<button class="tool" type="button" data-act="search">Search<kbd>/</kbd></button>
+<button class="tool" type="button" data-act="theme" title="Dark or light" aria-label="Dark or light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
+<a class="tool" href="km/privacy.html" lang="km" hreflang="km">ភាសាខ្មែរ</a>
+</div></header>
+<main id="main" class="page narrow">
+<article><h1 id="privacy">Privacy</h1>
+<h2 id="the-program">The program</h2>
+<p>TUFU DB Tools sends nothing to us. It has no account, no usage statistics and no automatic update check.</p>
+<p>It makes connections only for what you do:</p>
+<ul><li>to the Oracle databases that you enter</li><li>to Docker on your computer, and through Docker to a registry when you pull an image</li><li>to your browser, when you open a link</li></ul>
+<p><b>What it keeps on your computer</b></p>
+<div class="table"><table><thead><tr><th>What</th><th>Where</th></tr></thead><tbody><tr><td>Passwords of connections</td><td>Windows Credential Manager or the macOS Keychain. If neither works, only in memory until you close the program</td></tr><tr><td>Connections without passwords, settings, history of jobs and SQL, schedules</td><td>A folder of your user account</td></tr><tr><td>Logs</td><td>The same folder. Passwords that the program knows are masked</td></tr><tr><td>Backups</td><td>The folder that you choose. <b>Dump files are not encrypted</b>: whoever has the file can read the data</td></tr></tbody></table></div>
+<p>The history keeps the last 1000 SQL statements that you ran, with passwords masked. Uninstalling keeps these files; you can delete them yourself.</p>
+<p><b>Connections to a server</b> are encrypted only when you turn on TLS and the server supports it. Without it, others on the way could read your data. The program asks before it sends a dump over such a connection.</p>
+<p>A version 1 <code>config.json</code> next to the old program still holds passwords in plain text. Delete it when you no longer need version 1.</p>
+<h2 id="this-website">This website</h2>
+<p>These are fixed pages. The site sets no cookies, has no forms and no analytics, and loads nothing from other companies. Your browser keeps three choices on your own computer: dark or light, Windows or macOS, and whether the list of topics is shown.</p>
+<p>The hosting company, Vercel, receives your IP address and browser name when a page is loaded, as every web server does. Downloads come from GitHub. Their own privacy rules apply there: <a href="https://vercel.com/legal/privacy-policy" rel="noopener">Vercel</a>, <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub</a>.</p></article>
+</main>
+<footer><div><p>TUFU DB Tools is an independent project of TUFU-DEV. It is not made or supported by Oracle, Docker, Microsoft or Apple. Their names are trademarks of their owners.</p><p><a href="about.html">About</a> <a href="privacy.html">Privacy</a> <a href="https://github.com/srengtheking/tools-db-oracle-docker-window" rel="noopener">GitHub</a></p></div></footer>
+<dialog id="search" aria-label="Search"><form method="dialog"><input type="search" placeholder="Search, or an error such as ORA-01017" aria-label="Search"><button class="tool" type="button" data-act="close">Close</button></form><p hidden>Nothing was found.</p><ul></ul></dialog>
+</body>
+</html>

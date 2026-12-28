@@ -1,0 +1,18 @@
+[
+ {
+  "tag_name": "v1.0.0",
+  "name": "TUFU DB Tools v1.0.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-12T04:04:02Z",
+  "html_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/tag/v1.0.0",
+  "assets": [
+   {
+    "name": "TUFU-DB-Tools-v1.0.0-windows.zip",
+    "size": 13333383,
+    "digest": "sha256:c6024ffc0300e05900857c72e94861421fe47c5206df9a326ef407171b7c4c11",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v1.0.0/TUFU-DB-Tools-v1.0.0-windows.zip"
+   }
+  ]
+ }
+]

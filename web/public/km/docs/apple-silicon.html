@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Oracle លើ Apple Silicon – TUFU DB Tools</title>
+<meta name="description" content="ហេតុអ្វីរូបភាព Oracle អាចមិនដំណើរការលើ Mac M1 ឬថ្មីជាង និងអ្វីដែលត្រូវធ្វើ។">
+<meta property="og:title" content="Oracle លើ Apple Silicon">
+<meta property="og:description" content="ហេតុអ្វីរូបភាព Oracle អាចមិនដំណើរការលើ Mac M1 ឬថ្មីជាង និងអ្វីដែលត្រូវធ្វើ។">
+<meta property="og:image" content="https://tufu-db-tools.vercel.app/images/dashboard.jpg">
+<link rel="canonical" href="https://tufu-db-tools.vercel.app/km/docs/apple-silicon.html">
+<link rel="alternate" hreflang="en" href="https://tufu-db-tools.vercel.app/docs/apple-silicon.html">
+<link rel="alternate" hreflang="km" href="https://tufu-db-tools.vercel.app/km/docs/apple-silicon.html">
+<link rel="icon" href="../../icon.png">
+<script src="../../theme.js"></script>
+<link rel="stylesheet" href="../../style.css">
+<script src="../../site.js" defer></script>
+</head>
+<body data-base="../../" data-lang="km/" data-copy="ចម្លង" data-copied="បានចម្លង" data-close="បិទ">
+<a class="skip" href="#main">រំលងទៅអត្ថបទ</a>
+<header class="top"><div class="bar">
+<a class="brand" href="../../km/index.html"><img src="../../icon.png" width="32" height="32" alt="">TUFU DB Tools</a>
+<button class="tool" type="button" data-act="menu" aria-expanded="false" aria-controls="nav">ម៉ឺនុយ</button>
+<nav id="nav"><a href="../../km/index.html">ទំព័រដើម</a><a href="../../km/features.html">មុខងារ</a><a href="../../km/docs/index.html" aria-current=page>ឯកសារណែនាំ</a><a href="../../km/installation.html">ការដំឡើង</a><a href="../../km/tutorials.html">មេរៀន</a><a href="../../km/downloads.html">ទាញយក</a><a href="../../km/changelog.html">ការផ្លាស់ប្តូរ</a><a href="../../km/about.html">អំពី</a><a href="https://github.com/srengtheking/tools-db-oracle-docker-window" rel="noopener">GitHub</a></nav>
+<button class="tool" type="button" data-act="search">ស្វែងរក<kbd>/</kbd></button>
+<button class="tool" type="button" data-act="theme" title="ងងឹត ឬភ្លឺ" aria-label="ងងឹត ឬភ្លឺ"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
+<a class="tool" href="../../docs/apple-silicon.html" lang="en" hreflang="en">English</a>
+</div></header>
+<main id="main" class="page">
+<div class="docs"><nav class="side" id="side" aria-label="ឯកសារណែនាំ"><details><summary>ចាប់ផ្តើម</summary><ul><li><a href="welcome.html">តើ TUFU DB Tools ធ្វើអ្វីបាន</a></li><li><a href="requirements.html">តម្រូវការប្រព័ន្ធ</a></li><li><a href="install-windows.html">ដំឡើងលើ Windows</a></li><li><a href="install-macos.html">ដំឡើងលើ Mac</a></li><li><a href="signatures.html">ហត្ថលេខា និង checksum</a></li><li><a href="install-docker.html">ដំឡើង Docker Desktop</a></li><li><a href="without-docker.html">ភ្ជាប់ដោយគ្មាន Docker</a></li></ul></details><details open><summary>Oracle ក្នុង Docker</summary><ul><li><a href="first-container.html">បង្កើតកុងតឺន័រ Oracle ដំបូង</a></li><li><a href="import-image.html">យករូបភាព Oracle</a></li><li><a href="advanced-container.html">ជម្រើសកម្រិតខ្ពស់</a></li><li><a href="storage-safety.html">កន្លែងដែលមូលដ្ឋានទិន្នន័យត្រូវបានរក្សាទុក</a></li><li><a href="docker-manage.html">គ្រប់គ្រងកុងតឺន័រ</a></li><li><a href="apple-silicon.html" aria-current=page>Oracle លើ Apple Silicon</a></li></ul></details><details><summary>ការតភ្ជាប់ និង SQL</summary><ul><li><a href="connections.html">ភ្ជាប់ទៅមូលដ្ឋានទិន្នន័យ</a></li><li><a href="tls.html">ការតភ្ជាប់ដែលបានអ៊ិនគ្រីប</a></li><li><a href="sql-workspace.html">កន្លែងធ្វើការ SQL</a></li><li><a href="explorer.html">កម្មវិធីរុករកមូលដ្ឋានទិន្នន័យ</a></li><li><a href="administration.html">អ្នកប្រើ និង tablespace</a></li><li><a href="monitoring.html">សុខភាព និងការតាមដាន</a></li></ul></details><details><summary>បម្រុងទុក និងស្តារ</summary><ul><li><a href="backup.html">បម្រុងទុកមូលដ្ឋានទិន្នន័យ</a></li><li><a href="restore.html">ស្តារឯកសារ dump</a></li><li><a href="remote-backup.html">បម្រុងទុក និងស្តារម៉ាស៊ីនមេផ្សេង</a></li><li><a href="migration.html">ចម្លង schema ទៅមូលដ្ឋានទិន្នន័យផ្សេង</a></li><li><a href="scheduler.html">បម្រុងទុកដោយស្វ័យប្រវត្តិ</a></li></ul></details><details><summary>ខ្មែរ និងយូនីកូដ</summary><ul><li><a href="khmer-unicode.html">ខ្មែរ និង Unicode</a></li></ul></details><details><summary>កម្មវិធី</summary><ul><li><a href="appearance.html">រូបរាង និងភាសា</a></li><li><a href="shortcuts.html">គ្រាប់ចុចផ្លូវកាត់</a></li></ul></details><details><summary>ដោះស្រាយបញ្ហា</summary><ul><li><a href="troubleshooting.html">រកមូលហេតុនៃបញ្ហា</a></li><li><a href="docker-not-running.html">Docker មិនដំណើរការ</a></li><li><a href="image-not-found.html">រកមិនឃើញរូបភាព Oracle</a></li><li><a href="image-architecture.html">រូបភាពសម្រាប់អង្គដំណើរការផ្សេង</a></li><li><a href="port-in-use.html">ច្រកកំពុងត្រូវបានប្រើ</a></li><li><a href="permission-denied.html">គ្មានសិទ្ធិ</a></li><li><a href="disk-space.html">ទំហំថាសមិនគ្រប់គ្រាន់</a></li><li><a href="container-startup.html">កុងតឺន័រ Oracle មិនចាប់ផ្តើម</a></li><li><a href="ora-01017.html">ORA-01017៖ ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ</a></li><li><a href="ora-01034.html">ORA-01034៖ Oracle មិនដំណើរការ</a></li><li><a href="ora-01078.html">ORA-01078៖ មិនអាចអានប៉ារ៉ាម៉ែត្រ</a></li><li><a href="lrm-00109.html">LRM-00109៖ មិនអាចបើកឯកសារប៉ារ៉ាម៉ែត្រ</a></li><li><a href="ora-12154.html">ORA-12154៖ មិនស្គាល់ឈ្មោះមូលដ្ឋានទិន្នន័យ</a></li><li><a href="ora-12514.html">ORA-12514៖ listener មិនស្គាល់ service</a></li><li><a href="ora-12541.html">ORA-12541៖ គ្មាន listener</a></li><li><a href="ora-00257.html">ORA-00257៖ កំហុស archiver</a></li><li><a href="ora-01653.html">ORA-01653៖ មិនអាចពង្រីកតារាង</a></li><li><a href="ora-39171.html">ORA-39171៖ ការងាររង់ចាំ</a></li></ul></details></nav>
+<article><button class="tool sidetoggle" type="button" data-act="side" aria-controls="side" aria-expanded="true">ប្រធានបទ</button><p class="crumbs"><a href="index.html">ឯកសារណែនាំ</a> › Oracle ក្នុង Docker</p><h1>Oracle លើ Apple Silicon</h1><p class="lead">ហេតុអ្វីរូបភាព Oracle អាចមិនដំណើរការលើ Mac M1 ឬថ្មីជាង និងអ្វីដែលត្រូវធ្វើ។</p><div lang="km"><p>Mac ដែលមានឈីប Apple មាន processor <b>ARM</b>។ រូបភាព Oracle 12c និង 19c ភាគច្រើនត្រូវបានបង្កើតសម្រាប់ <b>Intel និង AMD</b> (<code>linux/amd64</code>)។</p>
+<h2 id="អ្វីដែលកម្មវិធីធ្វើ">អ្វីដែលកម្មវិធីធ្វើ</h2>
+<p>វាប្រៀបធៀប processor របស់រូបភាពជាមួយ processor របស់ Docker ហើយប្រាប់អ្នកមុនពេលអ្នកបង្កើតអ្វីមួយ។ បើវាខុសគ្នា ការបង្កើតត្រូវបានរារាំងរហូតដល់អ្នកបើក <b>Run with emulation</b> ដោយខ្លួនឯង។</p>
+<h2 id="emulation-មានន័យដូចម្តេច">Emulation មានន័យដូចម្តេច</h2>
+<p>Docker Desktop អាចបកប្រែកម្មវិធី Intel ឧទាហរណ៍ជាមួយ <i>Rosetta</i>។ សម្រាប់ Oracle វាមិនគួរឱ្យទុកចិត្តទេ៖</p>
+<ul><li>មូលដ្ឋានទិន្នន័យអាចឈប់ក្នុងពេលបង្កើត ឬគាំងនៅពេលក្រោយ</li><li>វាយឺតជាងឆ្ងាយ ហើយត្រូវការអង្គចងចាំច្រើនជាង</li><li>ទាំង Oracle និងគម្រោងនេះមិនបានសាកល្បងវាទេ</li></ul>
+<div class="note warning"><strong>ព្រមាន</strong><p>កុំប្រើមូលដ្ឋានទិន្នន័យ Oracle ដែល emulate សម្រាប់ទិន្នន័យដែលអ្នកមិនអាចបាត់បង់។ យើងមិនអាចសន្យាថារូបភាពសម្រាប់ Intel ដំណើរការលើ Apple Silicon ទេ។</p></div>
+<h2 id="វិធីល្អជាង">វិធីល្អជាង</h2>
+<ol><li><b>ភ្ជាប់ទៅមូលដ្ឋានទិន្នន័យលើកុំព្យូទ័រផ្សេង។</b> វិធីនេះដំណើរការពេញលេញ។ សូមមើល <a href="without-docker.html">ភ្ជាប់ដោយគ្មាន Docker</a>។</li><li><b>ប្រើរូបភាពសម្រាប់ ARM</b> បើមានសម្រាប់កំណែរបស់អ្នក។ Oracle បានចេញផ្សាយកំណែ ARM សម្រាប់ការចេញផ្សាយមួយចំនួន។ សូមពិនិត្យឯកសារ និងលក្ខខណ្ឌអាជ្ញាប័ណ្ណរបស់ Oracle។</li><li><b>សុំមិត្តភក្តិដែលមានកុំព្យូទ័រ Windows ឬ Intel</b> ឱ្យដំណើរការកុងតឺន័រ ហើយបើកច្រករបស់វាទៅបណ្តាញរបស់អ្នក។</li></ol>
+<h2 id="បើក-emulation">បើក emulation</h2>
+<p><i>Create Container &gt; Advanced options &gt; Image &gt; Run with emulation</i>។ ក្នុង Docker Desktop, <i>Settings &gt; General</i> មានជម្រើសសម្រាប់ Rosetta។ បន្ទាប់មកសាកល្បងជាមួយទិន្នន័យដែលអ្នកអាចបាត់បង់បាន។</p></div><div class="beside"><a href="docker-manage.html"><small>មុន</small>គ្រប់គ្រងកុងតឺន័រ</a><a href="connections.html"><small>បន្ទាប់</small>ភ្ជាប់ទៅមូលដ្ឋានទិន្នន័យ</a></div></article>
+<aside class="toc"><h2>ក្នុងទំព័រនេះ</h2><ul><li><a href="#អ្វីដែលកម្មវិធីធ្វើ">អ្វីដែលកម្មវិធីធ្វើ</a></li><li><a href="#emulation-មានន័យដូចម្តេច">Emulation មានន័យដូចម្តេច</a></li><li><a href="#វិធីល្អជាង">វិធីល្អជាង</a></li><li><a href="#បើក-emulation">បើក emulation</a></li></ul><h2>ការណែនាំពាក់ព័ន្ធ</h2><ul><li><a href="without-docker.html">ភ្ជាប់ដោយគ្មាន Docker</a></li><li><a href="image-architecture.html">រូបភាពសម្រាប់អង្គដំណើរការផ្សេង</a></li><li><a href="install-macos.html">ដំឡើងលើ Mac</a></li></ul></aside></div>
+</main>
+<footer><div><p>TUFU DB Tools គឺជាគម្រោងឯករាជ្យរបស់ TUFU-DEV។ វាមិនត្រូវបានបង្កើត ឬគាំទ្រដោយ Oracle, Docker, Microsoft ឬ Apple ទេ។</p><p><a href="../../km/about.html">អំពី</a> <a href="../../km/privacy.html">ភាពឯកជន</a> <a href="https://github.com/srengtheking/tools-db-oracle-docker-window" rel="noopener">GitHub</a></p></div></footer>
+<dialog id="search" aria-label="ស្វែងរក"><form method="dialog"><input type="search" placeholder="ស្វែងរក ឬកំហុសដូចជា ORA-01017" aria-label="ស្វែងរក"><button class="tool" type="button" data-act="close">បិទ</button></form><p hidden>រកមិនឃើញអ្វីទេ។</p><ul></ul></dialog>
+</body>
+</html>

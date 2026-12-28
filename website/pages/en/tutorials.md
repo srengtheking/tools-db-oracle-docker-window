@@ -1,25 +1,29 @@
 # Tutorials
 
-Do them in this order when you are new.
+Each one ends with something that works. New here? Do them in this order.
+
+## Start
+
+1. **Install the application**: [on Windows](install-windows) or [on a Mac](install-macos)
+2. **Install Docker Desktop**, only for a database on your own computer: [steps](install-docker)
 
 ## A database on your own computer
 
-1. [Install Docker Desktop](install-docker)
-2. [Get an Oracle image](import-image)
-3. [Create your first Oracle container](first-container)
-4. [Connect to a database](connections)
-5. [Run your first query](sql-workspace)
-6. [Make a backup](backup)
-7. [Restore it under another name](restore)
+1. **Import an Oracle image**: [from a file, or by its name](import-image)
+2. **Create an Oracle container**: [from the image to a tested login](first-container)
+3. **Connect to Oracle**: [host, port and service name](connections)
+4. **Run SQL**: [first query, commit and rollback](sql-workspace)
+5. **Create a backup**: [of a schema or the whole database](backup)
+6. **Restore a dump**: [under another schema name first](restore)
 
 ## A database on a server
 
-1. [Connect without Docker](without-docker)
-2. [Encrypt the connection](tls)
-3. [Back up and restore another server](remote-backup)
+1. **Connect without Docker**: [what you need from the administrator](without-docker)
+2. **Encrypt the connection**: [with TLS](tls)
+3. **Back up and restore over the connection**: [no shared folder needed](remote-backup)
 
-## Regular work
+## Make it yours
 
-1. [Automatic backups](scheduler)
-2. [Copy schemas to another database](migration)
-3. [Check Khmer and Unicode](khmer-unicode)
+1. **Change the appearance**: [style, colours and language](appearance)
+2. **Back up automatically**: [every day, week or month](scheduler)
+3. **Copy schemas to another database**: [with a comparison](migration)

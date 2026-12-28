@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>ការដំឡើង – TUFU DB Tools</title>
+<meta name="description" content="ឧបករណ៍លើកុំព្យូទ័រសម្រាប់អ្នកអភិវឌ្ឍន៍ និងអ្នកគ្រប់គ្រងមូលដ្ឋានទិន្នន័យ Oracle។ បង្កើតកុងតឺន័រ Docker គ្រប់គ្រងមូលដ្ឋានទិន្នន័យ ដំណើរការ SQL បម្រុងទុក schema និងធ្វើឱ្យការងារប្រចាំថ្ងៃងាយស្រួល។">
+<meta property="og:title" content="ការដំឡើង">
+<meta property="og:description" content="ឧបករណ៍លើកុំព្យូទ័រសម្រាប់អ្នកអភិវឌ្ឍន៍ និងអ្នកគ្រប់គ្រងមូលដ្ឋានទិន្នន័យ Oracle។ បង្កើតកុងតឺន័រ Docker គ្រប់គ្រងមូលដ្ឋានទិន្នន័យ ដំណើរការ SQL បម្រុងទុក schema និងធ្វើឱ្យការងារប្រចាំថ្ងៃងាយស្រួល។">
+<meta property="og:image" content="https://tufu-db-tools.vercel.app/images/dashboard.jpg">
+<link rel="canonical" href="https://tufu-db-tools.vercel.app/km/installation.html">
+<link rel="alternate" hreflang="en" href="https://tufu-db-tools.vercel.app/installation.html">
+<link rel="alternate" hreflang="km" href="https://tufu-db-tools.vercel.app/km/installation.html">
+<link rel="icon" href="../icon.png">
+<script src="../theme.js"></script>
+<link rel="stylesheet" href="../style.css">
+<script src="../site.js" defer></script>
+</head>
+<body data-base="../" data-lang="km/" data-copy="ចម្លង" data-copied="បានចម្លង" data-close="បិទ">
+<a class="skip" href="#main">រំលងទៅអត្ថបទ</a>
+<header class="top"><div class="bar">
+<a class="brand" href="../km/index.html"><img src="../icon.png" width="32" height="32" alt="">TUFU DB Tools</a>
+<button class="tool" type="button" data-act="menu" aria-expanded="false" aria-controls="nav">ម៉ឺនុយ</button>
+<nav id="nav"><a href="../km/index.html">ទំព័រដើម</a><a href="../km/features.html">មុខងារ</a><a href="../km/docs/index.html">ឯកសារណែនាំ</a><a href="../km/installation.html" aria-current=page>ការដំឡើង</a><a href="../km/tutorials.html">មេរៀន</a><a href="../km/downloads.html">ទាញយក</a><a href="../km/changelog.html">ការផ្លាស់ប្តូរ</a><a href="../km/about.html">អំពី</a><a href="https://github.com/srengtheking/tools-db-oracle-docker-window" rel="noopener">GitHub</a></nav>
+<button class="tool" type="button" data-act="search">ស្វែងរក<kbd>/</kbd></button>
+<button class="tool" type="button" data-act="theme" title="ងងឹត ឬភ្លឺ" aria-label="ងងឹត ឬភ្លឺ"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
+<a class="tool" href="../installation.html" lang="en" hreflang="en">English</a>
+</div></header>
+<main id="main" class="page narrow">
+<article><h1 id="ការដំឡើង">ការដំឡើង</h1>
+<h2 id="1-យកឯកសារត្រឹមត្រូវ">1. យកឯកសារត្រឹមត្រូវ</h2>
+<div class="table"><table><thead><tr><th>កុំព្យូទ័ររបស់អ្នក</th><th>ឯកសារ</th></tr></thead><tbody><tr><td>Windows 10 ឬ 11</td><td><code>Windows-x64-Setup.exe</code></td></tr><tr><td>Windows ដោយមិនដំឡើង</td><td><code>Windows-x64-Portable.exe</code></td></tr><tr><td>Mac ជាមួយ Apple M1 ឬថ្មីជាង</td><td><code>macOS-ARM64.dmg</code></td></tr><tr><td>Mac ជាមួយ Intel</td><td><code>macOS-Intel.dmg</code></td></tr></tbody></table></div>
+<p>ទំព័រ <i>ទាញយក</i> បង្ហាញថាឯកសារណាបានចេញផ្សាយ និងអ្វីបានសាកល្បង។</p>
+<h2 id="2-ពិនិត្យឯកសារ">2. ពិនិត្យឯកសារ</h2>
+<p>ប្រៀបធៀប SHA-256 របស់វាជាមួយលេខនៅលើទំព័រ <i>ទាញយក</i>។ <a href="docs/signatures.html">របៀបធ្វើ</a></p>
+<h2 id="3-ដំឡើង">3. ដំឡើង</h2>
+<ul><li><a href="docs/install-windows.html">ដំឡើងលើ Windows</a></li><li><a href="docs/install-macos.html">ដំឡើងលើ Mac</a></li></ul>
+<h2 id="4-docker-បើអ្នកចង់បានមូលដ្ឋានទិន្នន័យលើកុំព្យូទ័រ">4. Docker បើអ្នកចង់បានមូលដ្ឋានទិន្នន័យលើកុំព្យូទ័រ</h2>
+<ul><li><a href="docs/install-docker.html">ដំឡើង Docker Desktop</a></li><li><a href="docs/without-docker.html">ភ្ជាប់ដោយគ្មាន Docker</a> បើមូលដ្ឋានទិន្នន័យនៅលើម៉ាស៊ីនមេ</li></ul></article>
+</main>
+<footer><div><p>TUFU DB Tools គឺជាគម្រោងឯករាជ្យរបស់ TUFU-DEV។ វាមិនត្រូវបានបង្កើត ឬគាំទ្រដោយ Oracle, Docker, Microsoft ឬ Apple ទេ។</p><p><a href="../km/about.html">អំពី</a> <a href="../km/privacy.html">ភាពឯកជន</a> <a href="https://github.com/srengtheking/tools-db-oracle-docker-window" rel="noopener">GitHub</a></p></div></footer>
+<dialog id="search" aria-label="ស្វែងរក"><form method="dialog"><input type="search" placeholder="ស្វែងរក ឬកំហុសដូចជា ORA-01017" aria-label="ស្វែងរក"><button class="tool" type="button" data-act="close">បិទ</button></form><p hidden>រកមិនឃើញអ្វីទេ។</p><ul></ul></dialog>
+</body>
+</html>

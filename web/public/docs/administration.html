@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Users and tablespaces – TUFU DB Tools</title>
+<meta name="description" content="Create users, give rights, and give the database more space.">
+<meta property="og:title" content="Users and tablespaces">
+<meta property="og:description" content="Create users, give rights, and give the database more space.">
+<meta property="og:image" content="https://tufu-db-tools.vercel.app/images/dashboard.jpg">
+<link rel="canonical" href="https://tufu-db-tools.vercel.app/docs/administration.html">
+<link rel="alternate" hreflang="en" href="https://tufu-db-tools.vercel.app/docs/administration.html">
+<link rel="alternate" hreflang="km" href="https://tufu-db-tools.vercel.app/km/docs/administration.html">
+<link rel="icon" href="../icon.png">
+<script src="../theme.js"></script>
+<link rel="stylesheet" href="../style.css">
+<script src="../site.js" defer></script>
+</head>
+<body data-base="../" data-lang="" data-copy="Copy" data-copied="Copied" data-close="Close">
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top"><div class="bar">
+<a class="brand" href="../index.html"><img src="../icon.png" width="32" height="32" alt="">TUFU DB Tools</a>
+<button class="tool" type="button" data-act="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav id="nav"><a href="../index.html">Home</a><a href="../features.html">Features</a><a href="../docs/index.html" aria-current=page>Documentation</a><a href="../installation.html">Installation</a><a href="../tutorials.html">Tutorials</a><a href="../downloads.html">Downloads</a><a href="../changelog.html">Changelog</a><a href="../about.html">About</a><a href="https://github.com/srengtheking/tools-db-oracle-docker-window" rel="noopener">GitHub</a></nav>
+<button class="tool" type="button" data-act="search">Search<kbd>/</kbd></button>
+<button class="tool" type="button" data-act="theme" title="Dark or light" aria-label="Dark or light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
+<a class="tool" href="../km/docs/administration.html" lang="km" hreflang="km">ភាសាខ្មែរ</a>
+</div></header>
+<main id="main" class="page">
+<div class="docs"><nav class="side" id="side" aria-label="Documentation"><details><summary>Getting Started</summary><ul><li><a href="welcome.html">What TUFU DB Tools does</a></li><li><a href="requirements.html">System requirements</a></li><li><a href="install-windows.html">Install on Windows</a></li><li><a href="install-macos.html">Install on a Mac</a></li><li><a href="signatures.html">Signatures and checksums</a></li><li><a href="install-docker.html">Install Docker Desktop</a></li><li><a href="without-docker.html">Connect without Docker</a></li></ul></details><details><summary>Oracle in Docker</summary><ul><li><a href="first-container.html">Create your first Oracle container</a></li><li><a href="import-image.html">Get an Oracle image</a></li><li><a href="advanced-container.html">Advanced options</a></li><li><a href="storage-safety.html">Where the database is stored</a></li><li><a href="docker-manage.html">Manage containers</a></li><li><a href="apple-silicon.html">Oracle on Apple Silicon</a></li></ul></details><details open><summary>Connections and SQL</summary><ul><li><a href="connections.html">Connect to a database</a></li><li><a href="tls.html">Encrypted connections</a></li><li><a href="sql-workspace.html">SQL Workspace</a></li><li><a href="explorer.html">Database Explorer</a></li><li><a href="administration.html" aria-current=page>Users and tablespaces</a></li><li><a href="monitoring.html">Health and monitoring</a></li></ul></details><details><summary>Backup and Restore</summary><ul><li><a href="backup.html">Back up a database</a></li><li><a href="restore.html">Restore a dump file</a></li><li><a href="remote-backup.html">Back up and restore another server</a></li><li><a href="migration.html">Copy schemas to another database</a></li><li><a href="scheduler.html">Automatic backups</a></li></ul></details><details><summary>Khmer and Unicode</summary><ul><li><a href="khmer-unicode.html">Khmer and Unicode</a></li></ul></details><details><summary>The application</summary><ul><li><a href="appearance.html">Appearance and language</a></li><li><a href="shortcuts.html">Keyboard shortcuts</a></li></ul></details><details><summary>Troubleshooting</summary><ul><li><a href="troubleshooting.html">Find the reason of a problem</a></li><li><a href="docker-not-running.html">Docker is not running</a></li><li><a href="image-not-found.html">The Oracle image is not found</a></li><li><a href="image-architecture.html">The image is for another processor</a></li><li><a href="port-in-use.html">The port is already in use</a></li><li><a href="permission-denied.html">Permission denied</a></li><li><a href="disk-space.html">Not enough disk space</a></li><li><a href="container-startup.html">The Oracle container does not start</a></li><li><a href="ora-01017.html">ORA-01017: invalid username or password</a></li><li><a href="ora-01034.html">ORA-01034: Oracle not available</a></li><li><a href="ora-01078.html">ORA-01078: failure in processing system parameters</a></li><li><a href="lrm-00109.html">LRM-00109: could not open parameter file</a></li><li><a href="ora-12154.html">ORA-12154: could not resolve the connect identifier</a></li><li><a href="ora-12514.html">ORA-12514: listener does not know of the service</a></li><li><a href="ora-12541.html">ORA-12541: no listener</a></li><li><a href="ora-00257.html">ORA-00257: archiver error</a></li><li><a href="ora-01653.html">ORA-01653: unable to extend table</a></li><li><a href="ora-39171.html">ORA-39171: job is experiencing a resumable wait</a></li></ul></details></nav>
+<article><button class="tool sidetoggle" type="button" data-act="side" aria-controls="side" aria-expanded="true">Topics</button><p class="crumbs"><a href="index.html">Documentation</a> › Connections and SQL</p><h1>Users and tablespaces</h1><p class="lead">Create users, give rights, and give the database more space.</p><div lang="en"><p>Every change shows its SQL first. It runs only after you confirm it. On a connection marked <i>Production</i> you must also type its name.</p>
+<h2 id="create-a-user">Create a user</h2>
+<ol><li>Open <b>Users and Schemas</b> and press <b>New user</b>.</li><li>Enter a name and a password, and choose the tablespace and the quota.</li><li>Select only the rights that the application needs.</li><li>Read the SQL and confirm.</li></ol>
+<p>DBA is never granted automatically. In a container database, create application users in the pluggable database, for example <code>ORCLPDB1</code>, not in the root.</p>
+<h2 id="change-a-user">Change a user</h2>
+<div class="table"><table><thead><tr><th>Button</th><th>What it does</th></tr></thead><tbody><tr><td>Change password…</td><td>Sets a new password</td></tr><tr><td>Lock, Unlock</td><td>Stops or allows logins. The data stays</td></tr><tr><td>Grant…, Revoke…</td><td>Gives or takes one right</td></tr><tr><td>Quota…</td><td>How much space the user may fill in a tablespace</td></tr><tr><td>Drop user…</td><td>Deletes the user <b>with all tables</b>. You must type the name</td></tr></tbody></table></div>
+<div class="note warning"><strong>Warning</strong><p>A dropped user cannot be brought back. Make a <a href="backup.html">backup</a> of the schema first.</p></div>
+<h2 id="tablespaces">Tablespaces</h2>
+<p>A tablespace is the space for tables on the disk of the database. <b>Tablespaces</b> shows how full each one is, measured against its maximum size with <i>autoextend</i>.</p>
+<ul><li><b>Add datafile…</b> gives more space in a new file.</li><li><b>Resize…</b> changes the size of a file.</li><li><b>Autoextend…</b> lets a file grow by itself up to a limit.</li></ul>
+<p>The paths are on the database server, or inside the container, not on your computer. Check the free disk space first: a file that can grow does not help on a full disk.</p>
+<h2 id="see-the-same-with-sql">See the same with SQL</h2>
+<pre class="code"><code data-lang="sql"><span class="k">SELECT</span> username, account_status, default_tablespace <span class="k">FROM</span> dba_users <span class="k">WHERE</span> oracle_maintained = <span class="s">&#x27;N&#x27;</span> <span class="k">ORDER</span> <span class="k">BY</span> username;
+<span class="k">SELECT</span> tablespace_name, ROUND(used_percent, 1) <span class="k">AS</span> percent <span class="k">FROM</span> dba_tablespace_usage_metrics <span class="k">ORDER</span> <span class="k">BY</span> 2 DESC;</code></pre></div><div class="beside"><a href="explorer.html"><small>Previous</small>Database Explorer</a><a href="monitoring.html"><small>Next</small>Health and monitoring</a></div></article>
+<aside class="toc"><h2>On this page</h2><ul><li><a href="#create-a-user">Create a user</a></li><li><a href="#change-a-user">Change a user</a></li><li><a href="#tablespaces">Tablespaces</a></li><li><a href="#see-the-same-with-sql">See the same with SQL</a></li></ul><h2>Related guides</h2><ul><li><a href="explorer.html">Database Explorer</a></li><li><a href="ora-01653.html">ORA-01653: unable to extend table</a></li><li><a href="storage-safety.html">Where the database is stored</a></li></ul></aside></div>
+</main>
+<footer><div><p>TUFU DB Tools is an independent project of TUFU-DEV. It is not made or supported by Oracle, Docker, Microsoft or Apple. Their names are trademarks of their owners.</p><p><a href="../about.html">About</a> <a href="../privacy.html">Privacy</a> <a href="https://github.com/srengtheking/tools-db-oracle-docker-window" rel="noopener">GitHub</a></p></div></footer>
+<dialog id="search" aria-label="Search"><form method="dialog"><input type="search" placeholder="Search, or an error such as ORA-01017" aria-label="Search"><button class="tool" type="button" data-act="close">Close</button></form><p hidden>Nothing was found.</p><ul></ul></dialog>
+</body>
+</html>

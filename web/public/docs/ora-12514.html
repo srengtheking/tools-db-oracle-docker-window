@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>ORA-12514: listener does not know of the service – TUFU DB Tools</title>
+<meta name="description" content="The computer answers, but not for this service name.">
+<meta property="og:title" content="ORA-12514: listener does not know of the service">
+<meta property="og:description" content="The computer answers, but not for this service name.">
+<meta property="og:image" content="https://tufu-db-tools.vercel.app/images/dashboard.jpg">
+<link rel="canonical" href="https://tufu-db-tools.vercel.app/docs/ora-12514.html">
+<link rel="alternate" hreflang="en" href="https://tufu-db-tools.vercel.app/docs/ora-12514.html">
+<link rel="alternate" hreflang="km" href="https://tufu-db-tools.vercel.app/km/docs/ora-12514.html">
+<link rel="icon" href="../icon.png">
+<script src="../theme.js"></script>
+<link rel="stylesheet" href="../style.css">
+<script src="../site.js" defer></script>
+</head>
+<body data-base="../" data-lang="" data-copy="Copy" data-copied="Copied" data-close="Close">
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top"><div class="bar">
+<a class="brand" href="../index.html"><img src="../icon.png" width="32" height="32" alt="">TUFU DB Tools</a>
+<button class="tool" type="button" data-act="menu" aria-expanded="false" aria-controls="nav">Menu</button>
+<nav id="nav"><a href="../index.html">Home</a><a href="../features.html">Features</a><a href="../docs/index.html" aria-current=page>Documentation</a><a href="../installation.html">Installation</a><a href="../tutorials.html">Tutorials</a><a href="../downloads.html">Downloads</a><a href="../changelog.html">Changelog</a><a href="../about.html">About</a><a href="https://github.com/srengtheking/tools-db-oracle-docker-window" rel="noopener">GitHub</a></nav>
+<button class="tool" type="button" data-act="search">Search<kbd>/</kbd></button>
+<button class="tool" type="button" data-act="theme" title="Dark or light" aria-label="Dark or light"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
+<a class="tool" href="../km/docs/ora-12514.html" lang="km" hreflang="km">ភាសាខ្មែរ</a>
+</div></header>
+<main id="main" class="page">
+<div class="docs"><nav class="side" id="side" aria-label="Documentation"><details><summary>Getting Started</summary><ul><li><a href="welcome.html">What TUFU DB Tools does</a></li><li><a href="requirements.html">System requirements</a></li><li><a href="install-windows.html">Install on Windows</a></li><li><a href="install-macos.html">Install on a Mac</a></li><li><a href="signatures.html">Signatures and checksums</a></li><li><a href="install-docker.html">Install Docker Desktop</a></li><li><a href="without-docker.html">Connect without Docker</a></li></ul></details><details><summary>Oracle in Docker</summary><ul><li><a href="first-container.html">Create your first Oracle container</a></li><li><a href="import-image.html">Get an Oracle image</a></li><li><a href="advanced-container.html">Advanced options</a></li><li><a href="storage-safety.html">Where the database is stored</a></li><li><a href="docker-manage.html">Manage containers</a></li><li><a href="apple-silicon.html">Oracle on Apple Silicon</a></li></ul></details><details><summary>Connections and SQL</summary><ul><li><a href="connections.html">Connect to a database</a></li><li><a href="tls.html">Encrypted connections</a></li><li><a href="sql-workspace.html">SQL Workspace</a></li><li><a href="explorer.html">Database Explorer</a></li><li><a href="administration.html">Users and tablespaces</a></li><li><a href="monitoring.html">Health and monitoring</a></li></ul></details><details><summary>Backup and Restore</summary><ul><li><a href="backup.html">Back up a database</a></li><li><a href="restore.html">Restore a dump file</a></li><li><a href="remote-backup.html">Back up and restore another server</a></li><li><a href="migration.html">Copy schemas to another database</a></li><li><a href="scheduler.html">Automatic backups</a></li></ul></details><details><summary>Khmer and Unicode</summary><ul><li><a href="khmer-unicode.html">Khmer and Unicode</a></li></ul></details><details><summary>The application</summary><ul><li><a href="appearance.html">Appearance and language</a></li><li><a href="shortcuts.html">Keyboard shortcuts</a></li></ul></details><details open><summary>Troubleshooting</summary><ul><li><a href="troubleshooting.html">Find the reason of a problem</a></li><li><a href="docker-not-running.html">Docker is not running</a></li><li><a href="image-not-found.html">The Oracle image is not found</a></li><li><a href="image-architecture.html">The image is for another processor</a></li><li><a href="port-in-use.html">The port is already in use</a></li><li><a href="permission-denied.html">Permission denied</a></li><li><a href="disk-space.html">Not enough disk space</a></li><li><a href="container-startup.html">The Oracle container does not start</a></li><li><a href="ora-01017.html">ORA-01017: invalid username or password</a></li><li><a href="ora-01034.html">ORA-01034: Oracle not available</a></li><li><a href="ora-01078.html">ORA-01078: failure in processing system parameters</a></li><li><a href="lrm-00109.html">LRM-00109: could not open parameter file</a></li><li><a href="ora-12154.html">ORA-12154: could not resolve the connect identifier</a></li><li><a href="ora-12514.html" aria-current=page>ORA-12514: listener does not know of the service</a></li><li><a href="ora-12541.html">ORA-12541: no listener</a></li><li><a href="ora-00257.html">ORA-00257: archiver error</a></li><li><a href="ora-01653.html">ORA-01653: unable to extend table</a></li><li><a href="ora-39171.html">ORA-39171: job is experiencing a resumable wait</a></li></ul></details></nav>
+<article><button class="tool sidetoggle" type="button" data-act="side" aria-controls="side" aria-expanded="true">Topics</button><p class="crumbs"><a href="index.html">Documentation</a> › Troubleshooting</p><h1>ORA-12514: listener does not know of the service</h1><p class="lead">The computer answers, but not for this service name.</p><div lang="en"><h2 id="meaning">Meaning</h2>
+<p>A listener runs at this host and port, but it has no service with the name in your connection.</p>
+<h2 id="possible-causes">Possible causes</h2>
+<ul><li>The service name is wrong. <code>ORCLCDB</code>, <code>ORCLPDB1</code> and <code>ORCL</code> are different.</li><li>The database is still starting. It reports to the listener about a minute after opening.</li><li>The pluggable database is closed.</li></ul>
+<h2 id="check-safely">Check safely</h2>
+<pre class="code"><code data-lang="bash"><span class="k">docker</span> <span class="k">exec</span> oracle12c lsnrctl status</code></pre>
+<pre class="code"><code data-lang="sql"><span class="k">SELECT</span> name, open_mode <span class="k">FROM</span> v$pdbs;</code></pre>
+<h2 id="solution">Solution</h2>
+<ol><li>Use one of the services in the list of the listener.</li><li>After a start, wait two minutes and test again.</li><li>A closed pluggable database can be opened by an administrator: <code>ALTER PLUGGABLE DATABASE ORCLPDB1 OPEN;</code></li></ol>
+<h2 id="in-tufu-db-tools">In TUFU DB Tools</h2>
+<p><i>Error Diagnostics &gt; Check active connection</i> lists the services.</p></div><div class="beside"><a href="ora-12154.html"><small>Previous</small>ORA-12154: could not resolve the connect identifier</a><a href="ora-12541.html"><small>Next</small>ORA-12541: no listener</a></div></article>
+<aside class="toc"><h2>On this page</h2><ul><li><a href="#meaning">Meaning</a></li><li><a href="#possible-causes">Possible causes</a></li><li><a href="#check-safely">Check safely</a></li><li><a href="#solution">Solution</a></li><li><a href="#in-tufu-db-tools">In TUFU DB Tools</a></li></ul><h2>Related guides</h2><ul><li><a href="connections.html">Connect to a database</a></li><li><a href="container-startup.html">The Oracle container does not start</a></li><li><a href="ora-12541.html">ORA-12541: no listener</a></li></ul></aside></div>
+</main>
+<footer><div><p>TUFU DB Tools is an independent project of TUFU-DEV. It is not made or supported by Oracle, Docker, Microsoft or Apple. Their names are trademarks of their owners.</p><p><a href="../about.html">About</a> <a href="../privacy.html">Privacy</a> <a href="https://github.com/srengtheking/tools-db-oracle-docker-window" rel="noopener">GitHub</a></p></div></footer>
+<dialog id="search" aria-label="Search"><form method="dialog"><input type="search" placeholder="Search, or an error such as ORA-01017" aria-label="Search"><button class="tool" type="button" data-act="close">Close</button></form><p hidden>Nothing was found.</p><ul></ul></dialog>
+</body>
+</html>
