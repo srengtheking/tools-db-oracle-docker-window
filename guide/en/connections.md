@@ -4,7 +4,7 @@ summary: Host, port, service name, password, and how to test them.
 category: connect
 order: 1
 open: connections
-pages: connections,explorer,users,tablespaces,health,dbmon
+pages: connections
 related: tls,without-docker,ora-01017,ora-12514
 keywords: connection profile sid service name host port password credential keychain
 ---
