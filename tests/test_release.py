@@ -4,6 +4,7 @@ import helpers  # first: isolates settings and credentials
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import struct
 import subprocess
@@ -215,6 +216,20 @@ class TestCollect(unittest.TestCase):
         plain = self.folder / "plain.ps1"
         plain.write_text("'hello'", encoding="utf-8")
         self.assertEqual(self.tool.inspect(plain)["mode"], "None")
+
+    @unittest.skipUnless(sys.platform == "win32", "uses Windows PowerShell")
+    def test_started_from_powershell_7(self):
+        """Its module path is inherited, and Windows PowerShell cannot load the modules it finds there."""
+        from app.services import scheduler
+        for name, cmdlet in (("Security", "Get-AuthenticodeSignature"), ("Utility", "ConvertTo-Json")):
+            d = self.folder / "7" / f"Microsoft.PowerShell.{name}"
+            d.mkdir(parents=True)
+            (d / f"{d.name}.psd1").write_text(f"@{{ ModuleVersion='7.0.0.0'; PowerShellVersion='7.0'; CompatiblePSEditions=@('Core'); CmdletsToExport='{cmdlet}'; NestedModules='{d.name}.dll' }}")
+        plain = self.folder / "plain.ps1"
+        plain.write_text("'hello'", encoding="utf-8")
+        with mock.patch.dict(os.environ, {"PSModulePath": f"{self.folder / '7'};{os.environ.get('PSModulePath', '')}"}):
+            self.assertEqual(self.tool.inspect(plain)["mode"], "None")
+            self.assertIsInstance(scheduler.os_tasks(), dict)
 
     def test_changed_foreign_and_double_files_are_refused(self):
         dmg = self.mac / f"{self.name}macOS-ARM64.dmg"

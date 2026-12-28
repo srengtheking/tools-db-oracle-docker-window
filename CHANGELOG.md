@@ -6,6 +6,7 @@ Release candidate. Not yet proven: Oracle 19c, and daily use on a Mac. See docs/
 
 ### Corrected
 - A login that Oracle refused is never tried again by a page, the diagnostics or a new database. Before, that could lock the account. Only the button *Test connection* tries again
+- Started from PowerShell 7, the program no longer shows every schedule as *Missing*
 - A restore under a new name no longer reports an error message for the user that the program created itself
 - After moving a schema to a new name, the report explains why views can be broken that name the old schema in their text
 

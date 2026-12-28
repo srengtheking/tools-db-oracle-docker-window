@@ -46,7 +46,12 @@ jobs:
           exit $bad
       # No Docker and no Oracle: the live tests run on a developer's computer only
       - name: Unit, platform, security and interface tests
-        run: python -m unittest discover -s tests
+        shell: bash
+        run: |
+          # The names of failed tests also become notes on the page of the run: they can be read without signing in
+          python -m unittest discover -s tests 2>&1 | tee "$RUNNER_TEMP/tests.txt" || true
+          grep -E "^(FAIL|ERROR|[A-Za-z.]*(Error|Exit|Exception)):" "$RUNNER_TEMP/tests.txt" | head -8 | sed 's/^/::error::/' || true
+          tail -5 "$RUNNER_TEMP/tests.txt" | grep -q "^OK"
       - name: Every page and style opens
         shell: powershell
         run: |
@@ -74,19 +79,7 @@ jobs:
       - run: python -m pip install --disable-pip-version-check -r requirements-lock.txt
       - name: Tools for the installers
         shell: powershell
-        run: |
-          # The same files that winget offers, checked against their known SHA-256
-          $tools = @(
-            @{ url = "https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe"; sha = "9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732"; args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS" },
-            @{ url = "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314.exe"; sha = "6bf6d03d6923d9ef827ae1d943b90b42b8ebb1b0f68ef6d55f868fa34c738a29"; args = "/quiet /norestart" })
-          foreach ($t in $tools) {
-            $file = Join-Path $env:RUNNER_TEMP (Split-Path $t.url -Leaf)
-            Invoke-WebRequest -UseBasicParsing $t.url -OutFile $file
-            if ((Get-FileHash $file).Hash -ne $t.sha) { throw "Wrong checksum: $($t.url)" }
-            $p = Start-Process $file -ArgumentList $t.args -Wait -PassThru
-            # 1638: another version is already on the runner
-            if ($p.ExitCode -notin 0, 1638, 3010) { throw "$file ended with $($p.ExitCode)" }
-          }
+        run: .\scripts\install-build-tools.ps1
       - name: Build, check, install and remove
         shell: powershell
         run: |

@@ -76,7 +76,9 @@ def inspect_windows(path: Path) -> dict:
     script = ("$ErrorActionPreference='Stop'; $s=Get-AuthenticodeSignature -LiteralPath $env:TUFU_FILE; $c=$s.SignerCertificate; "
               "[Console]::Out.Write((ConvertTo-Json -Compress @{status=[string]$s.Status; subject=$(if($c){$c.Subject}else{''}); issuer=$(if($c){$c.Issuer}else{''}); "
               "thumbprint=$(if($c){$c.Thumbprint}else{''}); timestamp=[bool]$s.TimeStamperCertificate}))")
-    run = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], capture_output=True, text=True, timeout=120, env={**os.environ, "TUFU_FILE": str(path.resolve())})
+    # Without the module path of PowerShell 7, when this was started from there: Windows PowerShell cannot load those modules
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    run = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], capture_output=True, text=True, timeout=120, env={**env, "TUFU_FILE": str(path.resolve())})
     if run.returncode:
         raise SystemExit(f"{path.name}: the signature could not be read: {run.stderr.strip()[:300]}")
     found = {**json.loads(run.stdout), "name": path.name}

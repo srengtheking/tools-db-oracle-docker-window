@@ -51,4 +51,4 @@ Release assets never contain passwords, settings, dumps, Oracle images or privat
 
 ## Tool versions
 
-Python packages: `requirements-lock.txt` and `requirements-lock-macos.txt`, with the same versions. Inno Setup and WiX: `release.yml`, with their checksums. GitHub actions are fixed by commit.
+Python packages: `requirements-lock.txt` and `requirements-lock-macos.txt`, with the same versions. Inno Setup and WiX: `scripts/install-build-tools.ps1`, with their checksums. GitHub actions are fixed by commit.

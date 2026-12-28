@@ -167,9 +167,11 @@ def os_tasks() -> Dict[str, Dict[str, Any]]:
     if system.current.tasks:
         return system.current.tasks.tasks()
     try:
-        p = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _TASKS_PS], capture_output=True, text=True,
+        # Without the module path of PowerShell 7, when the program was started from there: Windows PowerShell cannot load those modules
+        env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+        p = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _TASKS_PS], capture_output=True, text=True, env=env,
                            encoding="utf-8", errors="replace", timeout=40, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        rows = json.loads(p.stdout.strip().lstrip("\ufeff") or "[]")
+        rows = json.loads(p.stdout.strip().lstrip("\ufeff"))       # no tasks is "[]". Nothing at all is an error
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         raise OSError(f"Windows Task Scheduler could not be read: {e}")
     return {r["id"]: r for r in rows}
