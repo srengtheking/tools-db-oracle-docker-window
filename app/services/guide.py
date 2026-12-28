@@ -56,6 +56,11 @@ def plain(text: str) -> str:
     return re.sub(r"[*`]", "", re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)).strip()
 
 
+def pictures(t: Topic) -> List[Tuple[str, str]]:
+    """(text, file name) of the pictures of a topic."""
+    return re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", _no_code(t.body))
+
+
 def _no_code(text: str) -> str:
     return re.sub(r"(?ms)^```.*?^```", "", text)
 

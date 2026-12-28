@@ -2,9 +2,9 @@
 
 import html
 
-from PySide6.QtCore import QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QImage, QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QLineEdit, QListWidget, QListWidgetItem, QSplitter, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QImage, QKeySequence, QPixmap, QShortcut, QTextDocument
+from PySide6.QtWidgets import QApplication, QDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QScrollArea, QSplitter, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 from app import system
 from app.services import guide
@@ -14,6 +14,7 @@ from app.ui.theme import C, T, bind, icon
 from app.ui.widgets import Page, button, combo, label, row, toast
 
 RECENT = 6
+NARROW = 760        # below this width the list of topics hides itself, so the text stays readable
 
 
 class QtStyle(guide.Style):
@@ -46,7 +47,8 @@ class QtStyle(guide.Style):
         size = QImage(str(guide.folder() / "images" / src)).size()
         if size.isEmpty():
             return ""
-        return f'<p style="line-height:100%;"><img src="{html.escape(src)}" width="{min(self.width, size.width())}"></p><p class="small">{alt}</p>'
+        return (f'<p style="line-height:100%;"><a href="picture:{html.escape(src)}"><img src="{html.escape(src)}" width="{min(self.width, size.width())}"></a></p>'
+                f'<p class="small">{alt}. <a href="picture:{html.escape(src)}">{t("Enlarge")}</a></p>')
 
     def table(self, head, rows):
         cell = f'style="padding:7px; border-bottom:1px solid {C["line"]};"'
@@ -61,22 +63,77 @@ class _View(QTextBrowser):
         self.setOpenLinks(False)
         self.setSearchPaths([str(guide.folder() / "images")])
 
+    def loadResource(self, kind, name):
+        """Pictures in exactly the size of the screen: Qt's own scaling makes small text unreadable."""
+        image = super().loadResource(kind, name)
+        if kind == QTextDocument.ImageResource and not isinstance(image, QImage):
+            image = QImage(str(guide.folder() / "images" / name.fileName()))
+        if kind == QTextDocument.ImageResource and image and image.width() > self.page._width:
+            sharp = self.devicePixelRatioF()
+            image = image.scaledToWidth(min(image.width(), round(self.page._width * sharp)), Qt.SmoothTransformation)
+            image.setDevicePixelRatio(sharp)
+        return image
+
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self.page.resized()
+
+
+class PictureDialog(QDialog):
+    """One picture of the guide: fitted to the window, or in its real size with scroll bars."""
+
+    def __init__(self, parent, src, alt):
+        super().__init__(parent)
+        self.setWindowTitle(alt)
+        self.pixmap, self.fit = QPixmap(str(guide.folder() / "images" / src)), True
+        self.picture = QLabel(alignment=Qt.AlignCenter)
+        self.picture.setAccessibleName(alt)
+        self.area = QScrollArea(alignment=Qt.AlignCenter)
+        self.area.setWidgetResizable(True)
+        self.area.setWidget(self.picture)
+        self.size_b = button("Actual size", self._switch)
+        v = QVBoxLayout(self)
+        v.addWidget(self.area, 1)
+        v.addLayout(row(label(alt, "muted"), None, self.size_b, button("Close", self.accept, "primary"), stretch=False))
+        room = self.screen().availableGeometry().size() * 0.9
+        self.area.viewport().installEventFilter(self)
+        self.resize((self.pixmap.size() + QSize(60, 110)).boundedTo(room))
+
+    def _switch(self):
+        self.fit = not self.fit
+        self.size_b.setText(t("Actual size" if self.fit else "Fit to window"))
+        self._draw()
+
+    def _draw(self):
+        sharp, room = self.devicePixelRatioF(), self.area.viewport().size()
+        if self.fit and (room.width() < self.pixmap.width() or room.height() < self.pixmap.height()):
+            shown = self.pixmap.scaled(room * sharp, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            shown.setDevicePixelRatio(sharp)
+        else:
+            shown = self.pixmap
+        self.picture.setMinimumSize(QSize(1, 1) if self.fit else self.pixmap.size())
+        self.picture.setPixmap(shown)
+
+    def eventFilter(self, o, e):
+        if e.type() == QEvent.Resize and self.fit:
+            self._draw()
+        return super().eventFilter(o, e)
 
 
 class GuidePage(Page):
     title, subtitle = "User Guide", "Works without an internet connection"
 
     def build(self):
-        self.topic, self.style_, self._width, self._show_os = None, None, 0, system.guide_os
-        self.state = {"bookmarks": [], "recent": [], "last": "", "at": 0, **(self.ctx.settings["guide"] or {})}
+        self.topic, self.style_, self._width, self._show_os, self._narrow = None, None, 0, system.guide_os, None
+        self.state = {"bookmarks": [], "recent": [], "last": "", "at": 0, "list": True, **(self.ctx.settings["guide"] or {})}
+        self.list_b = self.action("Topics", self._toggle_list, icon_name="menu")
+        self.list_b.setCheckable(True)
+        self.list_b.setToolTip(t("Show or hide the list of topics"))
         self.open_b = self.action("Open this feature", self._open_feature, "primary", "right")
         self.mark_b = self.action("Bookmark", self._bookmark, icon_name="bookmark")
         split = self.split = QSplitter()
 
-        left = QWidget()
+        left = self.left = QWidget()
         v = QVBoxLayout(left)
         v.setContentsMargins(0, 0, 6, 0)
         self.find = QLineEdit()
@@ -127,14 +184,14 @@ class GuidePage(Page):
         for w in (left, middle, self.right):
             split.addWidget(w)
             split.setCollapsible(split.indexOf(w), False)
-        left.setMinimumWidth(210), middle.setMinimumWidth(380), self.right.setMinimumWidth(170)
+        left.setMinimumWidth(210), middle.setMinimumWidth(320), self.right.setMinimumWidth(170)
         split.setStretchFactor(1, 1)
         split.setSizes([260, 640, 210])
         self.add(split, 1)
 
         self.slow = QTimer(self, singleShot=True, interval=120)
         self.slow.timeout.connect(lambda: self._render(keep=True))
-        for keys, fn in (("Ctrl+F", lambda: (self.find.setFocus(), self.find.selectAll())), ("Alt+Left", lambda: self._step(0)), ("Alt+Right", lambda: self._step(1))):
+        for keys, fn in (("Ctrl+F", self._find), ("Alt+Left", lambda: self._step(0)), ("Alt+Right", lambda: self._step(1))):
             QShortcut(QKeySequence(keys), self, activated=fn, context=Qt.WidgetWithChildrenShortcut)
         self.lib = guide.library(i18n.LANG)
         self._fill()
@@ -249,6 +306,25 @@ class GuidePage(Page):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self.right.setVisible(self.width() > 940)
+        narrow = self.width() < NARROW
+        if narrow != self._narrow:
+            self._narrow = narrow
+            self._show_list(self.state["list"] and not narrow)
+
+    def _show_list(self, on):
+        self.left.setVisible(on)
+        self.list_b.setChecked(on)
+
+    def _toggle_list(self):
+        on = self.left.isHidden()
+        self._show_list(on)
+        if not self._narrow:                 # opened in a small window: only for now
+            self.state["list"] = on
+            self.ctx.settings.set("guide", dict(self.state))
+
+    def _find(self):
+        self._show_list(True)
+        self.find.setFocus(), self.find.selectAll()
 
     # ---- searching and moving
     def _search(self):
@@ -287,6 +363,8 @@ class GuidePage(Page):
         if text.startswith("copy:"):
             QApplication.clipboard().setText(self.style_.codes[int(text[5:])])
             toast(self, "Copied.")
+        elif text.startswith("picture:"):
+            PictureDialog(self.window(), text[8:], next(guide.plain(a) for a, src in guide.pictures(self.topic) if src == text[8:])).exec()
         elif url.scheme() == "https":
             QDesktopServices.openUrl(url)
         elif text.split("#")[0] in self.lib.topics:

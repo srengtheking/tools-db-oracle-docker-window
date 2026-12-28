@@ -8,12 +8,14 @@ from pathlib import Path
 from unittest import mock
 
 from PySide6.QtCore import QUrl
+from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QApplication, QLabel
 
 from app.core.context import AppContext
 from app.services import guide
 from app.ui.main_window import NAV, PAGES, MainWindow
 from app.ui.pages import start_page
+from app.ui.pages.guide_page import PictureDialog
 from helpers import FakeDocker
 
 ERRORS = "ORA-01017 ORA-01034 ORA-01078 ORA-12154 ORA-12514 ORA-12541 ORA-00257 ORA-01653 ORA-39171 LRM-00109".split()
@@ -53,9 +55,30 @@ class TestContent(unittest.TestCase):
         en, km = guide.library(), guide.library("km")
         self.assertEqual(set(en.topics), set(km.topics))
         self.assertTrue(all(re.search("[\u1780-\u17ff]", x.title) for x in km.topics.values()))
-        self.assertEqual(km["connections"].lang, "km")
-        self.assertEqual((km["tls"].lang, km["tls"].body), ("en", en["tls"].body))      # not translated: the English text
         self.assertEqual(km["connections"].open, "connections")
+
+    def test_khmer_says_the_same(self):
+        """Every topic is translated, with the same commands, links, pictures and sections. A person checks the language itself."""
+        code = lambda x: re.findall(r"(?ms)^\s*```.*?^\s*```", x.body)
+        names = lambda x: set(re.findall(r"`([^`\n]+)`", re.sub(r"(?ms)^\s*```.*?^\s*```", "", x.body)))
+        for key, a in guide.library().topics.items():
+            b = guide.library("km")[key]
+            with self.subTest(key):
+                self.assertEqual(b.lang, "km")
+                self.assertGreater(len(re.findall("[\u1780-\u17ff]", b.body)), 200)
+                self.assertEqual(code(a), code(b))
+                self.assertLessEqual(names(a), names(b))
+                self.assertEqual(sorted(re.findall(r"\]\(([^)]+)\)", a.body)), sorted(re.findall(r"\]\(([^)]+)\)", b.body)))
+                self.assertEqual(len(a.headings), len(b.headings))
+                self.assertEqual(a.body.count("[!WARNING]"), b.body.count("[!WARNING]"))
+
+    def test_a_topic_without_translation_stays_english(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            for lang, text in (("en", "---\ntitle: A\ncategory: start\n---\nEnglish"), ("km", "---\ntitle: \u1780\n---\n")):
+                Path(t, lang).mkdir(), Path(t, lang, "a.md").write_text(text, encoding="utf-8")
+            x = guide.Library("km", Path(t))["a"]
+            self.assertEqual((x.title, x.lang, x.body), ("\u1780", "en", "English"))
 
     def test_html_is_escaped(self):
         out = guide.render("A <script>alert(1)</script> & `<b>`\n\n```sql\nSELECT '<x>' FROM dual;\n```\n", guide.Style("en"))
@@ -178,6 +201,43 @@ class TestHelp(unittest.TestCase):
         self.assertTrue(self.page.right.isHidden())
         self.page.resize(1200, 600)
         self.assertFalse(self.page.right.isHidden())
+
+    def test_list_of_topics_can_be_hidden_and_hides_in_a_small_window(self):
+        self.win.go("guide")
+        page = self.page
+        page.show_topic("connections")
+        self.win.resize(1500, 900), self.spin()
+        self.assertFalse(page.left.isHidden())
+        page.list_b.click()
+        self.assertTrue(page.left.isHidden())
+        self.assertFalse(self.ctx.settings["guide"]["list"])
+        page.list_b.click()
+        self.assertFalse(page.left.isHidden())
+        page._narrow = None
+        with mock.patch.object(type(page), "width", return_value=600):
+            page.resizeEvent(QResizeEvent(page.size(), page.size()))
+            self.assertTrue(page.left.isHidden())
+            page._find()                            # searching brings it back
+            self.assertFalse(page.left.isHidden())
+        self.assertTrue(self.ctx.settings["guide"]["list"])     # a small window does not change the user's choice
+        page.resizeEvent(QResizeEvent(page.size(), page.size()))
+
+    def test_a_click_enlarges_a_picture(self):
+        self.win.go("guide")
+        page = self.page
+        page.show_topic("connections")
+        self.assertIn('href="picture:connections.jpg"', page.view.toHtml())
+        seen = []
+        with mock.patch.object(PictureDialog, "exec", lambda d: seen.append(d)):
+            page._link(QUrl("picture:connections.jpg"))
+        d = seen[0]
+        d.show(), self.spin()
+        self.assertFalse(d.pixmap.isNull())
+        d.resize(700, 500), self.spin()
+        self.assertLess(d.picture.pixmap().deviceIndependentSize().width(), d.pixmap.width())
+        d.size_b.click()
+        self.assertEqual(d.picture.pixmap().size(), d.pixmap.size())
+        d.close()
 
     def test_welcome_only_for_new_users(self):
         s = self.ctx.settings
