@@ -1,0 +1,422 @@
+{
+ "en": {
+  "nav": {
+   "index": "Home",
+   "features": "Features",
+   "docs": "Documentation",
+   "installation": "Installation",
+   "tutorials": "Tutorials",
+   "downloads": "Downloads",
+   "changelog": "Changelog",
+   "about": "About"
+  },
+  "skip": "Skip to the text",
+  "search": "Search",
+  "search_hint": "Search, or an error such as ORA-01017",
+  "nothing": "Nothing was found.",
+  "close": "Close",
+  "menu": "Menu",
+  "theme": "Dark or light",
+  "language": "ភាសាខ្មែរ",
+  "headline": "Manage Oracle Databases with Confidence.",
+  "description": "A professional desktop toolkit for Oracle database developers and administrators. Create Docker containers, manage Oracle databases, execute SQL, back up schemas and simplify your daily workflow.",
+  "get": "Download",
+  "read": "View documentation",
+  "shot": "The dashboard with sample data",
+  "topics": "What do you want to do?",
+  "ways": [
+   [
+    "first-container",
+    "Create an Oracle database in Docker",
+    "From an image to a tested login, on one page"
+   ],
+   [
+    "connections",
+    "Connect to a database",
+    "On your computer or on a server, also without Docker"
+   ],
+   [
+    "backup",
+    "Back up and restore",
+    "With Oracle Data Pump, on a schedule if you like"
+   ],
+   [
+    "sql-workspace",
+    "Run SQL",
+    "Commit and rollback are always your decision"
+   ],
+   [
+    "khmer-unicode",
+    "Check Khmer and Unicode",
+    "See what is really stored"
+   ],
+   [
+    "troubleshooting",
+    "Solve an error",
+    "ORA codes explained, with safe steps"
+   ]
+  ],
+  "careful": "Careful with your data",
+  "care": [
+   "Passwords are kept in Windows Credential Manager or the macOS Keychain, never in a file.",
+   "Nothing existing is overwritten unless you choose it and confirm it.",
+   "Removing a container or the program never removes your database or your backups.",
+   "A new database is called ready only after a real login worked."
+  ],
+  "docs_title": "Documentation",
+  "docs_lead": "The same guide is inside the program and works there without internet. Press F1 on any page.",
+  "toc": "On this page",
+  "related": "Related guides",
+  "previous": "Previous",
+  "next": "Next",
+  "untranslated": "",
+  "copy": "Copy",
+  "copied": "Copied",
+  "system": "Show steps for",
+  "all": "All",
+  "downloads_title": "Downloads",
+  "downloads_lead": "The files are on GitHub Releases. Sizes and checksums come from GitHub. Signatures are shown only when they were read from exactly that file.",
+  "pre": "Test version",
+  "stable": "Release",
+  "file": "File",
+  "system_": "System",
+  "size": "Size",
+  "signature": "Signature",
+  "tested": "Tested",
+  "checksum": "SHA-256",
+  "missing": "Not available",
+  "check": "How to check a download",
+  "no_state": "No record",
+  "notes": "Release notes",
+  "changelog_title": "Changelog",
+  "foot": "TUFU DB Tools is an independent project of TUFU-DEV. It is not made or supported by Oracle, Docker, Microsoft or Apple. Their names are trademarks of their owners.",
+  "lost": "This page does not exist.",
+  "home": "Go to the first page",
+  "enlarge": "Show the picture larger",
+  "latest": "Latest release",
+  "unpublished": "Version 2 is not published yet",
+  "runs": "Runs on",
+  "systems": [
+   [
+    "Windows 10 and 11",
+    "x64: installer, MSI or portable file"
+   ],
+   [
+    "Mac with Apple Silicon",
+    "macOS 14 or newer"
+   ],
+   [
+    "Mac with Intel",
+    "macOS 15 or newer"
+   ]
+  ],
+  "features_title": "Features",
+  "features_lead": "All pictures show the program itself, with sample data.",
+  "also": "Also in the program",
+  "limits": "What it cannot do",
+  "features": [
+   [
+    "create",
+    "Create a database on one page",
+    "Choose an Oracle image that you already have, a name and a password. The program checks ports, disk space, memory and folders first, and says ready only after a real login. Advanced options control variables, processors, memory, storage, ports, networks and the restart rule.",
+    "first-container"
+   ],
+   [
+    "containers",
+    "Docker Manager",
+    "Start, stop and watch containers, read their logs and change their limits. Import, pull and export images, and see which container uses which volume. Removing a container never removes its database.",
+    "docker-manage"
+   ],
+   [
+    "connections",
+    "Oracle connections",
+    "Databases on your computer and on servers, by service name or SID, also with TLS. Docker is not needed for a server. A refused password is not sent again by itself, so your account is not locked.",
+    "connections"
+   ],
+   [
+    "sql",
+    "SQL Workspace",
+    "Each tab has its own session. Nothing is committed by itself, and the program asks before unsaved changes are lost. Results go to CSV or Excel, with correct Khmer.",
+    "sql-workspace"
+   ],
+   [
+    "backup",
+    "Backup and restore",
+    "Full, schema or table backups with Oracle Data Pump, on this computer or through the connection to a server. Restore under another schema name; existing tables are skipped unless you decide otherwise.",
+    "backup"
+   ],
+   [
+    "schedules",
+    "Backup Scheduler",
+    "Daily, weekly or monthly backups, also while the program is closed. Old files are removed only after a new backup succeeded, and only files of the same schedule.",
+    "scheduler"
+   ],
+   [
+    "charset",
+    "Khmer and Unicode",
+    "Shows the character sets of the database and sends Khmer text there and back. The database is never changed.",
+    "khmer-unicode"
+   ],
+   [
+    "appearance",
+    "Three styles",
+    "Solid, Liquid Glass and Classic, each light, dark or like the system. Changing the look never closes a session or stops a job.",
+    "appearance"
+   ]
+  ],
+  "more": [
+   [
+    "Database Explorer",
+    "Tables, columns, indexes, views and code, with the DDL of each object.",
+    "explorer"
+   ],
+   [
+    "Schema Migration",
+    "Copies schemas between two databases and compares every row count.",
+    "migration"
+   ],
+   [
+    "Monitoring",
+    "Sessions, blocking, storage, archive logs and performance of the database, and the load of the containers.",
+    "monitoring"
+   ],
+   [
+    "Offline User Guide",
+    "This documentation, inside the program, with search and without internet. F1 opens the guide of the page.",
+    "welcome"
+   ]
+  ],
+  "cannot": [
+   "Backups are logical exports. For point-in-time recovery you need RMAN.",
+   "Oracle images for Intel processors are not reliable on Apple Silicon.",
+   "Moving from Oracle 12c to 19c uses the same steps as other migrations, but has not been tested yet."
+  ],
+  "modes": {
+   "Development": "Self-signed by CN=TUFU-DEV, not publicly trusted",
+   "Production": "Signed, public authority",
+   "None": "Not signed",
+   "Ad-hoc": "Ad-hoc, not notarized by Apple",
+   "Developer ID": "Apple Developer ID",
+   "": "No record"
+  },
+  "warn": "Windows and macOS warn about the maker when you open these files, because the project has no paid certificate.",
+  "privacy": "Privacy",
+  "guide": "Guide",
+  "all_features": "All features",
+  "topic_list": "Topics",
+  "tests": {}
+ },
+ "km": {
+  "nav": {
+   "index": "ទំព័រដើម",
+   "features": "មុខងារ",
+   "docs": "ឯកសារណែនាំ",
+   "installation": "ការដំឡើង",
+   "tutorials": "មេរៀន",
+   "downloads": "ទាញយក",
+   "changelog": "ការផ្លាស់ប្តូរ",
+   "about": "អំពី"
+  },
+  "skip": "រំលងទៅអត្ថបទ",
+  "search": "ស្វែងរក",
+  "search_hint": "ស្វែងរក ឬកំហុសដូចជា ORA-01017",
+  "nothing": "រកមិនឃើញអ្វីទេ។",
+  "close": "បិទ",
+  "menu": "ម៉ឺនុយ",
+  "theme": "ងងឹត ឬភ្លឺ",
+  "language": "English",
+  "headline": "គ្រប់គ្រងមូលដ្ឋានទិន្នន័យ Oracle ដោយទំនុកចិត្ត។",
+  "description": "ឧបករណ៍លើកុំព្យូទ័រសម្រាប់អ្នកអភិវឌ្ឍន៍ និងអ្នកគ្រប់គ្រងមូលដ្ឋានទិន្នន័យ Oracle។ បង្កើតកុងតឺន័រ Docker គ្រប់គ្រងមូលដ្ឋានទិន្នន័យ ដំណើរការ SQL បម្រុងទុក schema និងធ្វើឱ្យការងារប្រចាំថ្ងៃងាយស្រួល។",
+  "get": "ទាញយក",
+  "read": "មើលឯកសារណែនាំ",
+  "shot": "ផ្ទាំងគ្រប់គ្រងជាមួយទិន្នន័យគំរូ",
+  "topics": "តើអ្នកចង់ធ្វើអ្វី?",
+  "ways": [
+   [
+    "first-container",
+    "បង្កើតមូលដ្ឋានទិន្នន័យ Oracle ក្នុង Docker",
+    "ពីរូបភាពរហូតដល់ការចូលដែលបានសាកល្បង"
+   ],
+   [
+    "connections",
+    "ភ្ជាប់ទៅមូលដ្ឋានទិន្នន័យ",
+    "លើកុំព្យូទ័ររបស់អ្នក ឬលើម៉ាស៊ីនមេ"
+   ],
+   [
+    "backup",
+    "បម្រុងទុក និងស្តារ",
+    "ជាមួយ Oracle Data Pump តាមកាលវិភាគក៏បាន"
+   ],
+   [
+    "sql-workspace",
+    "ដំណើរការ SQL",
+    "Commit និង Rollback ជាការសម្រេចរបស់អ្នកជានិច្ច"
+   ],
+   [
+    "khmer-unicode",
+    "ពិនិត្យខ្មែរ និង Unicode",
+    "មើលអ្វីដែលត្រូវបានរក្សាទុកពិតប្រាកដ"
+   ],
+   [
+    "troubleshooting",
+    "ដោះស្រាយកំហុស",
+    "ការពន្យល់កូដ ORA ជាមួយជំហានមានសុវត្ថិភាព"
+   ]
+  ],
+  "careful": "ប្រុងប្រយ័ត្នជាមួយទិន្នន័យរបស់អ្នក",
+  "care": [
+   "ពាក្យសម្ងាត់ត្រូវបានរក្សាទុកក្នុង Windows Credential Manager ឬ macOS Keychain មិនមែនក្នុងឯកសារទេ។",
+   "គ្មានអ្វីដែលមានស្រាប់ត្រូវបានសរសេរជាន់ទេ លើកលែងតែអ្នកជ្រើស និងបញ្ជាក់។",
+   "ការលុបកុងតឺន័រ ឬកម្មវិធី មិនលុបមូលដ្ឋានទិន្នន័យ ឬឯកសារបម្រុងទុករបស់អ្នកទេ។",
+   "មូលដ្ឋានទិន្នន័យថ្មីត្រូវបានហៅថារួចរាល់ តែក្រោយការចូលពិតប្រាកដបានជោគជ័យ។"
+  ],
+  "docs_title": "ឯកសារណែនាំ",
+  "docs_lead": "ការណែនាំដូចគ្នានេះមានក្នុងកម្មវិធី ហើយដំណើរការដោយគ្មានអ៊ីនធឺណិត។ ចុច F1 លើទំព័រណាមួយ។",
+  "toc": "ក្នុងទំព័រនេះ",
+  "related": "ការណែនាំពាក់ព័ន្ធ",
+  "previous": "មុន",
+  "next": "បន្ទាប់",
+  "untranslated": "ប្រធានបទនេះមិនទាន់បានបកប្រែនៅឡើយទេ។",
+  "copy": "ចម្លង",
+  "copied": "បានចម្លង",
+  "system": "បង្ហាញជំហានសម្រាប់",
+  "all": "ទាំងអស់",
+  "downloads_title": "ទាញយក",
+  "downloads_lead": "ឯកសារនៅលើ GitHub Releases។ ទំហំ និង checksum មកពី GitHub។ ហត្ថលេខាត្រូវបានបង្ហាញតែនៅពេលដែលវាត្រូវបានអានពីឯកសារនោះពិតប្រាកដ។",
+  "pre": "កំណែសាកល្បង",
+  "stable": "ការចេញផ្សាយ",
+  "file": "ឯកសារ",
+  "system_": "ប្រព័ន្ធ",
+  "size": "ទំហំ",
+  "signature": "ហត្ថលេខា",
+  "tested": "ការសាកល្បង",
+  "checksum": "SHA-256",
+  "missing": "មិនទាន់មាន",
+  "check": "របៀបពិនិត្យឯកសារដែលទាញយក",
+  "no_state": "គ្មានកំណត់ត្រា",
+  "notes": "កំណត់ចំណាំ",
+  "changelog_title": "ការផ្លាស់ប្តូរ",
+  "foot": "TUFU DB Tools គឺជាគម្រោងឯករាជ្យរបស់ TUFU-DEV។ វាមិនត្រូវបានបង្កើត ឬគាំទ្រដោយ Oracle, Docker, Microsoft ឬ Apple ទេ។",
+  "lost": "គ្មានទំព័រនេះទេ។",
+  "home": "ទៅទំព័រដើម",
+  "enlarge": "បង្ហាញរូបភាពធំជាងនេះ",
+  "latest": "ការចេញផ្សាយចុងក្រោយ",
+  "unpublished": "កំណែ 2 មិនទាន់ចេញផ្សាយនៅឡើយទេ",
+  "runs": "ដំណើរការលើ",
+  "systems": [
+   [
+    "Windows 10 និង 11",
+    "x64៖ កម្មវិធីដំឡើង MSI ឬឯកសារចល័ត"
+   ],
+   [
+    "Mac ជាមួយ Apple Silicon",
+    "macOS 14 ឬថ្មីជាង"
+   ],
+   [
+    "Mac ជាមួយ Intel",
+    "macOS 15 ឬថ្មីជាង"
+   ]
+  ],
+  "features_title": "មុខងារ",
+  "features_lead": "រូបភាពទាំងអស់បង្ហាញកម្មវិធីពិត ជាមួយទិន្នន័យគំរូ។",
+  "also": "មានក្នុងកម្មវិធីផងដែរ",
+  "limits": "អ្វីដែលវាមិនអាចធ្វើ",
+  "features": [
+   [
+    "create",
+    "បង្កើតមូលដ្ឋានទិន្នន័យលើទំព័រតែមួយ",
+    "ជ្រើសរូបភាព Oracle ដែលអ្នកមានរួច ដាក់ឈ្មោះ និងពាក្យសម្ងាត់។ កម្មវិធីពិនិត្យច្រក ទំហំថាស អង្គចងចាំ និងថតជាមុន ហើយប្រាប់ថារួចរាល់តែក្រោយការចូលពិតប្រាកដ។ ជម្រើសកម្រិតខ្ពស់គ្រប់គ្រងអថេរ processor អង្គចងចាំ ទំហំផ្ទុក ច្រក បណ្តាញ និងច្បាប់ចាប់ផ្តើមឡើងវិញ។",
+    "first-container"
+   ],
+   [
+    "containers",
+    "អ្នកគ្រប់គ្រង Docker",
+    "ចាប់ផ្តើម បញ្ឈប់ និងតាមដានកុងតឺន័រ អានកំណត់ហេតុ និងប្តូរដែនកំណត់។ នាំចូល ទាញយក និងនាំចេញរូបភាព។ ការលុបកុងតឺន័រមិនលុបមូលដ្ឋានទិន្នន័យទេ។",
+    "docker-manage"
+   ],
+   [
+    "connections",
+    "ការតភ្ជាប់ Oracle",
+    "មូលដ្ឋានទិន្នន័យលើកុំព្យូទ័ររបស់អ្នក និងលើម៉ាស៊ីនមេ តាម service name ឬ SID រួមទាំង TLS។ មិនត្រូវការ Docker សម្រាប់ម៉ាស៊ីនមេទេ។ ពាក្យសម្ងាត់ដែលត្រូវបានបដិសេធមិនត្រូវបានផ្ញើម្តងទៀតដោយខ្លួនឯងទេ។",
+    "connections"
+   ],
+   [
+    "sql",
+    "កន្លែងធ្វើការ SQL",
+    "ផ្ទាំងនីមួយៗមាន session ផ្ទាល់ខ្លួន។ គ្មានអ្វី commit ដោយខ្លួនឯងទេ ហើយកម្មវិធីសួរមុនពេលបាត់បង់ការផ្លាស់ប្តូរ។ លទ្ធផលទៅ CSV ឬ Excel ជាមួយអក្សរខ្មែរត្រឹមត្រូវ។",
+    "sql-workspace"
+   ],
+   [
+    "backup",
+    "បម្រុងទុក និងស្តារ",
+    "បម្រុងទុកទាំងមូល តាម schema ឬតាមតារាង ជាមួយ Oracle Data Pump លើកុំព្យូទ័រនេះ ឬតាមការតភ្ជាប់ទៅម៉ាស៊ីនមេ។ ស្តារក្រោមឈ្មោះ schema ផ្សេង។ តារាងដែលមានស្រាប់ត្រូវបានរំលង លើកលែងតែអ្នកសម្រេចផ្សេង។",
+    "backup"
+   ],
+   [
+    "schedules",
+    "កាលវិភាគបម្រុងទុក",
+    "បម្រុងទុករៀងរាល់ថ្ងៃ សប្តាហ៍ ឬខែ ទោះកម្មវិធីបានបិទក៏ដោយ។ ឯកសារចាស់ត្រូវបានលុបតែក្រោយការបម្រុងទុកថ្មីជោគជ័យ ហើយតែឯកសាររបស់កាលវិភាគដដែល។",
+    "scheduler"
+   ],
+   [
+    "charset",
+    "ខ្មែរ និង Unicode",
+    "បង្ហាញសំណុំតួអក្សររបស់មូលដ្ឋានទិន្នន័យ និងផ្ញើអក្សរខ្មែរទៅមក។ មូលដ្ឋានទិន្នន័យមិនត្រូវបានផ្លាស់ប្តូរឡើយ។",
+    "khmer-unicode"
+   ],
+   [
+    "appearance",
+    "រចនាប័ទ្មបី",
+    "Solid, Liquid Glass និង Classic ម្នាក់ៗភ្លឺ ងងឹត ឬតាមប្រព័ន្ធ។ ការប្តូររូបរាងមិនបិទ session ឬបញ្ឈប់ការងារទេ។",
+    "appearance"
+   ]
+  ],
+  "more": [
+   [
+    "កម្មវិធីរុករកមូលដ្ឋានទិន្នន័យ",
+    "តារាង ជួរឈរ លិបិក្រម view និងកូដ ជាមួយ DDL របស់វត្ថុនីមួយៗ។",
+    "explorer"
+   ],
+   [
+    "ការផ្ទេរ Schema",
+    "ចម្លង schema រវាងមូលដ្ឋានទិន្នន័យពីរ និងប្រៀបធៀបចំនួនជួរដេកទាំងអស់។",
+    "migration"
+   ],
+   [
+    "ការតាមដាន",
+    "Session ការទប់ស្កាត់ ទំហំផ្ទុក archive log និងដំណើរការ ព្រមទាំងបន្ទុករបស់កុងតឺន័រ។",
+    "monitoring"
+   ],
+   [
+    "ការណែនាំក្រៅបណ្តាញ",
+    "ឯកសារណែនាំនេះក្នុងកម្មវិធី ជាមួយការស្វែងរក និងដោយគ្មានអ៊ីនធឺណិត។ F1 បើកការណែនាំនៃទំព័រ។",
+    "welcome"
+   ]
+  ],
+  "cannot": [
+   "ការបម្រុងទុកគឺជា logical export។ សម្រាប់ point-in-time recovery អ្នកត្រូវការ RMAN។",
+   "រូបភាព Oracle សម្រាប់ Intel មិនគួរឱ្យទុកចិត្តលើ Apple Silicon ទេ។",
+   "ការផ្ទេរពី Oracle 12c ទៅ 19c មិនទាន់បានសាកល្បងនៅឡើយទេ។"
+  ],
+  "modes": {
+   "Development": "ចុះហត្ថលេខាដោយខ្លួនឯង CN=TUFU-DEV មិនត្រូវបានទុកចិត្តជាសាធារណៈ",
+   "Production": "មានហត្ថលេខា ពីអាជ្ញាធរសាធារណៈ",
+   "None": "គ្មានហត្ថលេខា",
+   "Ad-hoc": "Ad-hoc មិនបានបញ្ជាក់ដោយ Apple",
+   "Developer ID": "Apple Developer ID",
+   "": "គ្មានកំណត់ត្រា"
+  },
+  "warn": "Windows និង macOS ព្រមានអំពីអ្នកបង្កើតពេលអ្នកបើកឯកសារទាំងនេះ ព្រោះគម្រោងគ្មានវិញ្ញាបនបត្របង់ប្រាក់ទេ។",
+  "privacy": "ភាពឯកជន",
+  "guide": "ការណែនាំ",
+  "all_features": "មុខងារទាំងអស់",
+  "topic_list": "ប្រធានបទ",
+  "tests": {
+   "Windows 11 with Oracle 12.2": "Windows 11 ជាមួយ Oracle 12.2",
+   "Automatic tests on macOS 15 only. Not used by a person yet": "តែតេស្តស្វ័យប្រវត្តិលើ macOS 15។ មិនទាន់មានមនុស្សប្រើទេ",
+   "In use since version 1": "ប្រើប្រាស់តាំងពីកំណែ 1",
+   "No record": "គ្មានកំណត់ត្រា",
+   "Not tested": "មិនទាន់សាកល្បង"
+  }
+ }
+}

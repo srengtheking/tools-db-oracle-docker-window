@@ -1,0 +1,88 @@
+[
+ {
+  "tag_name": "v2.0.0-rc.3",
+  "name": "TUFU DB Tools v2.0.0-rc.3",
+  "draft": false,
+  "prerelease": true,
+  "published_at": "2026-12-28T10:10:41Z",
+  "html_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/tag/v2.0.0-rc.3",
+  "assets": [
+   {
+    "name": "release-metadata.json",
+    "size": 2291,
+    "digest": "sha256:c2b348809e3540e924a934298c63f62c9c65e9c9a70bccae150069d4008da183",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v2.0.0-rc.3/release-metadata.json"
+   },
+   {
+    "name": "RELEASE_NOTES.md",
+    "size": 2439,
+    "digest": "sha256:37f3a8d6fd20d1d3d9b041b6882c826efe3464794062192837b0dd4427569be2",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v2.0.0-rc.3/RELEASE_NOTES.md"
+   },
+   {
+    "name": "SHA256SUMS.txt",
+    "size": 817,
+    "digest": "sha256:891207fe790ed3c76e57ec353af4ba6794d20ad7beacefb5332991f5b69515eb",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v2.0.0-rc.3/SHA256SUMS.txt"
+   },
+   {
+    "name": "TUFU-DB-Tools-2.0.0-rc.3-macOS-ARM64.dmg",
+    "size": 43183740,
+    "digest": "sha256:a710b75f21c6ed28bdd45ee2d8d1ac017554968c8d6f745b21d959273907f16f",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v2.0.0-rc.3/TUFU-DB-Tools-2.0.0-rc.3-macOS-ARM64.dmg"
+   },
+   {
+    "name": "TUFU-DB-Tools-2.0.0-rc.3-macOS-Intel.dmg",
+    "size": 46366104,
+    "digest": "sha256:a9e826be5d40284f29964f136aa8318bbc98bb2a3ea87a4e6d0ff5e7e30646c6",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v2.0.0-rc.3/TUFU-DB-Tools-2.0.0-rc.3-macOS-Intel.dmg"
+   },
+   {
+    "name": "TUFU-DB-Tools-2.0.0-rc.3-Windows-x64-Portable.exe",
+    "size": 38436928,
+    "digest": "sha256:7b7ee9f88fb0515fa29ff350073708027e6f3917d55d4509fbdfe7e6a64f515f",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v2.0.0-rc.3/TUFU-DB-Tools-2.0.0-rc.3-Windows-x64-Portable.exe"
+   },
+   {
+    "name": "TUFU-DB-Tools-2.0.0-rc.3-Windows-x64-Setup.exe",
+    "size": 29741312,
+    "digest": "sha256:9b4a4e7a1eaebb0bc1728472b7acea81e4e51bfac04d606329e112e2d9265b79",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v2.0.0-rc.3/TUFU-DB-Tools-2.0.0-rc.3-Windows-x64-Setup.exe"
+   },
+   {
+    "name": "TUFU-DB-Tools-2.0.0-rc.3-Windows-x64.msi",
+    "size": 32460800,
+    "digest": "sha256:8459f05bc3fa3bce53d672e3508e214b142469837187bce04ac6d96070aaed64",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v2.0.0-rc.3/TUFU-DB-Tools-2.0.0-rc.3-Windows-x64.msi"
+   },
+   {
+    "name": "TUFU-DB-Tools-CodeSigning.cer",
+    "size": 1018,
+    "digest": "sha256:01168144c427d8aec616e219f2da5d35d15f7a016f1ea794c62b25a7ef2b5dcf",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v2.0.0-rc.3/TUFU-DB-Tools-CodeSigning.cer"
+   }
+  ]
+ },
+ {
+  "tag_name": "v1.0.0",
+  "name": "TUFU DB Tools v1.0.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-12-12T04:04:02Z",
+  "html_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/tag/v1.0.0",
+  "assets": [
+   {
+    "name": "OracleDBTool.exe",
+    "size": 13500354,
+    "digest": "sha256:3a7d430456a9eb507725e4be9604240c848e3995dacd213fcfac276529fa9a75",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v1.0.0/OracleDBTool.exe"
+   },
+   {
+    "name": "TUFU-DB-Tools-v1.0.0-windows.zip",
+    "size": 13333383,
+    "digest": "sha256:c6024ffc0300e05900857c72e94861421fe47c5206df9a326ef407171b7c4c11",
+    "browser_download_url": "https://github.com/srengtheking/tools-db-oracle-docker-window/releases/download/v1.0.0/TUFU-DB-Tools-v1.0.0-windows.zip"
+   }
+  ]
+ }
+]

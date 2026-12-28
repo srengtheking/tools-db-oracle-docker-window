@@ -1,0 +1,49 @@
+{
+ "_": "What was really tested, by version and file. Written by a person. How a file is signed is not written here: it comes from release-metadata.json.",
+ "url": "https://tufu-db-tools.vercel.app/",
+ "files": [
+  [
+   "Windows-x64-Setup.exe",
+   "Windows, installer"
+  ],
+  [
+   "Windows-x64.msi",
+   "Windows, MSI"
+  ],
+  [
+   "Windows-x64-Portable.exe",
+   "Windows, portable"
+  ],
+  [
+   "macOS-ARM64.dmg",
+   "macOS, Apple Silicon"
+  ],
+  [
+   "macOS-Intel.dmg",
+   "macOS, Intel"
+  ],
+  [
+   "windows.zip",
+   "Windows, version 1"
+  ]
+ ],
+ "tested": {
+  "2.0.0-rc.3": {
+   "Windows-x64-Setup.exe": "Windows 11 with Oracle 12.2",
+   "Windows-x64.msi": "Windows 11 with Oracle 12.2",
+   "Windows-x64-Portable.exe": "Windows 11 with Oracle 12.2",
+   "macOS-ARM64.dmg": "Automatic tests on macOS 15 only. Not used by a person yet",
+   "macOS-Intel.dmg": "Automatic tests on macOS 15 only. Not used by a person yet"
+  },
+  "2.0.0-rc.2": {
+   "Windows-x64-Setup.exe": "Windows 11 with Oracle 12.2",
+   "Windows-x64.msi": "Windows 11 with Oracle 12.2",
+   "Windows-x64-Portable.exe": "Windows 11 with Oracle 12.2",
+   "macOS-ARM64.dmg": "Automatic tests on macOS 15 only. Not used by a person yet",
+   "macOS-Intel.dmg": "Automatic tests on macOS 15 only. Not used by a person yet"
+  },
+  "1.0.0": {
+   "windows.zip": "In use since version 1"
+  }
+ }
+}

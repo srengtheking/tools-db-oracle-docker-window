@@ -5,10 +5,10 @@
             "container": "oracle12c",
             "service": "ORCL",
             "username": "system",
-            "password": "123",
+            "password": "",
             "port": 1521,
-            "windows_dump_path": "D:\\Oracle12cData\\dpdump",
-            "container_dump_path": "/opt/oracle/oradata/dpdump",
+            "windows_dump_path": "",
+            "container_dump_path": "",
             "last_backup": "",
             "last_restore": ""
         },
@@ -16,10 +16,10 @@
             "container": "oracle19c",
             "service": "ORCLCDB",
             "username": "system",
-            "password": "123",
+            "password": "",
             "port": 1521,
-            "windows_dump_path": "D:\\Oracle19cData\\dpdump",
-            "container_dump_path": "/opt/oracle/oradata/dpdump",
+            "windows_dump_path": "",
+            "container_dump_path": "",
             "last_backup": "",
             "last_restore": ""
         }

@@ -1,0 +1,80 @@
+{
+ "version": "2.0.0-rc.3",
+ "artifacts": [
+  {
+   "filename": "TUFU-DB-Tools-2.0.0-rc.3-Windows-x64-Setup.exe",
+   "version": "2.0.0-rc.3",
+   "platform": "Windows",
+   "architecture": "x64",
+   "size": 29741312,
+   "sha256": "9b4a4e7a1eaebb0bc1728472b7acea81e4e51bfac04d606329e112e2d9265b79",
+   "signing": {
+    "mode": "Development",
+    "signer": "CN=TUFU-DEV",
+    "thumbprint": "7116DD95A7A09C374638D43F6808904E2D48C738",
+    "timestamp": false
+   },
+   "tested": "Windows 11 with Oracle 12.2"
+  },
+  {
+   "filename": "TUFU-DB-Tools-2.0.0-rc.3-Windows-x64.msi",
+   "version": "2.0.0-rc.3",
+   "platform": "Windows",
+   "architecture": "x64",
+   "size": 32460800,
+   "sha256": "8459f05bc3fa3bce53d672e3508e214b142469837187bce04ac6d96070aaed64",
+   "signing": {
+    "mode": "Development",
+    "signer": "CN=TUFU-DEV",
+    "thumbprint": "7116DD95A7A09C374638D43F6808904E2D48C738",
+    "timestamp": false
+   },
+   "tested": "Windows 11 with Oracle 12.2"
+  },
+  {
+   "filename": "TUFU-DB-Tools-2.0.0-rc.3-Windows-x64-Portable.exe",
+   "version": "2.0.0-rc.3",
+   "platform": "Windows",
+   "architecture": "x64",
+   "size": 38436928,
+   "sha256": "7b7ee9f88fb0515fa29ff350073708027e6f3917d55d4509fbdfe7e6a64f515f",
+   "signing": {
+    "mode": "Development",
+    "signer": "CN=TUFU-DEV",
+    "thumbprint": "7116DD95A7A09C374638D43F6808904E2D48C738",
+    "timestamp": false
+   },
+   "tested": "Windows 11 with Oracle 12.2"
+  },
+  {
+   "filename": "TUFU-DB-Tools-2.0.0-rc.3-macOS-ARM64.dmg",
+   "version": "2.0.0-rc.3",
+   "platform": "macOS",
+   "architecture": "arm64",
+   "size": 43183740,
+   "sha256": "a710b75f21c6ed28bdd45ee2d8d1ac017554968c8d6f745b21d959273907f16f",
+   "signing": {
+    "mode": "Ad-hoc",
+    "signer": "",
+    "thumbprint": "",
+    "timestamp": false
+   },
+   "tested": "Automatic tests on macOS 15 only. Not used by a person yet"
+  },
+  {
+   "filename": "TUFU-DB-Tools-2.0.0-rc.3-macOS-Intel.dmg",
+   "version": "2.0.0-rc.3",
+   "platform": "macOS",
+   "architecture": "x64",
+   "size": 46366104,
+   "sha256": "a9e826be5d40284f29964f136aa8318bbc98bb2a3ea87a4e6d0ff5e7e30646c6",
+   "signing": {
+    "mode": "Ad-hoc",
+    "signer": "",
+    "thumbprint": "",
+    "timestamp": false
+   },
+   "tested": "Automatic tests on macOS 15 only. Not used by a person yet"
+  }
+ ]
+}

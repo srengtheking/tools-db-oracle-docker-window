@@ -9,6 +9,8 @@ base_dir = Path(os.path.abspath(SPECPATH)).parent
 datas = [
     (str(base_dir / 'config' / 'default_config.json'), 'config'),
     (str(base_dir / 'assets' / 'icon.ico'), 'assets'),
+    (str(base_dir / 'assets' / 'image' / 'TUFU-DB-Tools-app.ico'), 'assets/image'),
+    (str(base_dir / 'assets' / 'image' / 'TUFU-DB-Tools-64.png'), 'assets/image'),
 ]
 
 a = Analysis(
@@ -49,5 +51,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=str(base_dir / 'assets' / 'icon.ico'),
+    icon=str(base_dir / 'assets' / 'image' / 'TUFU-DB-Tools-app.ico'),
 )

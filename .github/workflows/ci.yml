@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+  workflow_dispatch:
+
+# Pull requests run code of other people: no write access and no secrets here
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_QPA_PLATFORM: offscreen
+  PYTHONUTF8: "1"
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - run: python -m pip install --disable-pip-version-check -r requirements-lock.txt
+      - name: Release scripts have no syntax errors
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem scripts, installer -Filter *.ps1) {
+            $errors = $null
+            $null = [Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            $errors | ForEach-Object { Write-Output "$($f.Name): $_"; $bad++ }
+          }
+          $null = [xml](Get-Content -Raw installer\TUFU-DB-Tools.wxs)
+          exit $bad
+      # No Docker and no Oracle: the live tests run on a developer's computer only
+      - name: Unit, platform, security and interface tests
+        shell: bash
+        run: |
+          # The names of failed tests also become notes on the page of the run: they can be read without signing in
+          python -m unittest discover -s tests 2>&1 | tee "$RUNNER_TEMP/tests.txt" || true
+          grep -E "^(FAIL|ERROR|[A-Za-z.]*(Error|Exit|Exception)):" "$RUNNER_TEMP/tests.txt" | head -8 | sed 's/^/::error::/' || true
+          tail -5 "$RUNNER_TEMP/tests.txt" | grep -q "^OK"
+      - name: Every page and style opens
+        shell: powershell
+        run: |
+          $env:TUFU_DATA_DIR = "$env:RUNNER_TEMP\tufu"; $env:TUFU_MEMORY_CREDENTIALS = "1"
+          $null = New-Item -ItemType Directory $env:TUFU_DATA_DIR
+          python main.py --self-test "$env:TUFU_DATA_DIR\report.txt"
+          $code = $LASTEXITCODE
+          Get-Content "$env:TUFU_DATA_DIR\report.txt"
+          exit $code
+
+  # The whole Windows part of the release workflow without a signature. The runner is an administrator, so it can also install for all users
+  installers:
+    name: Windows installers
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - run: python -m pip install --disable-pip-version-check -r requirements-lock.txt
+      - name: Tools for the installers
+        shell: powershell
+        run: .\scripts\install-build-tools.ps1
+      - name: Build, check, install and remove
+        shell: powershell
+        run: |
+          . .\scripts\common.ps1
+          $version = Get-AppVersion
+          .\scripts\build-release.ps1 -Version $version -SigningMode None
+          .\scripts\test-release.ps1 -Version $version -SigningMode None -Install
+          .\scripts\test-release.ps1 -Version $version -SigningMode None -Install -AllUsers
+
+  # The last part of the release workflow with the real Mac files
+  collect:
+    name: Release files together
+    needs: macos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-build-macos-*
+          path: ${{ runner.temp }}/parts
+      - name: Metadata, checksums and notes
+        run: |
+          mkdir "$RUNNER_TEMP/release"
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' app/__init__.py)
+          parts=(); for d in "$RUNNER_TEMP"/parts/*/; do parts+=(--add "$d"); done
+          python3 scripts/collect-release.py "$version" "$RUNNER_TEMP/release" --signing None "${parts[@]}"
+          cd "$RUNNER_TEMP/release" && sha256sum --check SHA256SUMS.txt && cat release-metadata.json
+
+  macos:
+    name: macOS ${{ matrix.kind }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: ARM64, runner: macos-15 }
+          - { kind: Intel, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      # Tests with the real Keychain and launchd, then the program, the DMG and a start from the DMG
+      - run: bash scripts/build-macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-build-macos-${{ matrix.kind }}
+          path: release/macos/
+          if-no-files-found: error
+          retention-days: 7
+
+  website:
+    name: Guide, website and secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: No passwords, keys or dumps in the repository
+        run: python scripts/check_secrets.py
+      - name: web/content fits the texts and holds nothing else
+        run: python scripts/build-site.py --check
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Website, built as on Vercel
+        working-directory: web
+        run: npm ci --ignore-scripts && npm run lint && npm run build
+      - name: Finished pages, links and pictures
+        run: python scripts/build-site.py --check-pages web/dist
+      - run: bash -n scripts/build-macos.sh

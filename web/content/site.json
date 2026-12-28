@@ -1,0 +1,682 @@
+{
+ "url": "https://tufu-db-tools.vercel.app/",
+ "repo": "https://github.com/srengtheking/tools-db-oracle-docker-window",
+ "text": {
+  "en": {
+   "nav": {
+    "index": "Home",
+    "features": "Features",
+    "docs": "Documentation",
+    "installation": "Installation",
+    "tutorials": "Tutorials",
+    "downloads": "Downloads",
+    "changelog": "Changelog",
+    "about": "About"
+   },
+   "skip": "Skip to the text",
+   "search": "Search",
+   "search_hint": "Search, or an error such as ORA-01017",
+   "nothing": "Nothing was found.",
+   "close": "Close",
+   "menu": "Menu",
+   "theme": "Dark or light",
+   "language": "ភាសាខ្មែរ",
+   "headline": "Manage Oracle Databases with Confidence.",
+   "description": "A professional desktop toolkit for Oracle database developers and administrators. Create Docker containers, manage Oracle databases, execute SQL, back up schemas and simplify your daily workflow.",
+   "get": "Download",
+   "read": "View documentation",
+   "shot": "The dashboard with sample data",
+   "topics": "What do you want to do?",
+   "careful": "Careful with your data",
+   "docs_title": "Documentation",
+   "docs_lead": "The same guide is inside the program and works there without internet. Press F1 on any page.",
+   "toc": "On this page",
+   "related": "Related guides",
+   "previous": "Previous",
+   "next": "Next",
+   "untranslated": "",
+   "copy": "Copy",
+   "copied": "Copied",
+   "system": "Show steps for",
+   "all": "All",
+   "downloads_title": "Downloads",
+   "downloads_lead": "The files are on GitHub Releases. Sizes and checksums come from GitHub. Signatures are shown only when they were read from exactly that file.",
+   "pre": "Test version",
+   "stable": "Release",
+   "file": "File",
+   "system_": "System",
+   "size": "Size",
+   "signature": "Signature",
+   "tested": "Tested",
+   "checksum": "SHA-256",
+   "missing": "Not available",
+   "check": "How to check a download",
+   "no_state": "No record",
+   "notes": "Release notes",
+   "changelog_title": "Changelog",
+   "foot": "TUFU DB Tools is an independent project of TUFU-DEV. It is not made or supported by Oracle, Docker, Microsoft or Apple. Their names are trademarks of their owners.",
+   "lost": "This page does not exist.",
+   "home": "Go to the first page",
+   "enlarge": "Show the picture larger",
+   "latest": "Latest release",
+   "unpublished": "Version 2 is not published yet",
+   "runs": "Runs on",
+   "features_title": "Features",
+   "features_lead": "All pictures show the program itself, with sample data.",
+   "also": "Also in the program",
+   "limits": "What it cannot do",
+   "warn": "Windows and macOS warn about the maker when you open these files, because the project has no paid certificate.",
+   "privacy": "Privacy",
+   "guide": "Guide",
+   "all_features": "All features",
+   "topic_list": "Topics",
+   "categories": [
+    {
+     "key": "start",
+     "name": "Getting Started",
+     "topics": [
+      {
+       "id": "welcome",
+       "title": "What TUFU DB Tools does",
+       "summary": "One window for Oracle databases, Docker containers, SQL and backups."
+      },
+      {
+       "id": "requirements",
+       "title": "System requirements",
+       "summary": "What your computer needs, with and without Docker."
+      },
+      {
+       "id": "install-windows",
+       "title": "Install on Windows",
+       "summary": "Setup EXE, MSI or the portable file: which one to take and how to check it."
+      },
+      {
+       "id": "install-macos",
+       "title": "Install on a Mac",
+       "summary": "The DMG for Intel or Apple Silicon, and the one-time approval by macOS."
+      },
+      {
+       "id": "signatures",
+       "title": "Signatures and checksums",
+       "summary": "What the warnings of Windows and macOS mean, and how to check that a download is genuine."
+      },
+      {
+       "id": "install-docker",
+       "title": "Install Docker Desktop",
+       "summary": "Needed only for databases on your own computer."
+      },
+      {
+       "id": "without-docker",
+       "title": "Connect without Docker",
+       "summary": "Work with a database on a server, with no Docker on your computer."
+      }
+     ]
+    },
+    {
+     "key": "container",
+     "name": "Oracle in Docker",
+     "topics": [
+      {
+       "id": "first-container",
+       "title": "Create your first Oracle container",
+       "summary": "From an image to a tested database, step by step."
+      },
+      {
+       "id": "import-image",
+       "title": "Get an Oracle image",
+       "summary": "Use an image that you have, load a TAR file, or pull from a registry."
+      },
+      {
+       "id": "advanced-container",
+       "title": "Advanced options",
+       "summary": "CPU, memory, SID, variables, networks and the command preview."
+      },
+      {
+       "id": "storage-safety",
+       "title": "Where the database is stored",
+       "summary": "Volumes, folders, and how not to lose data."
+      },
+      {
+       "id": "docker-manage",
+       "title": "Manage containers",
+       "summary": "Start, stop, logs, limits, networks and monitoring."
+      },
+      {
+       "id": "apple-silicon",
+       "title": "Oracle on Apple Silicon",
+       "summary": "Why Oracle images may not run on an M1 or newer Mac, and what to do."
+      }
+     ]
+    },
+    {
+     "key": "connect",
+     "name": "Connections and SQL",
+     "topics": [
+      {
+       "id": "connections",
+       "title": "Connect to a database",
+       "summary": "Host, port, service name, password, and how to test them."
+      },
+      {
+       "id": "tls",
+       "title": "Encrypted connections",
+       "summary": "Turn on TLS for databases on a network."
+      },
+      {
+       "id": "sql-workspace",
+       "title": "SQL Workspace",
+       "summary": "Run queries, read results, commit or roll back."
+      },
+      {
+       "id": "explorer",
+       "title": "Database Explorer",
+       "summary": "Look at tables, views, code and data without changing anything."
+      },
+      {
+       "id": "administration",
+       "title": "Users and tablespaces",
+       "summary": "Create users, give rights, and give the database more space."
+      },
+      {
+       "id": "monitoring",
+       "title": "Health and monitoring",
+       "summary": "Is the database well, and who is waiting for whom?"
+      }
+     ]
+    },
+    {
+     "key": "backup",
+     "name": "Backup and Restore",
+     "topics": [
+      {
+       "id": "backup",
+       "title": "Back up a database",
+       "summary": "Save a schema, tables or the whole database to a dump file."
+      },
+      {
+       "id": "restore",
+       "title": "Restore a dump file",
+       "summary": "Load a dump, rename schemas, and avoid losing data."
+      },
+      {
+       "id": "remote-backup",
+       "title": "Back up and restore another server",
+       "summary": "Through the Oracle connection, without access to the server's disk."
+      },
+      {
+       "id": "migration",
+       "title": "Copy schemas to another database",
+       "summary": "From one container to another, with a comparison at the end."
+      },
+      {
+       "id": "scheduler",
+       "title": "Automatic backups",
+       "summary": "Daily, weekly or monthly, also while the program is closed."
+      }
+     ]
+    },
+    {
+     "key": "unicode",
+     "name": "Khmer and Unicode",
+     "topics": [
+      {
+       "id": "khmer-unicode",
+       "title": "Khmer and Unicode",
+       "summary": "Character sets, and why Khmer text turns into question marks."
+      }
+     ]
+    },
+    {
+     "key": "app",
+     "name": "The application",
+     "topics": [
+      {
+       "id": "appearance",
+       "title": "Appearance and language",
+       "summary": "Styles, dark and light, transparency, and Khmer."
+      },
+      {
+       "id": "shortcuts",
+       "title": "Keyboard shortcuts",
+       "summary": "The fastest ways through the program."
+      }
+     ]
+    },
+    {
+     "key": "trouble",
+     "name": "Troubleshooting",
+     "topics": [
+      {
+       "id": "troubleshooting",
+       "title": "Find the reason of a problem",
+       "summary": "Where to look first, and how to read an Oracle error."
+      },
+      {
+       "id": "docker-not-running",
+       "title": "Docker is not running",
+       "summary": "The engine does not answer, or the docker command was not found."
+      },
+      {
+       "id": "image-not-found",
+       "title": "The Oracle image is not found",
+       "summary": "Docker does not have this image, or may not download it."
+      },
+      {
+       "id": "image-architecture",
+       "title": "The image is for another processor",
+       "summary": "An Intel image on an ARM computer, or the other way round."
+      },
+      {
+       "id": "port-in-use",
+       "title": "The port is already in use",
+       "summary": "Another program or container has the port."
+      },
+      {
+       "id": "permission-denied",
+       "title": "Permission denied",
+       "summary": "A folder cannot be read or written."
+      },
+      {
+       "id": "disk-space",
+       "title": "Not enough disk space",
+       "summary": "The disk, Docker's own disk, or the dump folder is full."
+      },
+      {
+       "id": "container-startup",
+       "title": "The Oracle container does not start",
+       "summary": "It stops during creation, or never becomes ready."
+      },
+      {
+       "id": "ora-01017",
+       "title": "ORA-01017: invalid username or password",
+       "summary": "The login was refused."
+      },
+      {
+       "id": "ora-01034",
+       "title": "ORA-01034: Oracle not available",
+       "summary": "The listener answers, but the database is not started."
+      },
+      {
+       "id": "ora-01078",
+       "title": "ORA-01078: failure in processing system parameters",
+       "summary": "Oracle cannot read its start settings."
+      },
+      {
+       "id": "lrm-00109",
+       "title": "LRM-00109: could not open parameter file",
+       "summary": "The file init<SID>.ora does not exist."
+      },
+      {
+       "id": "ora-12154",
+       "title": "ORA-12154: could not resolve the connect identifier",
+       "summary": "The name of the database is not known."
+      },
+      {
+       "id": "ora-12514",
+       "title": "ORA-12514: listener does not know of the service",
+       "summary": "The computer answers, but not for this service name."
+      },
+      {
+       "id": "ora-12541",
+       "title": "ORA-12541: no listener",
+       "summary": "Nothing answers at this host and port."
+      },
+      {
+       "id": "ora-00257",
+       "title": "ORA-00257: archiver error",
+       "summary": "The space for archive logs is full, and the database waits."
+      },
+      {
+       "id": "ora-01653",
+       "title": "ORA-01653: unable to extend table",
+       "summary": "A tablespace is full."
+      },
+      {
+       "id": "ora-39171",
+       "title": "ORA-39171: job is experiencing a resumable wait",
+       "summary": "An import is waiting for space. It has not failed."
+      }
+     ]
+    }
+   ]
+  },
+  "km": {
+   "nav": {
+    "index": "ទំព័រដើម",
+    "features": "មុខងារ",
+    "docs": "ឯកសារណែនាំ",
+    "installation": "ការដំឡើង",
+    "tutorials": "មេរៀន",
+    "downloads": "ទាញយក",
+    "changelog": "ការផ្លាស់ប្តូរ",
+    "about": "អំពី"
+   },
+   "skip": "រំលងទៅអត្ថបទ",
+   "search": "ស្វែងរក",
+   "search_hint": "ស្វែងរក ឬកំហុសដូចជា ORA-01017",
+   "nothing": "រកមិនឃើញអ្វីទេ។",
+   "close": "បិទ",
+   "menu": "ម៉ឺនុយ",
+   "theme": "ងងឹត ឬភ្លឺ",
+   "language": "English",
+   "headline": "គ្រប់គ្រងមូលដ្ឋានទិន្នន័យ Oracle ដោយទំនុកចិត្ត។",
+   "description": "ឧបករណ៍លើកុំព្យូទ័រសម្រាប់អ្នកអភិវឌ្ឍន៍ និងអ្នកគ្រប់គ្រងមូលដ្ឋានទិន្នន័យ Oracle។ បង្កើតកុងតឺន័រ Docker គ្រប់គ្រងមូលដ្ឋានទិន្នន័យ ដំណើរការ SQL បម្រុងទុក schema និងធ្វើឱ្យការងារប្រចាំថ្ងៃងាយស្រួល។",
+   "get": "ទាញយក",
+   "read": "មើលឯកសារណែនាំ",
+   "shot": "ផ្ទាំងគ្រប់គ្រងជាមួយទិន្នន័យគំរូ",
+   "topics": "តើអ្នកចង់ធ្វើអ្វី?",
+   "careful": "ប្រុងប្រយ័ត្នជាមួយទិន្នន័យរបស់អ្នក",
+   "docs_title": "ឯកសារណែនាំ",
+   "docs_lead": "ការណែនាំដូចគ្នានេះមានក្នុងកម្មវិធី ហើយដំណើរការដោយគ្មានអ៊ីនធឺណិត។ ចុច F1 លើទំព័រណាមួយ។",
+   "toc": "ក្នុងទំព័រនេះ",
+   "related": "ការណែនាំពាក់ព័ន្ធ",
+   "previous": "មុន",
+   "next": "បន្ទាប់",
+   "untranslated": "ប្រធានបទនេះមិនទាន់បានបកប្រែនៅឡើយទេ។",
+   "copy": "ចម្លង",
+   "copied": "បានចម្លង",
+   "system": "បង្ហាញជំហានសម្រាប់",
+   "all": "ទាំងអស់",
+   "downloads_title": "ទាញយក",
+   "downloads_lead": "ឯកសារនៅលើ GitHub Releases។ ទំហំ និង checksum មកពី GitHub។ ហត្ថលេខាត្រូវបានបង្ហាញតែនៅពេលដែលវាត្រូវបានអានពីឯកសារនោះពិតប្រាកដ។",
+   "pre": "កំណែសាកល្បង",
+   "stable": "ការចេញផ្សាយ",
+   "file": "ឯកសារ",
+   "system_": "ប្រព័ន្ធ",
+   "size": "ទំហំ",
+   "signature": "ហត្ថលេខា",
+   "tested": "ការសាកល្បង",
+   "checksum": "SHA-256",
+   "missing": "មិនទាន់មាន",
+   "check": "របៀបពិនិត្យឯកសារដែលទាញយក",
+   "no_state": "គ្មានកំណត់ត្រា",
+   "notes": "កំណត់ចំណាំ",
+   "changelog_title": "ការផ្លាស់ប្តូរ",
+   "foot": "TUFU DB Tools គឺជាគម្រោងឯករាជ្យរបស់ TUFU-DEV។ វាមិនត្រូវបានបង្កើត ឬគាំទ្រដោយ Oracle, Docker, Microsoft ឬ Apple ទេ។",
+   "lost": "គ្មានទំព័រនេះទេ។",
+   "home": "ទៅទំព័រដើម",
+   "enlarge": "បង្ហាញរូបភាពធំជាងនេះ",
+   "latest": "ការចេញផ្សាយចុងក្រោយ",
+   "unpublished": "កំណែ 2 មិនទាន់ចេញផ្សាយនៅឡើយទេ",
+   "runs": "ដំណើរការលើ",
+   "features_title": "មុខងារ",
+   "features_lead": "រូបភាពទាំងអស់បង្ហាញកម្មវិធីពិត ជាមួយទិន្នន័យគំរូ។",
+   "also": "មានក្នុងកម្មវិធីផងដែរ",
+   "limits": "អ្វីដែលវាមិនអាចធ្វើ",
+   "warn": "Windows និង macOS ព្រមានអំពីអ្នកបង្កើតពេលអ្នកបើកឯកសារទាំងនេះ ព្រោះគម្រោងគ្មានវិញ្ញាបនបត្របង់ប្រាក់ទេ។",
+   "privacy": "ភាពឯកជន",
+   "guide": "ការណែនាំ",
+   "all_features": "មុខងារទាំងអស់",
+   "topic_list": "ប្រធានបទ",
+   "categories": [
+    {
+     "key": "start",
+     "name": "ចាប់ផ្តើម",
+     "topics": [
+      {
+       "id": "welcome",
+       "title": "តើ TUFU DB Tools ធ្វើអ្វីបាន",
+       "summary": "កម្មវិធីតែមួយសម្រាប់មូលដ្ឋានទិន្នន័យ Oracle, Docker, SQL និងការបម្រុងទុក។"
+      },
+      {
+       "id": "requirements",
+       "title": "តម្រូវការប្រព័ន្ធ",
+       "summary": "អ្វីដែលកុំព្យូទ័ររបស់អ្នកត្រូវការ ដោយមាន ឬគ្មាន Docker។"
+      },
+      {
+       "id": "install-windows",
+       "title": "ដំឡើងលើ Windows",
+       "summary": "Setup EXE, MSI ឬឯកសារ Portable៖ ត្រូវយកមួយណា និងពិនិត្យដោយរបៀបណា។"
+      },
+      {
+       "id": "install-macos",
+       "title": "ដំឡើងលើ Mac",
+       "summary": "DMG សម្រាប់ Intel ឬ Apple Silicon និងការអនុញ្ញាតម្តងពី macOS។"
+      },
+      {
+       "id": "signatures",
+       "title": "ហត្ថលេខា និង checksum",
+       "summary": "អត្ថន័យនៃការព្រមានរបស់ Windows និង macOS និងរបៀបពិនិត្យឯកសារដែលទាញយក។"
+      },
+      {
+       "id": "install-docker",
+       "title": "ដំឡើង Docker Desktop",
+       "summary": "ត្រូវការតែសម្រាប់មូលដ្ឋានទិន្នន័យលើកុំព្យូទ័ររបស់អ្នក។"
+      },
+      {
+       "id": "without-docker",
+       "title": "ភ្ជាប់ដោយគ្មាន Docker",
+       "summary": "ធ្វើការជាមួយមូលដ្ឋានទិន្នន័យលើម៉ាស៊ីនមេ ដោយគ្មាន Docker។"
+      }
+     ]
+    },
+    {
+     "key": "container",
+     "name": "Oracle ក្នុង Docker",
+     "topics": [
+      {
+       "id": "first-container",
+       "title": "បង្កើតកុងតឺន័រ Oracle ដំបូង",
+       "summary": "ពីរូបភាពរហូតដល់មូលដ្ឋានទិន្នន័យដែលបានសាកល្បង។"
+      },
+      {
+       "id": "import-image",
+       "title": "យករូបភាព Oracle",
+       "summary": "ប្រើរូបភាពដែលមាន ផ្ទុកឯកសារ TAR ឬទាញយកពី registry។"
+      },
+      {
+       "id": "advanced-container",
+       "title": "ជម្រើសកម្រិតខ្ពស់",
+       "summary": "CPU, អង្គចងចាំ, SID, អថេរ, បណ្តាញ និងការមើលពាក្យបញ្ជាជាមុន។"
+      },
+      {
+       "id": "storage-safety",
+       "title": "កន្លែងដែលមូលដ្ឋានទិន្នន័យត្រូវបានរក្សាទុក",
+       "summary": "វ៉ូលុម ថត និងរបៀបការពារកុំឱ្យបាត់ទិន្នន័យ។"
+      },
+      {
+       "id": "docker-manage",
+       "title": "គ្រប់គ្រងកុងតឺន័រ",
+       "summary": "ចាប់ផ្តើម បញ្ឈប់ កំណត់ហេតុ ដែនកំណត់ និងបណ្តាញ។"
+      },
+      {
+       "id": "apple-silicon",
+       "title": "Oracle លើ Apple Silicon",
+       "summary": "ហេតុអ្វីរូបភាព Oracle អាចមិនដំណើរការលើ Mac M1 ឬថ្មីជាង និងអ្វីដែលត្រូវធ្វើ។"
+      }
+     ]
+    },
+    {
+     "key": "connect",
+     "name": "ការតភ្ជាប់ និង SQL",
+     "topics": [
+      {
+       "id": "connections",
+       "title": "ភ្ជាប់ទៅមូលដ្ឋានទិន្នន័យ",
+       "summary": "ម៉ាស៊ីន ច្រក ឈ្មោះ service ពាក្យសម្ងាត់ និងការសាកល្បង។"
+      },
+      {
+       "id": "tls",
+       "title": "ការតភ្ជាប់ដែលបានអ៊ិនគ្រីប",
+       "summary": "បើក TLS សម្រាប់មូលដ្ឋានទិន្នន័យលើបណ្តាញ។"
+      },
+      {
+       "id": "sql-workspace",
+       "title": "កន្លែងធ្វើការ SQL",
+       "summary": "ដំណើរការសំណួរ អានលទ្ធផល Commit ឬ Rollback។"
+      },
+      {
+       "id": "explorer",
+       "title": "កម្មវិធីរុករកមូលដ្ឋានទិន្នន័យ",
+       "summary": "មើលតារាង view កូដ និងទិន្នន័យ ដោយមិនផ្លាស់ប្តូរអ្វី។"
+      },
+      {
+       "id": "administration",
+       "title": "អ្នកប្រើ និង tablespace",
+       "summary": "បង្កើតអ្នកប្រើ ផ្តល់សិទ្ធិ និងផ្តល់ទំហំបន្ថែមដល់មូលដ្ឋានទិន្នន័យ។"
+      },
+      {
+       "id": "monitoring",
+       "title": "សុខភាព និងការតាមដាន",
+       "summary": "តើមូលដ្ឋានទិន្នន័យដំណើរការល្អឬទេ ហើយអ្នកណាកំពុងរង់ចាំអ្នកណា?"
+      }
+     ]
+    },
+    {
+     "key": "backup",
+     "name": "បម្រុងទុក និងស្តារ",
+     "topics": [
+      {
+       "id": "backup",
+       "title": "បម្រុងទុកមូលដ្ឋានទិន្នន័យ",
+       "summary": "រក្សាទុក schema តារាង ឬមូលដ្ឋានទិន្នន័យទាំងមូលទៅឯកសារ dump។"
+      },
+      {
+       "id": "restore",
+       "title": "ស្តារឯកសារ dump",
+       "summary": "ផ្ទុក dump ប្តូរឈ្មោះ schema និងជៀសវាងការបាត់បង់ទិន្នន័យ។"
+      },
+      {
+       "id": "remote-backup",
+       "title": "បម្រុងទុក និងស្តារម៉ាស៊ីនមេផ្សេង",
+       "summary": "តាមការតភ្ជាប់ Oracle ដោយមិនចាំបាច់ចូលថាសរបស់ម៉ាស៊ីនមេ។"
+      },
+      {
+       "id": "migration",
+       "title": "ចម្លង schema ទៅមូលដ្ឋានទិន្នន័យផ្សេង",
+       "summary": "ពីកុងតឺន័រមួយទៅមួយទៀត ដោយមានការប្រៀបធៀបនៅចុងបញ្ចប់។"
+      },
+      {
+       "id": "scheduler",
+       "title": "បម្រុងទុកដោយស្វ័យប្រវត្តិ",
+       "summary": "រៀងរាល់ថ្ងៃ សប្តាហ៍ ឬខែ ទោះកម្មវិធីបិទក៏ដោយ។"
+      }
+     ]
+    },
+    {
+     "key": "unicode",
+     "name": "ខ្មែរ និងយូនីកូដ",
+     "topics": [
+      {
+       "id": "khmer-unicode",
+       "title": "ខ្មែរ និង Unicode",
+       "summary": "សំណុំតួអក្សរ និងហេតុអ្វីអក្សរខ្មែរក្លាយជាសញ្ញាសួរ។"
+      }
+     ]
+    },
+    {
+     "key": "app",
+     "name": "កម្មវិធី",
+     "topics": [
+      {
+       "id": "appearance",
+       "title": "រូបរាង និងភាសា",
+       "summary": "រចនាប័ទ្ម ងងឹត និងភ្លឺ ភាពថ្លា និងភាសាខ្មែរ។"
+      },
+      {
+       "id": "shortcuts",
+       "title": "គ្រាប់ចុចផ្លូវកាត់",
+       "summary": "វិធីលឿនបំផុតក្នុងកម្មវិធី។"
+      }
+     ]
+    },
+    {
+     "key": "trouble",
+     "name": "ដោះស្រាយបញ្ហា",
+     "topics": [
+      {
+       "id": "troubleshooting",
+       "title": "រកមូលហេតុនៃបញ្ហា",
+       "summary": "កន្លែងត្រូវមើលមុនគេ និងរបៀបអានកំហុស Oracle។"
+      },
+      {
+       "id": "docker-not-running",
+       "title": "Docker មិនដំណើរការ",
+       "summary": "ម៉ាស៊ីន Docker មិនឆ្លើយតប ឬរកមិនឃើញពាក្យបញ្ជា docker។"
+      },
+      {
+       "id": "image-not-found",
+       "title": "រកមិនឃើញរូបភាព Oracle",
+       "summary": "Docker មិនមានរូបភាពនេះ ឬមិនអាចទាញយកបាន។"
+      },
+      {
+       "id": "image-architecture",
+       "title": "រូបភាពសម្រាប់អង្គដំណើរការផ្សេង",
+       "summary": "រូបភាព Intel លើកុំព្យូទ័រ ARM ឬផ្ទុយមកវិញ។"
+      },
+      {
+       "id": "port-in-use",
+       "title": "ច្រកកំពុងត្រូវបានប្រើ",
+       "summary": "កម្មវិធី ឬកុងតឺន័រផ្សេងកំពុងប្រើច្រកនេះ។"
+      },
+      {
+       "id": "permission-denied",
+       "title": "គ្មានសិទ្ធិ",
+       "summary": "មិនអាចអាន ឬសរសេរថតបាន។"
+      },
+      {
+       "id": "disk-space",
+       "title": "ទំហំថាសមិនគ្រប់គ្រាន់",
+       "summary": "ថាស ថាសរបស់ Docker ឬថត dump ពេញ។"
+      },
+      {
+       "id": "container-startup",
+       "title": "កុងតឺន័រ Oracle មិនចាប់ផ្តើម",
+       "summary": "វាឈប់ពេលបង្កើត ឬមិនដែលរួចរាល់។"
+      },
+      {
+       "id": "ora-01017",
+       "title": "ORA-01017៖ ឈ្មោះ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ",
+       "summary": "ការចូលត្រូវបានបដិសេធ។"
+      },
+      {
+       "id": "ora-01034",
+       "title": "ORA-01034៖ Oracle មិនដំណើរការ",
+       "summary": "Listener ឆ្លើយ ប៉ុន្តែមូលដ្ឋានទិន្នន័យមិនទាន់ចាប់ផ្តើម។"
+      },
+      {
+       "id": "ora-01078",
+       "title": "ORA-01078៖ មិនអាចអានប៉ារ៉ាម៉ែត្រ",
+       "summary": "Oracle មិនអាចអានការកំណត់ពេលចាប់ផ្តើម។"
+      },
+      {
+       "id": "lrm-00109",
+       "title": "LRM-00109៖ មិនអាចបើកឯកសារប៉ារ៉ាម៉ែត្រ",
+       "summary": "គ្មានឯកសារ init<SID>.ora។"
+      },
+      {
+       "id": "ora-12154",
+       "title": "ORA-12154៖ មិនស្គាល់ឈ្មោះមូលដ្ឋានទិន្នន័យ",
+       "summary": "មិនអាចបម្លែងឈ្មោះទៅជាម៉ាស៊ីន និងច្រកបាន។"
+      },
+      {
+       "id": "ora-12514",
+       "title": "ORA-12514៖ listener មិនស្គាល់ service",
+       "summary": "កុំព្យូទ័រឆ្លើយ ប៉ុន្តែមិនមែនសម្រាប់ឈ្មោះ service នេះទេ។"
+      },
+      {
+       "id": "ora-12541",
+       "title": "ORA-12541៖ គ្មាន listener",
+       "summary": "គ្មានអ្វីឆ្លើយនៅម៉ាស៊ីន និងច្រកនេះទេ។"
+      },
+      {
+       "id": "ora-00257",
+       "title": "ORA-00257៖ កំហុស archiver",
+       "summary": "ទំហំសម្រាប់ archive log ពេញ ហើយមូលដ្ឋានទិន្នន័យរង់ចាំ។"
+      },
+      {
+       "id": "ora-01653",
+       "title": "ORA-01653៖ មិនអាចពង្រីកតារាង",
+       "summary": "Tablespace ពេញ។"
+      },
+      {
+       "id": "ora-39171",
+       "title": "ORA-39171៖ ការងាររង់ចាំ",
+       "summary": "ការនាំចូលរង់ចាំទំហំផ្ទុក។ វាមិនបរាជ័យទេ។"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

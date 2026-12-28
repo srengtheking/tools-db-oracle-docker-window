@@ -5,7 +5,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('config/default_config.json', 'config'), ('assets/icon.ico', 'assets')],
+    datas=[('config/default_config.json', 'config'), ('assets/icon.ico', 'assets'), ('assets/image/TUFU-DB-Tools-app.ico', 'assets/image'), ('assets/image/TUFU-DB-Tools-64.png', 'assets/image')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -35,5 +35,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['assets/icon.ico'],
+    icon=['assets/image/TUFU-DB-Tools-app.ico'],
 )

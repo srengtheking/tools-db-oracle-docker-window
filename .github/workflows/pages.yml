@@ -1,0 +1,54 @@
+name: Website
+
+# The website is on Vercel (web/, see docs/WEBSITE.md). This is the second way, on GitHub Pages.
+# Publishes the documentation website. Only a person starts it: Actions > Website > Run workflow.
+# Before the first time: Settings > Pages > Source: GitHub Actions. See docs/WEBSITE.md
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      # Fails when a link, a picture or a checksum is wrong
+      - run: |
+          python scripts/build-site.py --url "$URL"
+          (cd web && npm ci --ignore-scripts && npm run build)
+          python scripts/build-site.py --check-pages web/dist --url "$URL"
+        env:
+          URL: https://srengtheking.github.io/tools-db-oracle-docker-window/
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write      # only this job, which runs no code of the repository
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

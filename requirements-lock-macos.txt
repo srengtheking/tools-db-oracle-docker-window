@@ -1,0 +1,15 @@
+# Exact versions used for releases on macOS (Python 3.15). Change them on purpose, then run all tests and build again.
+# Intel: cryptography has no ready package for Intel Macs, so scripts/build-macos.sh compiles it. That needs Rust and Homebrew's openssl@3.
+altgraph==0.17.5
+cffi==2.1.1
+cryptography==51.0.1
+macholib==1.16.4
+oracledb==26.2.0
+packaging==26.4
+pycparser==3.12
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+PySide6-Essentials==6.12.1
+setuptools==84.2.1
+shiboken6==6.12.1
+typing_extensions==4.16.0
