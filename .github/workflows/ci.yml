@@ -57,6 +57,67 @@ jobs:
           Get-Content "$env:TUFU_DATA_DIR\report.txt"
           exit $code
 
+  # The whole Windows part of the release workflow without a signature. The runner is an administrator, so it can also install for all users
+  installers:
+    name: Windows installers
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - run: python -m pip install --disable-pip-version-check -r requirements-lock.txt
+      - name: Tools for the installers
+        shell: powershell
+        run: |
+          # The same files that winget offers, checked against their known SHA-256
+          $tools = @(
+            @{ url = "https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe"; sha = "9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732"; args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS" },
+            @{ url = "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314.exe"; sha = "6bf6d03d6923d9ef827ae1d943b90b42b8ebb1b0f68ef6d55f868fa34c738a29"; args = "/quiet /norestart" })
+          foreach ($t in $tools) {
+            $file = Join-Path $env:RUNNER_TEMP (Split-Path $t.url -Leaf)
+            Invoke-WebRequest -UseBasicParsing $t.url -OutFile $file
+            if ((Get-FileHash $file).Hash -ne $t.sha) { throw "Wrong checksum: $($t.url)" }
+            $p = Start-Process $file -ArgumentList $t.args -Wait -PassThru
+            # 1638: another version is already on the runner
+            if ($p.ExitCode -notin 0, 1638, 3010) { throw "$file ended with $($p.ExitCode)" }
+          }
+      - name: Build, check, install and remove
+        shell: powershell
+        run: |
+          . .\scripts\common.ps1
+          $version = Get-AppVersion
+          .\scripts\build-release.ps1 -Version $version -SigningMode None
+          .\scripts\test-release.ps1 -Version $version -SigningMode None -Install
+          .\scripts\test-release.ps1 -Version $version -SigningMode None -Install -AllUsers
+
+  # The last part of the release workflow with the real Mac files
+  collect:
+    name: Release files together
+    needs: macos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: test-build-macos-*
+          path: ${{ runner.temp }}/parts
+      - name: Metadata, checksums and notes
+        run: |
+          mkdir "$RUNNER_TEMP/release"
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' app/__init__.py)
+          parts=(); for d in "$RUNNER_TEMP"/parts/*/; do parts+=(--add "$d"); done
+          python3 scripts/collect-release.py "$version" "$RUNNER_TEMP/release" --signing None "${parts[@]}"
+          cd "$RUNNER_TEMP/release" && sha256sum --check SHA256SUMS.txt && cat release-metadata.json
+
   macos:
     name: macOS ${{ matrix.kind }}
     strategy:
@@ -98,4 +159,6 @@ jobs:
         run: python scripts/check_secrets.py
       - name: Texts, links and pictures
         run: python scripts/build-site.py --out "$RUNNER_TEMP/site"
+      - name: web/public is up to date and holds nothing else
+        run: python scripts/build-site.py --check
       - run: bash -n scripts/build-macos.sh

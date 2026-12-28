@@ -1,5 +1,6 @@
 name: Website
 
+# The website is on Vercel (web/, see docs/WEBSITE.md). This is the second way, on GitHub Pages.
 # Publishes the documentation website. Only a person starts it: Actions > Website > Run workflow.
 # Before the first time: Settings > Pages > Source: GitHub Actions. See docs/WEBSITE.md
 on:
@@ -23,12 +24,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
-      - name: List of the published releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY/releases" > "$RUNNER_TEMP/releases.json"
       # Fails when a link, a picture or a checksum is wrong. Needs nothing but Python
-      - run: python scripts/build-site.py --out "$RUNNER_TEMP/site" --releases "$RUNNER_TEMP/releases.json"
+      - run: python scripts/build-site.py --out "$RUNNER_TEMP/site" --url https://srengtheking.github.io/tools-db-oracle-docker-window/
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
